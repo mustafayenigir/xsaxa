@@ -10,7 +10,8 @@
  *  SİZİN DOLDURDUKLARINIZ
  *  "Kişiler"       A: Yetki kodu | B: Ad Soyad | C: Grup (isteğe bağlı) | D: Şifre | E: Durum (Aktif / Pasif)
  *                  F: Cihaz | G: Kayıt | H: Son giriş | I: Toplam süre | J: Giriş sayısı   (F–J uygulama yazar)
- *                  K: Erişim (Görebilir / Göremez) — Göremez: Kur'an meali, içerik ve Zoom linkleri gizlenir
+ *                  K: Erişim (Görebilir / Göremez) — Göremez: hiçbir içerik görünmez
+ *                  L: Kitap izinleri — "Eski Antlaşma, Yeni Antlaşma, Kur'an" (boş = yalnızca Kur'an)
  *  "Yöneticiler"   Kişiler ile aynı sütunlar; Üye Yönetim uygulamasına girebilecek kişiler.
  *  "İçerikler"     A: Ad | B: Link (https://...) | C: Açıklama
  *  "Eğitimler"     A: Tarih | B: Başlangıç | C: Bitiş | D: Eğitim adı | E: Zoom linki |
@@ -19,8 +20,9 @@
  *  "Kuran"         A: Sure no | B: Ayet no | C: Meal (Diyanet İşleri - yeni)
  *
  *  UYGULAMANIN DOLDURDUKLARI (elle değiştirmeyin)
- *  "Kitap Notları"  A: Kod | B: Ad | C: Sure | D: Ayet | E: Vurgu | F: Not | G: Tarih
- *  "Kitap Okuma"    A: Kod | B: Ad | C: Sure | D: Sure adı | E: Süre | F: Saniye | G: Son okuma
+ *  "Kitap Notları"  A: Kod | B: Ad | C: Sure/Bölüm | D: Ayet | E: Vurgu | F: Not | G: Tarih | H: Kitap (boş = Kur'an)
+ *  "Kitap Okuma"    A: Kod | B: Ad | C: Sure/Bölüm | D: Ad | E: Süre | F: Saniye | G: Son okuma | H: Kitap (boş = Kur'an)
+ *  Kutsal Kitap metni getbible.net'ten ("turkish" = Kutsal Kitap Yeni Çeviri) uygulamada okunur; Excel'de tutulmaz.
  *  "Eğitim Notları" A: Tarih-saat | B: Kod | C: Ad | D: Eğitim tarihi | E: Eğitim | F: Not
  *  "Giriş Kayıtları" A: Tarih-saat | B: Kod | C: Ad | D: Uygulama | E: Olay
  *  "Günlük Süre"    A: Tarih | B: Kod | C: Ad | D: Süre | E: Saniye
@@ -48,8 +50,8 @@ const S_PLANS = 'Kişisel Notlar';
 const S_CRASH = 'Hata Raporları';
 
 // Kişiler / Yöneticiler sütunları
-const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6, C_SINCE = 7, C_LAST = 8, C_TOTAL = 9, C_COUNT = 10, C_ACCESS = 11;
-const P_COLS = 11;
+const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6, C_SINCE = 7, C_LAST = 8, C_TOTAL = 9, C_COUNT = 10, C_ACCESS = 11, C_BOOKS = 12;
+const P_COLS = 12;
 
 const TZ = 'Europe/Istanbul';
 const MAX_SECONDS_PER_CALL = 7200;
@@ -63,6 +65,54 @@ const NOTE_MAX = 1000;
 const SPREADSHEET_ID = '';     // E-tabloya BAĞLI betikte boş bırakın
 
 const COLORS = ['', 'Sarı', 'Yeşil', 'Mavi'];
+// Kutsal Kitap: [ad, bölüm sayısı]; 1–39 Eski Antlaşma (Yaratılış … Malaki), 40–66 Yeni Antlaşma (Matta … Vahiy)
+const KITAPLAR = [["Yaratılış", 50], ["Mısır'dan Çıkış", 40], ["Levililer", 27], ["Çölde Sayım", 36], ["Yasa'nın Tekrarı", 34],
+  ["Yeşu", 24], ["Hakimler", 21], ["Rut", 4], ["1. Samuel", 31], ["2. Samuel", 24], ["1. Krallar", 22], ["2. Krallar", 25],
+  ["1. Tarihler", 29], ["2. Tarihler", 36], ["Ezra", 10], ["Nehemya", 13], ["Ester", 10], ["Eyüp", 42], ["Mezmurlar", 150],
+  ["Süleyman'ın Özdeyişleri", 31], ["Vaiz", 12], ["Ezgiler Ezgisi", 8], ["Yeşaya", 66], ["Yeremya", 52], ["Ağıtlar", 5],
+  ["Hezekiel", 48], ["Daniel", 12], ["Hoşea", 14], ["Yoel", 3], ["Amos", 9], ["Ovadya", 1], ["Yunus", 4], ["Mika", 7],
+  ["Nahum", 3], ["Habakkuk", 3], ["Sefanya", 3], ["Hagay", 2], ["Zekeriya", 14], ["Malaki", 4], ["Matta", 28], ["Markos", 16],
+  ["Luka", 24], ["Yuhanna", 21], ["Elçilerin İşleri", 28], ["Romalılar", 16], ["1. Korintliler", 16], ["2. Korintliler", 13],
+  ["Galatyalılar", 6], ["Efesliler", 6], ["Filipililer", 4], ["Koloseliler", 4], ["1. Selanikliler", 5], ["2. Selanikliler", 3],
+  ["1. Timoteos", 6], ["2. Timoteos", 4], ["Titus", 3], ["Filimon", 1], ["İbraniler", 13], ["Yakup", 5], ["1. Petrus", 5],
+  ["2. Petrus", 3], ["1. Yuhanna", 5], ["2. Yuhanna", 1], ["3. Yuhanna", 1], ["Yahuda", 1], ["Vahiy", 22]];
+const ESKI_SON = 39;
+
+/** Kitap numarası (0 = Kur'an, 1–66 Kutsal Kitap) → Excel'e yazılan ad ("" = Kur'an). */
+function bookName_(k) { return k >= 1 && k <= 66 ? KITAPLAR[k - 1][0] : ''; }
+function bookFromName_(s) {
+  const t = String(s || '').trim();
+  if (!t || /^kur/i.test(t)) return 0;
+  for (let i = 0; i < KITAPLAR.length; i++) if (KITAPLAR[i][0] === t) return i + 1;
+  return -1;
+}
+/** İstekteki kitap/bölüm geçerli mi; [kitap, bölüm] ya da null. */
+function bookChapter_(b) {
+  const k = Math.floor(Number(b.kitap)) || 0;
+  const c = Math.floor(Number(b.sure));
+  if (k === 0) return c >= 1 && c <= 114 ? [0, c] : null;
+  if (k < 1 || k > 66) return null;
+  return c >= 1 && c <= KITAPLAR[k - 1][1] ? [k, c] : null;
+}
+/** Kitap izinleri hücresi: boşsa yalnızca Kur'an. */
+function parseBooks_(cell) {
+  const t = normCode_(cell);
+  if (!t) return { eski: false, yeni: false, kuran: true };
+  if (t.indexOf('HEPS') >= 0 || t.indexOf('TUM') >= 0 || t.indexOf('TÜM') >= 0) return { eski: true, yeni: true, kuran: true };
+  return { eski: t.indexOf('ESKI') >= 0, yeni: t.indexOf('YENI') >= 0, kuran: t.indexOf('KUR') >= 0 };
+}
+function booksText_(o) {
+  const out = [];
+  if (o.eski) out.push('Eski Antlaşma');
+  if (o.yeni) out.push('Yeni Antlaşma');
+  if (o.kuran) out.push("Kur'an");
+  return out.length ? out.join(', ') : 'Hiçbiri';
+}
+function canRead_(a, k) {
+  if (a.restricted) return false;
+  if (k === 0) return a.books.kuran;
+  return k <= ESKI_SON ? a.books.eski : a.books.yeni;
+}
 const SURELER = ["Fâtiha", "Bakara", "Âl-i İmrân", "Nisâ", "Mâide", "En'âm", "A'râf", "Enfâl", "Tevbe", "Yûnus", "Hûd", "Yûsuf", "Ra'd", "İbrâhîm", "Hicr", "Nahl", "İsrâ", "Kehf", "Meryem", "Tâhâ", "Enbiyâ", "Hac", "Mü'minûn", "Nûr", "Furkân", "Şuarâ", "Neml", "Kasas", "Ankebût", "Rûm", "Lokmân", "Secde", "Ahzâb", "Sebe'", "Fâtır", "Yâsîn", "Sâffât", "Sâd", "Zümer", "Mü'min", "Fussilet", "Şûrâ", "Zuhruf", "Duhân", "Câsiye", "Ahkâf", "Muhammed", "Fetih", "Hucurât", "Kâf", "Zâriyât", "Tûr", "Necm", "Kamer", "Rahmân", "Vâkıa", "Hadîd", "Mücâdele", "Haşr", "Mümtehine", "Saff", "Cuma", "Münâfikûn", "Teğâbün", "Talâk", "Tahrîm", "Mülk", "Kalem", "Hâkka", "Meâric", "Nûh", "Cin", "Müzzemmil", "Müddessir", "Kıyâme", "İnsan", "Mürselât", "Nebe'", "Nâziât", "Abese", "Tekvîr", "İnfitâr", "Mutaffifîn", "İnşikâk", "Bürûc", "Târık", "A'lâ", "Gâşiye", "Fecr", "Beled", "Şems", "Leyl", "Duhâ", "İnşirâh", "Tîn", "Alak", "Kadir", "Beyyine", "Zilzâl", "Âdiyât", "Kâria", "Tekâsür", "Asr", "Hümeze", "Fîl", "Kureyş", "Mâûn", "Kevser", "Kâfirûn", "Nasr", "Tebbet", "İhlâs", "Felak", "Nâs"];
 
 // ------------------------------------------------------------------ giriş noktaları
@@ -77,7 +127,7 @@ function doGet() {
   }
 }
 
-const READ_ONLY = { home: 1, kuran: 1, eduNotes: 1, adminData: 1, person: 1, eventNotes: 1, check: 1, crashes: 1 };
+const READ_ONLY = { home: 1, kuran: 1, marks: 1, eduNotes: 1, adminData: 1, person: 1, eventNotes: 1, check: 1, crashes: 1 };
 
 function doPost(e) {
   let b;
@@ -114,6 +164,7 @@ function route_(action, b) {
     case 'kuran': return kuran_(b);
     case 'mark': return mark_(b);
     case 'note': return note_(b);
+    case 'marks': return marks_(b);
     case 'readTime': return readTime_(b);
     case 'eduNote': return eduNote_(b);
     case 'eduNoteDelete': return eduNoteDelete_(b);
@@ -131,6 +182,7 @@ function route_(action, b) {
     case 'noticeSave': return noticeSave_(b);
     case 'noticeDelete': return noticeDelete_(b);
     case 'access': return access_(b);
+    case 'books': return books_(b);
     case 'crashes': return crashes_(b);
     default: return { ok: false, error: 'bad_request' };
   }
@@ -147,7 +199,7 @@ function readPerson_(sh, row) {
   return {
     row: row, code: normCode_(v[0]), name: String(v[1]).trim(), group: String(v[2]).trim(), pwd: String(v[3]),
     passive: isPassive_(v[4]), device: String(v[5]).trim(), since: v[6], last: v[7], total: parseDur_(v[8]), count: Number(v[9]) || 0,
-    restricted: isRestricted_(v[10]),
+    restricted: isRestricted_(v[10]), books: parseBooks_(v[11]),
   };
 }
 
@@ -155,6 +207,7 @@ function readPerson_(sh, row) {
 function isRestricted_(s) {
   const t = normCode_(s).replace(/Ö/g, 'O');
   return t === 'GOREMEZ' || t === 'HAYIR' || t === 'KAPALI' || t === 'YOK';
+  // ("Hiçbiri" yazılan kitap izni yalnızca kitapları kapatır)
 }
 
 function isPassive_(s) {
@@ -235,7 +288,8 @@ function auth_(b) {
   if (!row) return null;
   const p = readPerson_(sh, row);
   if (p.passive || p.device !== uuid || p.pwd !== pwd) return null;
-  return { sh: sh, row: row, code: code, name: p.name, group: p.group, admin: isAdminApp_(b), restricted: !isAdminApp_(b) && p.restricted };
+  return { sh: sh, row: row, code: code, name: p.name, group: p.group, admin: isAdminApp_(b), restricted: !isAdminApp_(b) && p.restricted,
+    books: p.restricted ? { eski: false, yeni: false, kuran: false } : p.books };
 }
 
 function adminAuth_(b) {
@@ -287,7 +341,7 @@ function home_(b) {
   const events = events_(keys, tz, EDU_PAST_DAYS, EDU_FUTURE_DAYS, false);
   // Göremez: HİÇBİR ŞEY gitmez (meal, içerik, eğitimler ve metinleri, bildirimler, kişisel notlar)
   return {
-    ok: true, name: a.name, today: today, access: !a.restricted,
+    ok: true, name: a.name, today: today, access: !a.restricted, books: a.books,
     links: a.restricted ? [] : links_(),
     events: a.restricted ? [] : events,
     notices: a.restricted ? [] : notices_(keys, tz, today, false),
@@ -457,23 +511,33 @@ function cleanMeal_(v) {
 function kuran_(b) {
   const a = auth_(b);
   if (!a || a.admin) return { ok: false, error: 'auth' };
-  if (a.restricted) return { ok: false, error: 'restricted' };
+  if (!canRead_(a, 0)) return { ok: false, error: 'restricted' };
   const sure = Math.floor(Number(b.sure));
   if (!(sure >= 1 && sure <= 114)) return { ok: false, error: 'bad_request' };
   const ayetler = quranAyets_(sure);
-  return { ok: true, sure: sure, ayetler: ayetler, kayitlar: marksFor_(a.code, sure).list };
+  return { ok: true, sure: sure, ayetler: ayetler, kayitlar: marksFor_(a.code, 0, sure).list };
 }
 
-/** Kişinin bu suredeki vurgu/notları. */
-function marksFor_(code, sure) {
+/** Kutsal Kitap bölümündeki kişisel vurgu/notlar (metin uygulamada getbible.net'ten gelir). */
+function marks_(b) {
+  const a = auth_(b);
+  if (!a || a.admin) return { ok: false, error: 'auth' };
+  const kc = bookChapter_(b);
+  if (!kc) return { ok: false, error: 'bad_request' };
+  if (!canRead_(a, kc[0])) return { ok: false, error: 'restricted' };
+  return { ok: true, kayitlar: marksFor_(a.code, kc[0], kc[1]).list };
+}
+
+/** Kişinin bu sure/bölümdeki vurgu/notları (kitap 0 = Kur'an). */
+function marksFor_(code, kitap, sure) {
   const sh = sheet_(S_QNOTES);
   const last = sh.getLastRow();
   const list = [];
   const rows = {};
   if (last >= 2) {
-    const v = sh.getRange(2, 1, last - 1, 7).getDisplayValues();
+    const v = sh.getRange(2, 1, last - 1, 8).getDisplayValues();
     for (let i = 0; i < v.length; i++) {
-      if (normCode_(v[i][0]) !== code || Number(v[i][2]) !== sure) continue;
+      if (normCode_(v[i][0]) !== code || Number(v[i][2]) !== sure || bookFromName_(v[i][7]) !== kitap) continue;
       const ayet = Number(v[i][3]);
       rows[ayet] = i + 2;
       list.push({ ayet: ayet, vurgu: Math.max(0, COLORS.indexOf(String(v[i][4]).trim())), not: v[i][5], tarih: v[i][6] });
@@ -488,8 +552,8 @@ function ayetList_(s) {
 }
 
 /** Vurgu ya da not değişikliği; boş kalan satır silinir. */
-function updateMarks_(a, sure, ayetler, fn) {
-  const m = marksFor_(a.code, sure);
+function updateMarks_(a, kitap, sure, ayetler, fn) {
+  const m = marksFor_(a.code, kitap, sure);
   const sh = m.sh;
   const now = stamp_();
   const toDelete = [];
@@ -505,58 +569,62 @@ function updateMarks_(a, sure, ayetler, fn) {
       if (empty) toDelete.push(row);
       else setTexts_(sh.getRange(row, 5, 1, 3), [[COLORS[cur.vurgu] || '', cur.not || '', now]]);
     } else if (!empty) {
-      toAdd.push([a.code, a.name, String(sure), String(ayet), COLORS[cur.vurgu] || '', cur.not || '', now]);
+      toAdd.push([a.code, a.name, String(sure), String(ayet), COLORS[cur.vurgu] || '', cur.not || '', now, bookName_(kitap)]);
     }
   });
   toDelete.sort(function (x, y) { return y - x; }).forEach(function (r) { sh.deleteRow(r); });
-  if (toAdd.length) setTexts_(sh.getRange(Math.max(sh.getLastRow(), 1) + 1, 1, toAdd.length, 7), toAdd);
-  return { ok: true, kayitlar: marksFor_(a.code, sure).list };
+  if (toAdd.length) setTexts_(sh.getRange(Math.max(sh.getLastRow(), 1) + 1, 1, toAdd.length, 8), toAdd);
+  return { ok: true, kayitlar: marksFor_(a.code, kitap, sure).list };
 }
 
 function mark_(b) {
   const a = auth_(b);
   if (!a || a.admin) return { ok: false, error: 'auth' };
-  if (a.restricted) return { ok: false, error: 'restricted' };
-  const sure = Math.floor(Number(b.sure));
+  const kc = bookChapter_(b);
   const renk = Math.floor(Number(b.renk)) || 0;
   const ayetler = ayetList_(b.ayetler);
-  if (!(sure >= 1 && sure <= 114) || renk < 0 || renk > 3 || !ayetler.length) return { ok: false, error: 'bad_request' };
-  return updateMarks_(a, sure, ayetler, function (k) { k.vurgu = renk; });
+  if (!kc || renk < 0 || renk > 3 || !ayetler.length) return { ok: false, error: 'bad_request' };
+  if (!canRead_(a, kc[0])) return { ok: false, error: 'restricted' };
+  return updateMarks_(a, kc[0], kc[1], ayetler, function (k) { k.vurgu = renk; });
 }
 
 function note_(b) {
   const a = auth_(b);
   if (!a || a.admin) return { ok: false, error: 'auth' };
-  if (a.restricted) return { ok: false, error: 'restricted' };
-  const sure = Math.floor(Number(b.sure));
+  const kc = bookChapter_(b);
   const ayetler = ayetList_(b.ayetler);
   const text = String(b.not == null ? '' : b.not).trim().slice(0, NOTE_MAX);
-  if (!(sure >= 1 && sure <= 114) || !ayetler.length) return { ok: false, error: 'bad_request' };
-  return updateMarks_(a, sure, ayetler, function (k) { k.not = text; });
+  if (!kc || !ayetler.length) return { ok: false, error: 'bad_request' };
+  if (!canRead_(a, kc[0])) return { ok: false, error: 'restricted' };
+  return updateMarks_(a, kc[0], kc[1], ayetler, function (k) { k.not = text; });
 }
 
 /** Bir surede okuma süresi (yalnızca ekran açık ve kişi hareket ederken sayılır). */
 function readTime_(b) {
   const a = auth_(b);
   if (!a || a.admin) return { ok: false, error: 'auth' };
-  if (a.restricted) return { ok: false, error: 'restricted' };
-  const sure = Math.floor(Number(b.sure));
+  const kc = bookChapter_(b);
   let add = Math.floor(Number(b.saniye));
-  if (!(sure >= 1 && sure <= 114) || !(add > 0)) return { ok: false, error: 'bad_request' };
+  if (!kc || !(add > 0)) return { ok: false, error: 'bad_request' };
+  if (!canRead_(a, kc[0])) return { ok: false, error: 'restricted' };
+  const kitap = kc[0], sure = kc[1];
   add = Math.min(add, 3600);
   const sh = sheet_(S_QREAD);
   const last = sh.getLastRow();
   let row = 0;
   if (last >= 2) {
-    const v = sh.getRange(2, 1, last - 1, 3).getDisplayValues();
-    for (let i = 0; i < v.length; i++) if (normCode_(v[i][0]) === a.code && Number(v[i][2]) === sure) { row = i + 2; break; }
+    const v = sh.getRange(2, 1, last - 1, 8).getDisplayValues();
+    for (let i = 0; i < v.length; i++) {
+      if (normCode_(v[i][0]) === a.code && Number(v[i][2]) === sure && bookFromName_(v[i][7]) === kitap) { row = i + 2; break; }
+    }
   }
   const now = stamp_();
   if (row) {
     const sec = (Number(sh.getRange(row, 6).getDisplayValue()) || 0) + add;
     setTexts_(sh.getRange(row, 5, 1, 3), [[fmtDur_(sec), String(sec), now]]);
   } else {
-    setTexts_(sh.getRange(Math.max(last, 1) + 1, 1, 1, 7), [[a.code, a.name, String(sure), SURELER[sure - 1], fmtDur_(add), String(add), now]]);
+    const label = kitap ? bookName_(kitap) + ' ' + sure : SURELER[sure - 1];
+    setTexts_(sh.getRange(Math.max(last, 1) + 1, 1, 1, 8), [[a.code, a.name, String(sure), label, fmtDur_(add), String(add), now, bookName_(kitap)]]);
   }
   return { ok: true };
 }
@@ -773,7 +841,7 @@ function adminData_(b) {
         passive: isPassive_(v[4]), registered: String(v[5]).trim().length > 0, since: v[6], last: v[7],
         total: parseDur_(v[8]), count: Number(v[9]) || 0, today: d.today || 0, week: d.week || 0,
         read: readSum[code] || 0, notes: noteCount[code] || 0, eduNotes: eduByPerson[code] || 0,
-        restricted: isRestricted_(v[10]),
+        restricted: isRestricted_(v[10]), books: parseBooks_(v[11]),
       });
     });
   }
@@ -806,7 +874,7 @@ function personDetail_(b) {
     person: {
       row: row, code: code, name: p.name, group: p.group, pwd: p.pwd, passive: p.passive, registered: p.device.length > 0,
       since: p.since, last: p.last, total: p.total, count: p.count, today: d.today || 0, week: d.week || 0,
-      restricted: p.restricted,
+      restricted: p.restricted, books: p.books,
     },
     days: [], reading: [], marks: [], eduNotes: [], logins: [], plans: plansFor_(code).plans,
   };
@@ -820,15 +888,16 @@ function personDetail_(b) {
     });
   }
   const rs = sheet_(S_QREAD);
-  if (rs.getLastRow() >= 2) rs.getRange(2, 1, rs.getLastRow() - 1, 7).getDisplayValues().forEach(function (r) {
-    if (normCode_(r[0]) === code) out.reading.push({ sure: Number(r[2]), name: r[3], sec: Number(r[5]) || 0, last: r[6] });
+  if (rs.getLastRow() >= 2) rs.getRange(2, 1, rs.getLastRow() - 1, 8).getDisplayValues().forEach(function (r) {
+    if (normCode_(r[0]) === code) out.reading.push({ sure: Number(r[2]), name: r[3], sec: Number(r[5]) || 0, last: r[6], kitap: Math.max(bookFromName_(r[7]), 0) });
   });
   out.reading.sort(function (x, y) { return x.last < y.last ? 1 : -1; });
   const qn = sheet_(S_QNOTES);
-  if (qn.getLastRow() >= 2) qn.getRange(2, 1, qn.getLastRow() - 1, 7).getDisplayValues().forEach(function (r) {
+  if (qn.getLastRow() >= 2) qn.getRange(2, 1, qn.getLastRow() - 1, 8).getDisplayValues().forEach(function (r) {
     if (normCode_(r[0]) !== code) return;
     const s = Number(r[2]);
-    out.marks.push({ sure: s, name: SURELER[s - 1] || '', ayet: Number(r[3]), vurgu: Math.max(0, COLORS.indexOf(String(r[4]).trim())), not: r[5], tarih: r[6] });
+    const k = Math.max(bookFromName_(r[7]), 0);
+    out.marks.push({ sure: s, kitap: k, name: k ? bookName_(k) : (SURELER[s - 1] || ''), ayet: Number(r[3]), vurgu: Math.max(0, COLORS.indexOf(String(r[4]).trim())), not: r[5], tarih: r[6] });
   });
   out.marks.sort(function (x, y) { return x.tarih < y.tarih ? 1 : -1; });
   out.eduNotes = eduNotesFor_(code, null).notes;
@@ -887,6 +956,20 @@ function access_(b) {
   setText_(sh.getRange(row, C_ACCESS), b.restricted ? 'Göremez' : 'Görebilir');
   addLog_(a.code, a.name, 'Üye Yönetim', (b.restricted ? 'Göremez yaptı: ' : 'Görebilir yaptı: ') + code);
   return { ok: true };
+}
+
+/** Kişinin açabileceği kitaplar (yalnızca yöneticiler). */
+function books_(b) {
+  const a = adminAuth_(b);
+  if (!a) return { ok: false, error: 'auth' };
+  const sh = sheet_(S_PEOPLE);
+  const code = normCode_(b.target);
+  const row = findRow_(sh, code, C_CODE);
+  if (!row) return { ok: false, error: 'not_found' };
+  const o = { eski: !!b.eski, yeni: !!b.yeni, kuran: !!b.kuran };
+  setText_(sh.getRange(row, C_BOOKS), booksText_(o));
+  addLog_(a.code, a.name, 'Üye Yönetim', 'Kitap izni (' + code + '): ' + booksText_(o));
+  return { ok: true, books: o };
 }
 
 function eventSave_(b) {
@@ -1099,7 +1182,7 @@ function ensureSheets_() {
   if (!ss) throw new Error('Bu betik bir E-Tabloya bağlı değil. E-Tabloyu açıp Uzantılar > Apps Script ile açılan betiğe yapıştırın.');
   const today = Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy');
   const adminCode = 'Y-' + Math.floor(100000 + Math.random() * 900000);
-  const pHead = ['Yetki kodu', 'Ad Soyad', 'Grup (isteğe bağlı)', 'Şifre', 'Durum (Aktif / Pasif)', 'Cihaz (uygulama yazar)', 'Kayıt', 'Son giriş', 'Toplam süre (s:dk:sn)', 'Giriş sayısı', 'Erişim (Görebilir / Göremez)'];
+  const pHead = ['Yetki kodu', 'Ad Soyad', 'Grup (isteğe bağlı)', 'Şifre', 'Durum (Aktif / Pasif)', 'Cihaz (uygulama yazar)', 'Kayıt', 'Son giriş', 'Toplam süre (s:dk:sn)', 'Giriş sayısı', 'Erişim (Görebilir / Göremez)', "Kitap izinleri (Eski Antlaşma, Yeni Antlaşma, Kur'an)"];
   const defs = [
     [S_PEOPLE, pHead, ['DENEME1', 'Deneme Kişi', '', '', 'Aktif'], true],
     [S_ADMINS, pHead.map(function (h, i) { return i === 2 ? 'Görev (isteğe bağlı)' : h; }), [adminCode, 'Yönetici', '', '', 'Aktif'], true],
@@ -1111,8 +1194,8 @@ function ensureSheets_() {
     [S_NOTICES, ['Tarih', 'Başlık', 'Mesaj', 'Kime (boş = herkes)', 'Son gün (isteğe bağlı)'],
       [today, 'Hoş geldiniz', 'Kitap uygulaması kullanıma açıldı. (Örnek bildirim, silebilirsiniz.)', '', ''], false],
     [S_QURAN, ['Sure', 'Ayet', 'Meal (Diyanet İşleri - yeni)'], null, false],
-    [S_QNOTES, ['Kod', 'Ad', 'Sure', 'Ayet', 'Vurgu', 'Not', 'Tarih'], null, true],
-    [S_QREAD, ['Kod', 'Ad', 'Sure', 'Sure adı', 'Süre (s:dk:sn)', 'Saniye', 'Son okuma'], null, true],
+    [S_QNOTES, ['Kod', 'Ad', 'Sure / Bölüm', 'Ayet', 'Vurgu', 'Not', 'Tarih', "Kitap (boş = Kur'an)"], null, true],
+    [S_QREAD, ['Kod', 'Ad', 'Sure / Bölüm', 'Ad', 'Süre (s:dk:sn)', 'Saniye', 'Son okuma', "Kitap (boş = Kur'an)"], null, true],
     [S_ENOTES, ['Tarih-saat', 'Kod', 'Ad', 'Eğitim tarihi', 'Eğitim', 'Not'], null, false],
     [S_LOG, ['Tarih-saat', 'Kod', 'Ad', 'Uygulama', 'Olay'], null, false],
     [S_DAILY, ['Tarih', 'Kod', 'Ad', 'Süre (s:dk:sn)', 'Saniye'], null, false],
@@ -1125,8 +1208,9 @@ function ensureSheets_() {
     for (let i = 0; i < all.length; i++) if (key_(all[i].getName()) === key_(d[0])) sh = all[i];
     if (sh) {
       // Sonradan eklenen sütun başlığı (ör. "Erişim") eksikse yalnızca başlığı yaz
-      if (d[3] && d[1].length === P_COLS && !String(sh.getRange(1, C_ACCESS).getDisplayValue()).trim()) {
-        sh.getRange(1, C_ACCESS).setValue(d[1][C_ACCESS - 1]).setFontWeight('bold');
+      // Sonradan eklenen sütun başlıkları (Erişim, Kitap izinleri, Kitap) eksikse yalnızca başlığı yaz
+      for (let col = 1; col <= d[1].length; col++) {
+        if (!String(sh.getRange(1, col).getDisplayValue()).trim()) sh.getRange(1, col).setValue(d[1][col - 1]).setFontWeight('bold');
       }
       return; // var olan sayfanın verisine dokunma
     }

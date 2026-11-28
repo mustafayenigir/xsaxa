@@ -21,6 +21,10 @@ class KitapPage(private val a: Activity, private val io: Executor, private val o
     val web = WebView(a)
     private var loaded = false
     private var dark = false
+    @Volatile private var books: Books = Books()
+    private val bibleCache = object : LinkedHashMap<String, String>(32, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, String>?) = size > 40
+    }
 
     init {
         val s = web.settings
@@ -57,6 +61,13 @@ class KitapPage(private val a: Activity, private val io: Executor, private val o
         if (loaded) web.evaluateJavascript("window.kitapTema && window.kitapTema(${if (dark) "true" else "false"})", null)
     }
 
+    /** Yöneticinin verdiği kitap izinleri (Eski / Yeni Antlaşma / Kur'an). */
+    fun setBooks(b: Books) {
+        if (b == books) return
+        books = b
+        if (loaded) web.evaluateJavascript("window.kitapIzin && window.kitapIzin()", null)
+    }
+
     fun setVisible(v: Boolean) {
         if (loaded) web.evaluateJavascript("window.kitapGorunur && window.kitapGorunur(${if (v) "true" else "false"})", null)
     }
@@ -82,6 +93,26 @@ class KitapPage(private val a: Activity, private val io: Executor, private val o
         }
 
         @JavascriptInterface
+        fun getBooks(): String = books.json()
+
+        /** Kutsal Kitap Yeni Çeviri bölümü: getbible.net ("turkish"), yalnızca izinli kitaplar. */
+        @JavascriptInterface
+        fun bible(id: String, kitap: Int, bolum: Int) {
+            val ok = kitap in 1..66 && bolum in 1..150 && (if (kitap <= 39) books.eski else books.yeni)
+            io.execute {
+                val key = "$kitap/$bolum"
+                var r: String? = if (ok) synchronized(bibleCache) { bibleCache[key] } else null
+                if (ok && r == null) {
+                    r = get("https://api.getbible.net/v2/turkish/$kitap/$bolum.json")
+                    if (r != null && r.contains("\"verses\"")) synchronized(bibleCache) { bibleCache[key] = r }
+                }
+                a.runOnUiThread {
+                    if (!a.isDestroyed) web.evaluateJavascript("window.__kitapCevap(${JSONObject.quote(id)}, ${JSONObject.quote(r ?: "")})", null)
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun copy(text: String) {
             a.runOnUiThread {
                 val cm = a.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -94,5 +125,17 @@ class KitapPage(private val a: Activity, private val io: Executor, private val o
 
         @JavascriptInterface
         fun setPref(k: String, v: String) = Account.setPref(a, k, v)
+    }
+
+    private fun get(url: String): String? {
+        var c: java.net.HttpURLConnection? = null
+        return try {
+            c = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 30_000 }
+            if (c.responseCode in 200..299) c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() } else null
+        } catch (_: Throwable) {
+            null
+        } finally {
+            try { c?.disconnect() } catch (_: Throwable) {}
+        }
     }
 }

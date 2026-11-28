@@ -5,6 +5,15 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalTime
 
+/** Kişinin açabileceği kitaplar (yönetici belirler). */
+data class Books(val eski: Boolean = false, val yeni: Boolean = false, val kuran: Boolean = true) {
+    val any get() = eski || yeni || kuran
+    fun json(): String = JSONObject().put("eski", eski).put("yeni", yeni).put("kuran", kuran).toString()
+    companion object {
+        fun parse(j: JSONObject?) = if (j == null) Books() else Books(j.optBoolean("eski"), j.optBoolean("yeni"), j.optBoolean("kuran", true))
+    }
+}
+
 data class SiteLink(val name: String, val url: String, val desc: String)
 
 /** Takvimdeki bir eğitim. start null ise saat belirtilmemiş (gün boyu). */
@@ -79,12 +88,13 @@ class HomeData(
     val notices: List<Notice>,
     /** false: yönetim "Göremez" yaptı (Kur'an meali, içerik ve Zoom linkleri gizli) */
     val access: Boolean = true,
-    val plans: List<Plan> = emptyList()
+    val plans: List<Plan> = emptyList(),
+    val books: Books = Books()
 ) {
     fun eventsOn(d: LocalDate) = events.filter { it.date == d }.sortedBy { if (it.start == null) -1 else it.startMin }
     fun plansOn(d: LocalDate) = plans.filter { it.date == d }.sortedBy { it.time ?: LocalTime.MIN }
     fun calendarItems(): List<Event> = events + plans.map { it.asEvent() }
-    fun withPlans(p: List<Plan>) = HomeData(name, links, events, notices, access, p)
+    fun withPlans(p: List<Plan>) = HomeData(name, links, events, notices, access, p, books)
 
     companion object {
         val EMPTY = HomeData("", emptyList(), emptyList(), emptyList())
@@ -101,7 +111,8 @@ class HomeData(
                     list(o.optJSONArray("events")) { Event.parse(it) },
                     list(o.optJSONArray("notices")) { notice(it) },
                     o.optBoolean("access", true),
-                    list(o.optJSONArray("plans")) { Plan.parse(it) }
+                    list(o.optJSONArray("plans")) { Plan.parse(it) },
+                    Books.parse(o.optJSONObject("books"))
                 )
             } catch (_: Throwable) {
                 null
@@ -126,13 +137,13 @@ class HomeData(
 data class Person(
     val code: String, val name: String, val group: String, val pwd: String, val passive: Boolean, val registered: Boolean,
     val since: String, val last: String, val total: Long, val count: Int, val today: Long, val week: Long,
-    val read: Long, val notes: Int, val eduNotes: Int, val restricted: Boolean
+    val read: Long, val notes: Int, val eduNotes: Int, val restricted: Boolean, val books: Books
 ) {
     companion object {
         fun parse(j: JSONObject) = Person(
             j.optString("code"), j.optString("name"), j.optString("group"), j.optString("pwd"), j.optBoolean("passive"),
             j.optBoolean("registered"), j.optString("since"), j.optString("last"), j.optLong("total"), j.optInt("count"),
-            j.optLong("today"), j.optLong("week"), j.optLong("read"), j.optInt("notes"), j.optInt("eduNotes"), j.optBoolean("restricted")
+            j.optLong("today"), j.optLong("week"), j.optLong("read"), j.optInt("notes"), j.optInt("eduNotes"), j.optBoolean("restricted"), Books.parse(j.optJSONObject("books"))
         )
     }
 }

@@ -168,10 +168,16 @@ class AdminPages(
             a.getString(R.string.adm_chip_today, Format.duration(p.today)),
             a.getString(R.string.adm_chip_total, Format.duration(p.total)),
             if (p.read > 0) a.getString(R.string.adm_chip_read, Format.duration(p.read)) else "",
-            if (p.notes > 0) a.getString(R.string.adm_chip_notes, p.notes) else ""
+            if (p.notes > 0) a.getString(R.string.adm_chip_notes, p.notes) else "",
+            bookChip(p.books)
         ), Ui.matchWrap(6, a))
         card.addView(col, Ui.weight1().apply { marginStart = dp(12) })
         return card
+    }
+
+    private fun bookChip(b: Books): String {
+        val l = listOfNotNull(if (b.eski) "Eski" else null, if (b.yeni) "Yeni" else null, if (b.kuran) "Kur'an" else null)
+        return "📖 " + if (l.isEmpty()) a.getString(R.string.adm_books_none) else l.joinToString(", ")
     }
 
     // ------------------------------------------------------------ kişi ayrıntısı
@@ -250,6 +256,41 @@ class AdminPages(
         }
         info.addView(access, Ui.matchWrap(8, a))
         info.addView(Ui.muted(a, a.getString(R.string.adm_access_desc), 12f))
+
+        // Açabileceği kitaplar
+        info.addView(Ui.label(a, a.getString(R.string.adm_books)))
+        var cur = p.books
+        val boxes = ArrayList<CheckBox>()
+        fun bookBox(label: Int, on: Boolean): CheckBox = CheckBox(a).apply {
+            setText(label)
+            isChecked = on
+            setTextColor(Ui.color(a, R.color.on_background))
+            minHeight = dp(44)
+        }
+        val cEski = bookBox(R.string.book_eski, cur.eski)
+        val cYeni = bookBox(R.string.book_yeni, cur.yeni)
+        val cKuran = bookBox(R.string.book_kuran, cur.kuran)
+        boxes.add(cEski); boxes.add(cYeni); boxes.add(cKuran)
+        boxes.forEach { cb ->
+            info.addView(cb, Ui.matchWrap())
+            cb.setOnCheckedChangeListener { _, _ ->
+                val want = Books(cEski.isChecked, cYeni.isChecked, cKuran.isChecked)
+                boxes.forEach { it.isEnabled = false }
+                call(JSONObject().put("action", "books").put("target", p.code).put("eski", want.eski).put("yeni", want.yeni).put("kuran", want.kuran)) { r ->
+                    boxes.forEach { it.isEnabled = true }
+                    if (r?.optBoolean("ok") == true) {
+                        cur = want
+                        Toast.makeText(a, R.string.saved, Toast.LENGTH_SHORT).show()
+                        reload()
+                    } else {
+                        boxes.forEach { it.setOnCheckedChangeListener(null) }
+                        cEski.isChecked = cur.eski; cYeni.isChecked = cur.yeni; cKuran.isChecked = cur.kuran
+                        Toast.makeText(a, errText(r), Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        info.addView(Ui.muted(a, a.getString(R.string.adm_books_desc), 12f))
         val btns = Ui.hbox(a)
         btns.addView(MaterialButton(a).apply {
             setText(R.string.adm_edit)
@@ -311,7 +352,7 @@ class AdminPages(
             twoCol(if (date != null) Format.relDay(date) + " · " + Format.dayName(date.dayOfWeek) else d.optString("date"), Format.duration(d.optLong("sec")))
         }
         section(R.string.adm_s_reading, R.string.adm_s_reading_empty, r.optJSONArray("reading")) { d ->
-            twoCol(d.optInt("sure").toString() + ". " + d.optString("name"), Format.duration(d.optLong("sec")),
+            twoCol(if (d.optInt("kitap") > 0) d.optString("name") else d.optInt("sure").toString() + ". " + d.optString("name"), Format.duration(d.optLong("sec")),
                 a.getString(R.string.adm_last_read, Format.stamp(d.optString("last"))))
         }
         val colors = intArrayOf(0, 0xFFFFE066.toInt(), 0xFF7CC67C.toInt(), 0xFF6AA9E6.toInt())

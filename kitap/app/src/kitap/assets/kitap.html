@@ -42,6 +42,24 @@
     display: inline-flex; align-items: center; justify-content: center; }
   .sure-not { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--soluk); }
 
+  /* Kitap grupları (Eski Antlaşma / Yeni Antlaşma / Kur'an-ı Kerim) */
+  .grup { margin-bottom: 12px; }
+  .grup-baslik { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;
+    background: linear-gradient(135deg, #0b5d3b, #138a57); color: #fff; border: none; border-radius: 14px;
+    padding: 18px 18px; font-size: 18px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.12); }
+  .grup-no { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,.22);
+    display: flex; align-items: center; justify-content: center; font-size: 15px; }
+  .grup-ad { flex: 1; }
+  .grup-not { font-size: 12.5px; font-weight: 600; opacity: .85; }
+  .grup-baslik::after { content: ""; flex-shrink: 0; width: 9px; height: 9px; border-right: 2px solid #fff; border-bottom: 2px solid #fff;
+    transform: rotate(45deg); position: relative; top: -3px; }
+  .grup.acik .grup-baslik::after { transform: rotate(-135deg); top: 2px; }
+  .grup-ic { display: none; padding: 10px 0 2px; flex-direction: column; gap: 8px; }
+  .grup.acik .grup-ic { display: flex; }
+  #izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 10px; }
+  .bolum-btn { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px; padding: 14px 0; font-size: 17px; font-weight: 700; color: var(--yazi); }
+  .bolum-btn:active { background: var(--yumusak); }
+
   /* Okuyucu */
   .ust { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
   .geri { background: var(--vurgu); color: #fff; border: none; padding: 9px 14px; border-radius: 8px; font-weight: 700; font-size: 14px; }
@@ -105,19 +123,27 @@
 
 <!-- 1. SURELER -->
 <div id="g-liste" class="gorunum">
-  <div class="baslik">Kur'an-ı Kerim Meali</div>
-  <p class="alt">Diyanet İşleri Meali (Yeni) · 114 sure</p>
+  <div class="baslik">Kitaplar</div>
+  <p class="alt" id="liste-alt"></p>
   <div id="devam-kap"></div>
   <div class="ara-kutu">
-    <input id="sure-ara" class="ara-girdi" type="text" maxlength="40" autocomplete="off" placeholder="Sure ara (ör. 36 veya Yâsîn)">
+    <input id="sure-ara" class="ara-girdi" type="text" maxlength="40" autocomplete="off" placeholder="Kitap ya da sure ara (ör. Matta, Yâsîn)">
   </div>
-  <div id="liste" class="liste"></div>
+  <div id="liste"></div>
+</div>
+
+<!-- KUTSAL KİTAP: BÖLÜMLER -->
+<div id="g-bolumler" class="gorunum">
+  <div class="ust"><button type="button" class="geri" id="btn-kitaplar">‹ Kitaplar</button></div>
+  <div class="baslik" id="bolum-baslik"></div>
+  <p class="alt" id="bolum-alt"></p>
+  <div id="izgara"></div>
 </div>
 
 <!-- 2. OKUYUCU -->
 <div id="g-okuyucu" class="gorunum">
   <div class="ust">
-    <button type="button" class="geri" id="btn-sureler">‹ Sureler</button>
+    <button type="button" class="geri" id="btn-sureler">‹ Geri</button>
     <button type="button" class="gez" id="btn-onceki">‹</button>
     <div id="ok-baslik"><span id="ok-ad"></span><span id="ok-kaynak">Diyanet İşleri Meali (Yeni)</span></div>
     <button type="button" class="gez" id="btn-sonraki">›</button>
@@ -147,6 +173,21 @@
   var SURELER = ["Fâtiha", "Bakara", "Âl-i İmrân", "Nisâ", "Mâide", "En'âm", "A'râf", "Enfâl", "Tevbe", "Yûnus", "Hûd", "Yûsuf", "Ra'd", "İbrâhîm", "Hicr", "Nahl", "İsrâ", "Kehf", "Meryem", "Tâhâ", "Enbiyâ", "Hac", "Mü'minûn", "Nûr", "Furkân", "Şuarâ", "Neml", "Kasas", "Ankebût", "Rûm", "Lokmân", "Secde", "Ahzâb", "Sebe'", "Fâtır", "Yâsîn", "Sâffât", "Sâd", "Zümer", "Mü'min", "Fussilet", "Şûrâ", "Zuhruf", "Duhân", "Câsiye", "Ahkâf", "Muhammed", "Fetih", "Hucurât", "Kâf", "Zâriyât", "Tûr", "Necm", "Kamer", "Rahmân", "Vâkıa", "Hadîd", "Mücâdele", "Haşr", "Mümtehine", "Saff", "Cuma", "Münâfikûn", "Teğâbün", "Talâk", "Tahrîm", "Mülk", "Kalem", "Hâkka", "Meâric", "Nûh", "Cin", "Müzzemmil", "Müddessir", "Kıyâme", "İnsan", "Mürselât", "Nebe'", "Nâziât", "Abese", "Tekvîr", "İnfitâr", "Mutaffifîn", "İnşikâk", "Bürûc", "Târık", "A'lâ", "Gâşiye", "Fecr", "Beled", "Şems", "Leyl", "Duhâ", "İnşirâh", "Tîn", "Alak", "Kadir", "Beyyine", "Zilzâl", "Âdiyât", "Kâria", "Tekâsür", "Asr", "Hümeze", "Fîl", "Kureyş", "Mâûn", "Kevser", "Kâfirûn", "Nasr", "Tebbet", "İhlâs", "Felak", "Nâs"];
   var AYET_SAYISI = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
   var KAYNAK = 'Diyanet İşleri Meali (Yeni)';
+  var KK_KAYNAK = 'Kutsal Kitap Yeni Çeviri';
+  // [ad, bölüm sayısı]; 1–39 Eski Antlaşma (Yaratılış … Malaki), 40–66 Yeni Antlaşma (Matta … Vahiy)
+  var KITAPLAR = [["Yaratılış", 50], ["Mısır'dan Çıkış", 40], ["Levililer", 27], ["Çölde Sayım", 36], ["Yasa'nın Tekrarı", 34],
+    ["Yeşu", 24], ["Hakimler", 21], ["Rut", 4], ["1. Samuel", 31], ["2. Samuel", 24], ["1. Krallar", 22], ["2. Krallar", 25],
+    ["1. Tarihler", 29], ["2. Tarihler", 36], ["Ezra", 10], ["Nehemya", 13], ["Ester", 10], ["Eyüp", 42], ["Mezmurlar", 150],
+    ["Süleyman'ın Özdeyişleri", 31], ["Vaiz", 12], ["Ezgiler Ezgisi", 8], ["Yeşaya", 66], ["Yeremya", 52], ["Ağıtlar", 5],
+    ["Hezekiel", 48], ["Daniel", 12], ["Hoşea", 14], ["Yoel", 3], ["Amos", 9], ["Ovadya", 1], ["Yunus", 4], ["Mika", 7],
+    ["Nahum", 3], ["Habakkuk", 3], ["Sefanya", 3], ["Hagay", 2], ["Zekeriya", 14], ["Malaki", 4], ["Matta", 28], ["Markos", 16],
+    ["Luka", 24], ["Yuhanna", 21], ["Elçilerin İşleri", 28], ["Romalılar", 16], ["1. Korintliler", 16], ["2. Korintliler", 13],
+    ["Galatyalılar", 6], ["Efesliler", 6], ["Filipililer", 4], ["Koloseliler", 4], ["1. Selanikliler", 5], ["2. Selanikliler", 3],
+    ["1. Timoteos", 6], ["2. Timoteos", 4], ["Titus", 3], ["Filimon", 1], ["İbraniler", 13], ["Yakup", 5], ["1. Petrus", 5],
+    ["2. Petrus", 3], ["1. Yuhanna", 5], ["2. Yuhanna", 1], ["3. Yuhanna", 1], ["Yahuda", 1], ["Vahiy", 22]];
+  var ESKI_SON = 39;
+  function bolumSayisi(k) { return k === 0 ? 114 : KITAPLAR[k - 1][1]; }
+  function kitapAdi(k) { return k === 0 ? "Kur'an-ı Kerim" : KITAPLAR[k - 1][0]; }
   var NOT_MAX = 1000;
   var BOSTA_SN = 180, GONDER_SN = 60;
   var RENKLER = [{ kod: 1, ad: 'Sarı' }, { kod: 2, ad: 'Yeşil' }, { kod: 3, ad: 'Mavi' }];
@@ -173,6 +214,29 @@
       try { Android.call(id, JSON.stringify(o)); } catch (e) { delete bekleyen[id]; red(e); }
     });
   }
+  /** Kutsal Kitap bölümü getbible.net'ten (uygulama üzerinden) alınır; oturum boyunca saklanır. */
+  var kkOnbellek = {};
+  function kutsalKitapGetir(k, b) {
+    var anahtar = k + ':' + b;
+    if (kkOnbellek[anahtar]) return kkOnbellek[anahtar];
+    var p = new Promise(function (coz, red) {
+      var id = 'b' + (++istekNo);
+      bekleyen[id] = { coz: coz, red: red };
+      try { Android.bible(id, k, b); } catch (e) { delete bekleyen[id]; red(e); }
+    }).then(function (d) {
+      var l = (d.verses || []).map(function (v) { return [parseInt(v.verse, 10), String(v.text || '').replace(/\s+/g, ' ').trim()]; })
+        .filter(function (a) { return a[0] > 0 && a[1]; });
+      l.sort(function (x, y) { return x[0] - y[0]; });
+      if (!l.length) throw new Error('bos');
+      return l;
+    });
+    kkOnbellek[anahtar] = p;
+    p.catch(function () { if (kkOnbellek[anahtar] === p) delete kkOnbellek[anahtar]; });
+    return p;
+  }
+  var izin = { eski: false, yeni: false, kuran: true };
+  function izinOku() { try { var j = JSON.parse(Android.getBooks() || '{}'); izin = { eski: !!j.eski, yeni: !!j.yeni, kuran: j.kuran !== false }; } catch (e) {} }
+  function izinli(k) { return k === 0 ? izin.kuran : (k <= ESKI_SON ? izin.eski : izin.yeni); }
   function yerelAl(k) { try { return Android.getPref(k) || ''; } catch (e) { return ''; } }
   function yerelYaz(k, v) { try { Android.setPref(k, String(v)); } catch (e) {} }
 
@@ -195,6 +259,7 @@
   }
   function goster(ad) {
     $('g-liste').style.display = ad === 'liste' ? 'block' : 'none';
+    $('g-bolumler').style.display = ad === 'bolumler' ? 'block' : 'none';
     $('g-okuyucu').style.display = ad === 'okuyucu' ? 'block' : 'none';
   }
 
@@ -208,90 +273,167 @@
   }
   function sade(s) { return katla(s).replace(/[^a-z0-9]/g, ''); }
 
-  // ---------------------------------------------------------------- 1) sure listesi
+  // ---------------------------------------------------------------- 1) kitap listesi (1. Eski Antlaşma, 2. Yeni Antlaşma, 3. Kur'an-ı Kerim)
+  function satirDugmesi(no, ad, not, tik, anahtar) {
+    var b = el('button', 'sure-btn'); b.type = 'button';
+    b.setAttribute('data-no', String(no));
+    b.setAttribute('data-ad', sade(anahtar || ad));
+    b.appendChild(el('span', 'sira', String(no)));
+    b.appendChild(el('span', null, ad));
+    b.appendChild(el('span', 'sure-not', not));
+    b.addEventListener('click', tik);
+    return b;
+  }
+  function grupYap(kap, no, ad, not) {
+    var g = el('div', 'grup');
+    var bas = el('button', 'grup-baslik'); bas.type = 'button';
+    bas.appendChild(el('span', 'grup-no', String(no)));
+    bas.appendChild(el('span', 'grup-ad', no + '. ' + ad));
+    bas.appendChild(el('span', 'grup-not', not));
+    var ic = el('div', 'grup-ic');
+    bas.addEventListener('click', function () {
+      var acilacak = !g.classList.contains('acik');
+      [].forEach.call($('liste').querySelectorAll('.grup'), function (x) { x.classList.remove('acik'); });
+      if (acilacak) { g.classList.add('acik'); bas.scrollIntoView({ block: 'start' }); }
+    });
+    g.appendChild(bas); g.appendChild(ic); kap.appendChild(g);
+    return ic;
+  }
   function listeyiCiz() {
     var kap = $('liste'); kap.textContent = '';
-    SURELER.forEach(function (ad, i) {
-      var b = el('button', 'sure-btn'); b.type = 'button';
-      b.setAttribute('data-no', String(i + 1));
-      b.setAttribute('data-ad', sade(ad));
-      b.appendChild(el('span', 'sira', String(i + 1)));
-      b.appendChild(el('span', null, ad));
-      b.appendChild(el('span', 'sure-not', AYET_SAYISI[i] + ' ayet'));
-      b.addEventListener('click', function () { sureAc(i + 1); });
-      kap.appendChild(b);
-    });
+    var sira = 0, gruplar = 0;
+    if (izin.eski) {
+      gruplar++;
+      var ic1 = grupYap(kap, ++sira, 'Eski Antlaşma', ESKI_SON + ' kitap');
+      KITAPLAR.slice(0, ESKI_SON).forEach(function (k, i) { ic1.appendChild(satirDugmesi(i + 1, k[0], k[1] + ' bölüm', function () { bolumleriAc(i + 1); })); });
+    }
+    if (izin.yeni) {
+      gruplar++;
+      var ic2 = grupYap(kap, ++sira, 'Yeni Antlaşma', (KITAPLAR.length - ESKI_SON) + ' kitap');
+      KITAPLAR.slice(ESKI_SON).forEach(function (k, i) { ic2.appendChild(satirDugmesi(i + 1, k[0], k[1] + ' bölüm', function () { bolumleriAc(ESKI_SON + i + 1); })); });
+    }
+    if (izin.kuran) {
+      gruplar++;
+      var ic3 = grupYap(kap, ++sira, "Kur'an-ı Kerim", '114 sure');
+      SURELER.forEach(function (ad, i) { ic3.appendChild(satirDugmesi(i + 1, ad, AYET_SAYISI[i] + ' ayet', function () { sureAc(0, i + 1); })); });
+    }
+    var parca = [];
+    if (izin.eski) parca.push('Eski Antlaşma');
+    if (izin.yeni) parca.push('Yeni Antlaşma');
+    if (izin.kuran) parca.push("Kur'an-ı Kerim meali");
+    $('liste-alt').textContent = parca.length ? parca.join(' · ') : '';
+    if (!gruplar) kap.appendChild(el('div', 'alt', 'Şu an açabileceğiniz bir kitap yok.'));
+    if (gruplar === 1) kap.querySelector('.grup').classList.add('acik');
+    $('sure-ara').value = '';
     devamCiz();
   }
   function devamCiz() {
     var kap = $('devam-kap'); kap.textContent = '';
-    var son = parseInt(yerelAl('son_sure'), 10);
-    if (son >= 1 && son <= 114) {
-      var b = el('button', 'devam'); b.type = 'button';
-      b.appendChild(document.createTextNode('📖 Kaldığınız yerden devam edin: ' + son + '. ' + SURELER[son - 1]));
-      var ay = parseInt(yerelAl('son_ayet'), 10);
-      if (ay > 1) b.appendChild(el('small', null, ay + '. ayet'));
-      b.addEventListener('click', function () { sureAc(son, ay > 1 ? ay : 0); });
-      kap.appendChild(b);
-    }
+    var k = parseInt(yerelAl('son_kitap'), 10), b = parseInt(yerelAl('son_bolum'), 10);
+    if (!(k >= 0)) { k = 0; b = parseInt(yerelAl('son_sure'), 10); }   // eski sürümden kalan
+    if (!(b >= 1) || b > bolumSayisi(k) || !izinli(k)) return;
+    var d = el('button', 'devam'); d.type = 'button';
+    d.appendChild(document.createTextNode('📖 Kaldığınız yerden devam edin: ' + (k === 0 ? b + '. ' + SURELER[b - 1] : kitapAdi(k) + ' ' + b)));
+    var ay = parseInt(yerelAl('son_ayet'), 10);
+    if (ay > 1) d.appendChild(el('small', null, ay + '. ayet'));
+    d.addEventListener('click', function () { sureAc(k, b, ay > 1 ? ay : 0); });
+    kap.appendChild(d);
   }
   $('sure-ara').addEventListener('input', function () {
-    var q = this.value.trim(), f = sade(q), sayi = /^[0-9]{1,3}$/.test(q) ? q : '';
-    var l = $('liste').children;
-    for (var i = 0; i < l.length; i++) {
-      var d = l[i], no = d.getAttribute('data-no');
-      var uygun = !f || (sayi ? no.indexOf(sayi) === 0 : d.getAttribute('data-ad').indexOf(f) !== -1);
-      d.style.display = uygun ? '' : 'none';
-    }
+    var q = this.value.trim(), f = sade(q);
+    [].forEach.call($('liste').querySelectorAll('.grup'), function (g) {
+      var var_ = 0;
+      [].forEach.call(g.querySelectorAll('.sure-btn'), function (d) {
+        var uygun = !f || d.getAttribute('data-ad').indexOf(f) !== -1 || (/^[0-9]{1,3}$/.test(q) && d.getAttribute('data-no') === q);
+        d.style.display = uygun ? '' : 'none';
+        if (uygun) var_++;
+      });
+      if (f) g.classList.toggle('acik', var_ > 0);
+      g.style.display = (!f || var_ > 0) ? '' : 'none';
+    });
+    if (!f) { [].forEach.call($('liste').querySelectorAll('.grup'), function (g) { g.classList.remove('acik'); g.style.display = ''; });
+      var gs = $('liste').querySelectorAll('.grup'); if (gs.length === 1) gs[0].classList.add('acik'); }
   });
   $('sure-ara').addEventListener('keydown', function (e) {
     if (e.key !== 'Enter') return;
-    var gor = [].filter.call($('liste').children, function (d) { return d.style.display !== 'none'; });
+    var gor = [].filter.call($('liste').querySelectorAll('.sure-btn'), function (d) { return d.style.display !== 'none' && d.closest('.grup').classList.contains('acik'); });
     if (gor.length === 1) gor[0].click();
     this.blur();
   });
 
+  // ---------------------------------------------------------------- Kutsal Kitap: bölüm seçimi
+  var acikKitap = 0;
+  function bolumleriAc(k) {
+    acikKitap = k;
+    $('bolum-baslik').textContent = kitapAdi(k);
+    $('bolum-alt').textContent = (k <= ESKI_SON ? 'Eski Antlaşma' : 'Yeni Antlaşma') + ' · ' + bolumSayisi(k) + ' bölüm';
+    var iz = $('izgara'); iz.textContent = '';
+    for (var i = 1; i <= bolumSayisi(k); i++) {
+      (function (no) {
+        var b = el('button', 'bolum-btn', String(no)); b.type = 'button';
+        b.addEventListener('click', function () { sureAc(k, no); });
+        iz.appendChild(b);
+      })(i);
+    }
+    if (bolumSayisi(k) === 1) { sureAc(k, 1); return; }
+    goster('bolumler');
+    window.scrollTo(0, 0);
+  }
+  $('btn-kitaplar').addEventListener('click', function () { listeyeDon(); });
+
   // ---------------------------------------------------------------- 2) sureyi aç
-  var aktif = 0, ayetMetinleri = [], kayitlar = {}, acmaNo = 0, kayitDegisti = false;
+  var aktif = 0, aktifKitap = 0, ayetMetinleri = [], kayitlar = {}, acmaNo = 0, kayitDegisti = false;
   var kuyruk = Promise.resolve();
   function sirayaAl(is) { kuyruk = kuyruk.then(is).catch(function () {}); return kuyruk; }
 
-  function sureAc(no, hedefAyet) {
+  /** k: 0 = Kur'an (no = sure), 1–66 = Kutsal Kitap (no = bölüm) */
+  function sureAc(k, no, hedefAyet) {
+    if (!izinli(k)) { bildir('Bu kitap şu an kullanımınıza kapalı'); return; }
     izlemeBitir();
     baloncukKapat();
     var benim = ++acmaNo;
-    aktif = no; ayetMetinleri = []; kayitlar = {}; kayitDegisti = false;
+    aktifKitap = k; aktif = no; ayetMetinleri = []; kayitlar = {}; kayitDegisti = false;
     secimiBosalt(); cokluNotuKapat();
     aramaTerimleri = null; eslesmeler = []; eslesmeNo = -1; $('bolum-ara').value = ''; araSayac();
-    $('ok-ad').textContent = no + '. ' + SURELER[no - 1] + ' Suresi';
-    $('ok-kaynak').textContent = KAYNAK;
+    $('ok-ad').textContent = k === 0 ? no + '. ' + SURELER[no - 1] + ' Suresi' : kitapAdi(k) + ' ' + no;
+    $('ok-kaynak').textContent = k === 0 ? KAYNAK : KK_KAYNAK;
     $('btn-onceki').disabled = no <= 1;
-    $('btn-sonraki').disabled = no >= 114;
+    $('btn-sonraki').disabled = no >= bolumSayisi(k);
+    $('btn-sureler').textContent = k === 0 ? '‹ Kitaplar' : '‹ ' + kitapAdi(k);
     $('ayetler').style.display = 'none'; $('ayetler').textContent = '';
     $('bolum-ara-kutu').style.display = 'none'; $('ipucu').style.display = 'none';
     durumYaz('Sure yükleniyor...', false);
     goster('okuyucu');
     window.scrollTo(0, 0);
-    yerelYaz('son_sure', no);
+    yerelYaz('son_kitap', k); yerelYaz('son_bolum', no);
     if (!hedefAyet) yerelYaz('son_ayet', 1);
-    sunucu({ action: 'kuran', sure: no }).then(function (d) {
+    function hata(d) { return new Error(d && d.error === 'auth' ? 'oturum' : (d && d.error === 'restricted' ? 'kapali' : 'sunucu')); }
+    var is = k === 0
+      ? sunucu({ action: 'kuran', sure: no }).then(function (d) {
+          if (!d || !d.ok) throw hata(d);
+          return { ayetler: (d.ayetler || []).map(function (a) { return [parseInt(a[0], 10), String(a[1])]; }), kayitlar: d.kayitlar };
+        })
+      : Promise.all([kutsalKitapGetir(k, no), sunucu({ action: 'marks', kitap: k, sure: no })]).then(function (r) {
+          if (!r[1] || !r[1].ok) throw hata(r[1]);
+          return { ayetler: r[0], kayitlar: r[1].kayitlar };
+        });
+    is.then(function (d) {
       if (benim !== acmaNo) return;
-      if (!d || !d.ok) throw new Error(d && d.error === 'auth' ? 'oturum' : (d && d.error === 'restricted' ? 'kapali' : 'sunucu'));
-      ayetMetinleri = (d.ayetler || []).map(function (a) { return [parseInt(a[0], 10), String(a[1])]; });
-      if (!ayetMetinleri.length) { durumYaz('Bu surenin metni Excel\'deki "Kuran" sayfasında bulunamadı.', true); return; }
+      ayetMetinleri = d.ayetler;
+      if (!ayetMetinleri.length) { durumYaz(k === 0 ? 'Bu surenin metni Excel\'deki "Kuran" sayfasında bulunamadı.' : 'Bu bölümün metni alınamadı.', true); return; }
       kayitlariAl(d.kayitlar);
       $('durum').style.display = 'none';
       ayetleriCiz();
       $('ayetler').style.display = 'block';
       $('bolum-ara-kutu').style.display = 'flex';
       $('ipucu').style.display = '';
-      izlemeBaslat(no);
+      izlemeBaslat(k, no);
       if (hedefAyet > 0) { var s = satir(hedefAyet); if (s) s.scrollIntoView({ block: 'start' }); }
     }).catch(function (err) {
       if (benim !== acmaNo) return;
       if (err.message === 'kapali') { durumYaz('Bu bölüm şu an kullanımınıza kapalı.', true); return; }
       durumYaz(err.message === 'oturum' ? 'Oturum doğrulanamadı. Uygulamayı kilitleyip yeniden giriş yapın.'
-        : 'Sure yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.', true, function () { sureAc(no, hedefAyet); });
+        : 'Yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.', true, function () { sureAc(k, no, hedefAyet); });
     });
   }
   function durumYaz(m, hata, tekrar) {
@@ -305,9 +447,16 @@
     goster('liste');
     window.scrollTo(0, 0);
   }
-  $('btn-sureler').addEventListener('click', listeyeDon);
-  $('btn-onceki').addEventListener('click', function () { if (aktif > 1) sureAc(aktif - 1); });
-  $('btn-sonraki').addEventListener('click', function () { if (aktif < 114) sureAc(aktif + 1); });
+  /** Okuyucudan geri: Kutsal Kitap'ta bölüm listesine, Kur'an'da kitap listesine. */
+  function okuyucudanCik() {
+    if (aktifKitap > 0 && bolumSayisi(aktifKitap) > 1) {
+      izlemeBitir(); baloncukKapat(); acmaNo++; aktif = 0;
+      bolumleriAc(aktifKitap);
+    } else listeyeDon();
+  }
+  $('btn-sureler').addEventListener('click', okuyucudanCik);
+  $('btn-onceki').addEventListener('click', function () { if (aktif > 1) sureAc(aktifKitap, aktif - 1); });
+  $('btn-sonraki').addEventListener('click', function () { if (aktif < bolumSayisi(aktifKitap)) sureAc(aktifKitap, aktif + 1); });
 
   function kayitlariAl(liste) {
     kayitlar = {};
@@ -434,7 +583,9 @@
   function kopyala(nolar) {
     if (!aktif || !nolar.length) return;
     var govde = nolar.length === 1 ? ayetMetni(nolar[0]) : nolar.map(function (n) { return n + '. ' + ayetMetni(n); }).join('\n');
-    var metin = "Kur'an-ı Kerim, " + SURELER[aktif - 1] + ' ' + aktif + ':' + araliklar(nolar) + ' (' + KAYNAK + ')\n' + govde;
+    var metin = (aktifKitap === 0
+      ? "Kur'an-ı Kerim, " + SURELER[aktif - 1] + ' ' + aktif + ':' + araliklar(nolar) + ' (' + KAYNAK + ')'
+      : kitapAdi(aktifKitap) + ' ' + aktif + ':' + araliklar(nolar) + ' (' + KK_KAYNAK + ')') + '\n' + govde;
     try { Android.copy(metin); bildir(nolar.length > 1 ? nolar.length + ' ayet kopyalandı' : 'Kopyalandı'); }
     catch (e) { bildir('Kopyalanamadı'); }
   }
@@ -442,7 +593,7 @@
   // ---------------------------------------------------------------- vurgu + not
   function vurguVer(nolar, renk) {
     if (!aktif || !nolar.length) return;
-    var sure = aktif, benim = acmaNo;
+    var sure = aktif, kitap = aktifKitap, benim = acmaNo;
     kayitDegisti = true;
     var onceki = JSON.parse(JSON.stringify(kayitlar));
     nolar.forEach(function (no) {
@@ -452,7 +603,7 @@
       ayetiGuncelle(no);
     });
     sirayaAl(function () {
-      return sunucu({ action: 'mark', sure: sure, ayetler: nolar.join(','), renk: renk }).then(function (d) {
+      return sunucu({ action: 'mark', kitap: kitap, sure: sure, ayetler: nolar.join(','), renk: renk }).then(function (d) {
         if (benim !== acmaNo) return;
         if (!d || !d.ok) throw new Error('x');
         kayitlariAl(d.kayitlar); tumunuGuncelle();
@@ -531,12 +682,12 @@
     if (!aktif) return;
     var metin = String(ham || '').trim();
     if (!sil && !metin) { if (durum) { durum.className = 'not-durum hata'; durum.textContent = 'Önce notunuzu yazın.'; } return; }
-    var sure = aktif, benim = acmaNo;
+    var sure = aktif, kitap = aktifKitap, benim = acmaNo;
     kayitDegisti = true;
     if (dugme) dugme.disabled = true;
     if (durum) { durum.className = 'not-durum'; durum.textContent = 'Kaydediliyor...'; }
     sirayaAl(function () {
-      return sunucu({ action: 'note', sure: sure, ayetler: nolar.join(','), not: sil ? '' : metin.substring(0, NOT_MAX) }).then(function (d) {
+      return sunucu({ action: 'note', kitap: kitap, sure: sure, ayetler: nolar.join(','), not: sil ? '' : metin.substring(0, NOT_MAX) }).then(function (d) {
         if (benim !== acmaNo) return;
         if (!d || !d.ok) throw new Error('x');
         kayitlariAl(d.kayitlar);
@@ -619,15 +770,15 @@
   $('ara-temizle').addEventListener('click', araTemizle);
 
   // ---------------------------------------------------------------- okuma süresi
-  var iz = { sure: 0, bekleyen: 0, acik: false, sonEtkinlik: Date.now(), sonTik: Date.now(), gonderiliyor: false };
-  function izlemeBaslat(s) { iz.sure = s; iz.bekleyen = 0; iz.acik = true; iz.sonEtkinlik = Date.now(); iz.sonTik = Date.now(); }
+  var iz = { kitap: 0, sure: 0, bekleyen: 0, acik: false, sonEtkinlik: Date.now(), sonTik: Date.now(), gonderiliyor: false };
+  function izlemeBaslat(k, s) { iz.kitap = k; iz.sure = s; iz.bekleyen = 0; iz.acik = true; iz.sonEtkinlik = Date.now(); iz.sonTik = Date.now(); }
   function izlemeGonder(cikis) {
     if (!iz.sure) return;
     var sn = Math.floor(iz.bekleyen);
     if (sn < 1 || (iz.gonderiliyor && !cikis)) return;
     iz.bekleyen -= sn; iz.gonderiliyor = true;
-    var sure = iz.sure;
-    sunucu({ action: 'readTime', sure: sure, saniye: sn }).then(function (d) {
+    var sure = iz.sure, kitap = iz.kitap;
+    sunucu({ action: 'readTime', kitap: kitap, sure: sure, saniye: sn }).then(function (d) {
       iz.gonderiliyor = false; if (!d || !d.ok) throw new Error('x');
     }).catch(function () { iz.gonderiliyor = false; if (iz.sure === sure) iz.bekleyen = Math.min(iz.bekleyen + sn, 3600); });
   }
@@ -649,8 +800,17 @@
   window.kitapGeri = function () {
     if ($('baloncuk').className === 'acik') { baloncukKapat(); return 'true'; }
     if ($('coklu-not')) { cokluNotuKapat(); secimiBosalt(); return 'true'; }
-    if ($('g-okuyucu').style.display === 'block') { listeyeDon(); return 'true'; }
+    if ($('g-okuyucu').style.display === 'block') { okuyucudanCik(); return 'true'; }
+    if ($('g-bolumler').style.display === 'block') { listeyeDon(); return 'true'; }
     return 'false';
+  };
+  /** Yönetici izinleri değişince liste yenilenir. */
+  window.kitapIzin = function () {
+    var once = JSON.stringify(izin);
+    izinOku();
+    if (once === JSON.stringify(izin)) return;
+    if (aktif && !izinli(aktifKitap)) listeyeDon();
+    listeyiCiz();
   };
   window.kitapGorunur = function (v) {
     gorunur = !!v;
@@ -659,6 +819,7 @@
   window.kitapTema = function (koyu) { document.documentElement.classList.toggle('dark', !!koyu); };
   document.addEventListener('visibilitychange', function () { if (document.hidden) izlemeGonder(true); });
 
+  izinOku();
   listeyiCiz();
   goster('liste');
 })();

@@ -289,4 +289,12 @@
     <string name="adm_crash_banner">⚠ Son 7 günde %1$d hata raporu var. Görmek için dokunun.</string>
     <string name="adm_crash_info">Uygulama bir kişinin telefonunda çökerse rapor buraya düşer (kişiye gösterilmez). Ayrıntı için rapora dokunun.</string>
     <string name="adm_crash_empty">Hata raporu yok. 👍</string>
+
+    <!-- Kitap izinleri -->
+    <string name="adm_books">Açabileceği kitaplar</string>
+    <string name="adm_books_desc">İşaretlenmeyen kitap kişinin uygulamasında hiç görünmez. Excel\'de "Kişiler" sayfasının L sütununa da yazılır (boş = yalnızca Kur\'an).</string>
+    <string name="adm_books_none">Kitap yok</string>
+    <string name="book_eski">Eski Antlaşma (Yaratılış – Malaki)</string>
+    <string name="book_yeni">Yeni Antlaşma (Matta – Vahiy)</string>
+    <string name="book_kuran">Kur\'an-ı Kerim</string>
 </resources>

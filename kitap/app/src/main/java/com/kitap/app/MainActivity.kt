@@ -621,18 +621,21 @@ class MainActivity : AppCompatActivity() {
     private fun renderHome() = homeView.render(homeContent, home, loading)
 
     private var menuAccess: Boolean? = null
+    private var menuFull: Boolean? = null
 
     /** "Göremez" yapılan kişide Kitap (Kur'an meali) sekmesi ve linkler hiç görünmez. */
     private fun applyAccess() {
         if (admin) return
-        bottomNav.menu.findItem(R.id.nav_kitap)?.isVisible = home.access
+        val kitapOn = home.access && home.books.any
+        kitap?.setBooks(home.books)
+        bottomNav.menu.findItem(R.id.nav_kitap)?.isVisible = kitapOn
         bottomNav.menu.findItem(R.id.nav_calendar)?.isVisible = home.access
         // Göremez: bildirimler ve kişisel notlar da tamamen gizli
         bellBox.visibility = if (home.access) View.VISIBLE else View.GONE
         calendarPage.findViewById<View>(R.id.planFab)?.visibility = if (home.access) View.VISIBLE else View.GONE
         if (!home.access) { hideNotices(); Reminders.cancelAll(this) }
-        if (menuAccess != home.access) { menuAccess = home.access; buildMenu() }
-        if (!home.access && page == Page.KITAP) showPage(Page.HOME)
+        if (menuAccess != kitapOn || menuFull != home.access) { menuAccess = kitapOn; menuFull = home.access; buildMenu() }
+        if (!kitapOn && page == Page.KITAP) showPage(Page.HOME)
         if (!home.access && (page == Page.SITE || page == Page.CALENDAR || page == Page.EVENT)) showPage(Page.HOME)
     }
 
@@ -661,6 +664,7 @@ class MainActivity : AppCompatActivity() {
         kitap = k
         k.setTextZoom(webTextZoom())
         k.setDark(isNight())
+        k.setBooks(home.books)
         kitapHost.addView(k.web, FrameLayout.LayoutParams(-1, -1))
         k.load()
     }
@@ -905,7 +909,7 @@ class MainActivity : AppCompatActivity() {
             item(R.drawable.ic_settings_light, getString(R.string.nav_settings)) { showPage(Page.SETTINGS) }
             item(R.drawable.ic_bell, getString(R.string.adm_crashes)) { showPage(Page.ERRORS) }
         } else {
-            if (home.access) item(R.drawable.ic_book_light, getString(R.string.nav_kitap)) { showPage(Page.KITAP) }
+            if (home.access && home.books.any) item(R.drawable.ic_book_light, getString(R.string.nav_kitap)) { showPage(Page.KITAP) }
             item(R.drawable.ic_home_light, getString(R.string.nav_home)) { showPage(Page.HOME) }
             if (home.access) item(R.drawable.ic_calendar_light, getString(R.string.nav_calendar)) { showPage(Page.CALENDAR) }
             item(R.drawable.ic_settings_light, getString(R.string.nav_settings)) { showPage(Page.SETTINGS) }
