@@ -613,6 +613,7 @@ class AdminPages(
     fun renderNotices(host: FrameLayout) {
         val box = scrollPage(host)
         box.addView(addButton(R.string.adm_add_notice) { editNotice() }, Ui.matchWrap())
+        box.addView(Ui.muted(a, a.getString(R.string.adm_notice_push), 12f), Ui.matchWrap(4, a))
         box.addView(Ui.section(a, a.getString(R.string.notices)))
         if (data.notices.isEmpty()) box.addView(Ui.muted(a, a.getString(R.string.notice_empty), 14f))
         val today = LocalDate.now().toString()

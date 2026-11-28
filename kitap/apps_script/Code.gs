@@ -127,7 +127,7 @@ function doGet() {
   }
 }
 
-const READ_ONLY = { home: 1, kuran: 1, marks: 1, eduNotes: 1, adminData: 1, person: 1, eventNotes: 1, check: 1, crashes: 1 };
+const READ_ONLY = { home: 1, notices: 1, kuran: 1, marks: 1, eduNotes: 1, adminData: 1, person: 1, eventNotes: 1, check: 1, crashes: 1 };
 
 function doPost(e) {
   let b;
@@ -161,6 +161,7 @@ function route_(action, b) {
     // Kitap uygulaması
     case 'usage': return usage_(b);
     case 'home': return home_(b);
+    case 'notices': return noticesOnly_(b);
     case 'kuran': return kuran_(b);
     case 'mark': return mark_(b);
     case 'note': return note_(b);
@@ -347,6 +348,18 @@ function home_(b) {
     notices: a.restricted ? [] : notices_(keys, tz, today, false),
     plans: a.restricted ? [] : plansFor_(a.code).plans,
   };
+}
+
+/** Telefon bildirimi için hafif sorgu: yalnızca duyurular (uygulama arka planda ~15 dakikada bir sorar). */
+function noticesOnly_(b) {
+  const a = auth_(b);
+  if (!a || a.admin) return { ok: false, error: 'auth' };
+  if (a.restricted) return { ok: true, notices: [] };
+  const tz = ss_().getSpreadsheetTimeZone() || TZ;
+  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const keys = [a.code];
+  if (a.group) a.group.split(/[,;]+/).map(normCode_).filter(String).forEach(function (g) { keys.push(g); });
+  return { ok: true, notices: notices_(keys, tz, today, false).slice(0, 20) };
 }
 
 /** Göremez durumundaki kişiden metin içindeki bağlantıları gizler. */

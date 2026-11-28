@@ -87,6 +87,7 @@ class MainActivity : AppCompatActivity() {
     private var home: HomeData = HomeData.EMPTY
     private var loading = false
     private var bioShownForStep = false
+    private var openNoticesAfterUnlock = false
     @Volatile private var adBlockOn = true
 
     // --- görünümler
@@ -203,6 +204,7 @@ class MainActivity : AppCompatActivity() {
         setupBlackOverlay()
         if (!admin) requestNotificationPermissionIfNeeded()
 
+        openNoticesAfterUnlock = intent?.getBooleanExtra(NoticeAlerts.EXTRA_OPEN, false) == true
         landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         showStep(currentStep())
         if (sessionUnlocked && Account.identity(this) != null) unlock(logLogin = false, restore = true)
@@ -266,7 +268,7 @@ class MainActivity : AppCompatActivity() {
                     .setTitle(R.string.forgot_title)
                     .setMessage(R.string.forgot_text)
                     .setPositiveButton(R.string.ok, null)
-                    .setNeutralButton(R.string.other_code) { _, _ -> Reminders.cancelAll(this); Account.reset(this); AppSettings.setBiometric(this, false); showStep(Step.CODE) }
+                    .setNeutralButton(R.string.other_code) { _, _ -> Reminders.cancelAll(this); NoticeAlerts.stop(applicationContext); Account.reset(this); AppSettings.setBiometric(this, false); showStep(Step.CODE) }
                     .create())
                 Step.NEW_PASSWORD -> { Account.reset(this); showStep(Step.CODE) }
                 Step.CODE -> Unit
@@ -532,7 +534,12 @@ class MainActivity : AppCompatActivity() {
         refresh(silent = false)
         ui.removeCallbacks(autoRefresh)
         ui.postDelayed(autoRefresh, REFRESH_MS)
-        if (!admin) Reminders.schedule(this, home.plans)
+        if (!admin) {
+            Reminders.schedule(this, home.plans)
+            NoticeAlerts.process(this, home.notices, notify = false)
+            NoticeAlerts.start(applicationContext)
+        }
+        if (openNoticesAfterUnlock && !admin) { openNoticesAfterUnlock = false; ui.postDelayed({ if (unlocked) showNotices() }, 400) }
         ui.postDelayed({ if (unlocked) Updater.check(this, io, manual = false) }, 2500)
     }
 
@@ -591,6 +598,8 @@ class MainActivity : AppCompatActivity() {
                 home = data
                 renderAll()
                 Reminders.schedule(this, data.plans)
+                // Uygulama açıkken gelen yeni duyuru da üstte bildirim olarak çıkar
+                NoticeAlerts.process(this, data.notices)
             } else {
                 renderHome()
                 if (err == "auth") sessionRejected()
@@ -1185,6 +1194,13 @@ class MainActivity : AppCompatActivity() {
             ui.removeCallbacks(autoRefresh)
             ui.postDelayed(autoRefresh, REFRESH_MS)
             applyMode()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(NoticeAlerts.EXTRA_OPEN, false) && !admin) {
+            if (unlocked) showNotices() else openNoticesAfterUnlock = true
         }
     }
 

@@ -297,4 +297,9 @@
     <string name="book_eski">Eski Antlaşma (Yaratılış – Malaki)</string>
     <string name="book_yeni">Yeni Antlaşma (Matta – Vahiy)</string>
     <string name="book_kuran">Kur\'an-ı Kerim</string>
+
+    <!-- Duyuru bildirimleri -->
+    <string name="notice_channel">Duyurular</string>
+    <string name="notice_channel_desc">Yeni duyurular telefonun üstünde bildirim olarak görünür.</string>
+    <string name="adm_notice_push">Gönderdiğiniz duyuru kişilerin telefonuna en geç 15–20 dakika içinde bildirim olarak düşer.</string>
 </resources>
