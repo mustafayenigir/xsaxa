@@ -1,0 +1,14 @@
+name: probe
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s https://api.getbible.net/v2/translations.json -o t.json
+          jq -c 'to_entries[] | select((.value.lang // "" | ascii_downcase | test("tur")) or (.value.language // "" | ascii_downcase | test("turk")) or (.key|test("tur|tcl"))) | {k:.key, v:(.value|del(.books))}' t.json | head -20
+          curl -s https://api.getbible.net/v2/turkish/43/3.json | jq -c '{n:.name, tr:.translation, abbr:.abbreviation, v16:(.verses[]|select(.verse==16)|.text)}'
+          curl -s https://api.getbible.net/v2/turkish/books.json | jq -c '[.[]|.name] | .[0:3], .[38:41], length'
+          curl -s https://api.getbible.net/v2/turkish/1/1.json | jq -c '.verses[0:2]'
