@@ -419,7 +419,7 @@
         });
     is.then(function (d) {
       if (benim !== acmaNo) return;
-      ayetMetinleri = d.ayetler;
+      ayetMetinleri = tekrarlariBirlestir(d.ayetler);
       if (!ayetMetinleri.length) { durumYaz(k === 0 ? 'Bu surenin metni Excel\'deki "Kuran" sayfasında bulunamadı.' : 'Bu bölümün metni alınamadı.', true); return; }
       kayitlariAl(d.kayitlar);
       $('durum').style.display = 'none';
@@ -464,6 +464,23 @@
   }
   function satir(no) { return $('ayetler').querySelector('.ayet[data-no="' + no + '"]'); }
   function notKutusu(no) { return $('ayetler').querySelector('.not-kutu[data-no="' + no + '"]'); }
+  /** Kaynakta art arda aynı metni taşıyan ayetleri (ör. Fâtiha 2-4) tek satırda toplar: [no, metin, sonNo]. */
+  function tekrarlariBirlestir(l) {
+    var s = [];
+    (l || []).forEach(function (a) {
+      var son = s[s.length - 1];
+      if (son && son[1] === a[1] && a[0] === son[2] + 1) son[2] = a[0];
+      else s.push([a[0], a[1], a[0]]);
+    });
+    return s;
+  }
+  function sonNo(no) { for (var i = 0; i < ayetMetinleri.length; i++) if (ayetMetinleri[i][0] === no) return ayetMetinleri[i][2] || no; return no; }
+  function etiket(no) { var e = sonNo(no); return e > no ? no + '-' + e : String(no); }
+  function genislet(nolar) {
+    var r = [];
+    nolar.forEach(function (n) { for (var x = n, e = sonNo(n); x <= e; x++) r.push(x); });
+    return r;
+  }
   function ayetMetni(no) { for (var i = 0; i < ayetMetinleri.length; i++) if (ayetMetinleri[i][0] === no) return ayetMetinleri[i][1]; return ''; }
 
   function ayetleriCiz() {
@@ -471,7 +488,7 @@
     var parca = document.createDocumentFragment();
     ayetMetinleri.forEach(function (a) {
       var p = el('div', 'ayet'); p.setAttribute('data-no', String(a[0]));
-      p.appendChild(el('sup', 'no', String(a[0])));
+      p.appendChild(el('sup', 'no', etiket(a[0])));
       var sp = el('span', 'metin'); isaretliEkle(sp, a[1]); p.appendChild(sp);
       ayetiGuncelle(a[0], p);
       parca.appendChild(p);
@@ -582,10 +599,10 @@
   }
   function kopyala(nolar) {
     if (!aktif || !nolar.length) return;
-    var govde = nolar.length === 1 ? ayetMetni(nolar[0]) : nolar.map(function (n) { return n + '. ' + ayetMetni(n); }).join('\n');
+    var govde = nolar.length === 1 && sonNo(nolar[0]) === nolar[0] ? ayetMetni(nolar[0]) : nolar.map(function (n) { return etiket(n) + '. ' + ayetMetni(n); }).join('\n');
     var metin = (aktifKitap === 0
-      ? "Kur'an-ı Kerim, " + SURELER[aktif - 1] + ' ' + aktif + ':' + araliklar(nolar) + ' (' + KAYNAK + ')'
-      : kitapAdi(aktifKitap) + ' ' + aktif + ':' + araliklar(nolar) + ' (' + KK_KAYNAK + ')') + '\n' + govde;
+      ? "Kur'an-ı Kerim, " + SURELER[aktif - 1] + ' ' + aktif + ':' + araliklar(genislet(nolar)) + ' (' + KAYNAK + ')'
+      : kitapAdi(aktifKitap) + ' ' + aktif + ':' + araliklar(genislet(nolar)) + ' (' + KK_KAYNAK + ')') + '\n' + govde;
     try { Android.copy(metin); bildir(nolar.length > 1 ? nolar.length + ' ayet kopyalandı' : 'Kopyalandı'); }
     catch (e) { bildir('Kopyalanamadı'); }
   }
