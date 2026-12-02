@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Yaşam Ağacı</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="kilit" class="kilit">
+  <div class="kilit-ic">
+    <div class="marka"><span class="marka-agac" aria-hidden="true">🌳</span><span>Yaşam Ağacı</span></div>
+    <div class="kart kilit-kart">
+      <h2 id="k-baslik">Hoş geldiniz</h2>
+      <p id="k-bilgi" class="soluk"></p>
+      <input id="k-kod" class="girdi" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Giriş numaranız" enterkeyhint="go">
+      <input id="k-sifre" class="girdi" type="password" autocomplete="off" placeholder="Şifreniz" enterkeyhint="go">
+      <input id="k-sifre2" class="girdi" type="password" autocomplete="off" placeholder="Şifrenizi tekrar yazın" enterkeyhint="go">
+      <button id="k-giris" class="dugme ana genis" type="button">Giriş</button>
+      <button id="k-parmak" class="dugme cizgi genis" type="button"><span aria-hidden="true">☝️</span> Parmak iziyle gir</button>
+      <button id="k-alt" class="bag" type="button"></button>
+      <p id="k-mesaj" class="k-mesaj" role="alert"></p>
+    </div>
+  </div>
+</div>
+
+<div id="kabuk" class="kabuk" hidden>
+  <header id="ust" class="ust">
+    <button id="u-geri" class="ikon-dugme" type="button" aria-label="Geri"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button>
+    <h1 id="u-baslik">Yaşam Ağacı</h1>
+    <div id="u-sag" class="u-sag"></div>
+  </header>
+  <main id="icerik" class="icerik"></main>
+  <nav id="alt" class="alt" aria-label="Menü">
+    <button data-sayfa="ana" type="button"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg><span>Ana Sayfa</span></button>
+    <button data-sayfa="takvim" type="button"><svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zM7 12h5v5H7z"/></svg><span>Takvim</span></button>
+    <button data-sayfa="gunluk" type="button"><svg viewBox="0 0 24 24"><path d="M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM9 4h2v5l-1-.75L9 9V4zm9 16H6V4h1v9l3-2.25L13 13V4h5v16z"/></svg><span>Günlük</span></button>
+    <button data-sayfa="baliklar" type="button"><svg viewBox="0 0 24 24"><path d="M12.6 5.2C8.3 5.2 5.4 8.4 4.4 9.8L2 7.6v8.8l2.4-2.2c1 1.4 3.9 4.6 8.2 4.6 4.9 0 8.4-3.9 9.4-6.8-1-2.9-4.5-6.8-9.4-6.8zm3.9 5.3a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z"/></svg><span>Balıklarım</span></button>
+    <button data-sayfa="profil" type="button"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg><span>Profilim</span></button>
+  </nav>
+</div>
+
+<div id="katman" class="katman"></div>
+<div id="tost" class="tost" role="status"></div>
+
+<script src="platform.js"></script>
+<script src="ui.js"></script>
+<script src="bicim.js"></script>
+<script src="docx.js"></script>
+<script src="editor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

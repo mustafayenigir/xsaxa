@@ -1,0 +1,361 @@
+package com.yasamagaci.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.util.Base64
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+/**
+ * Yaşam Ağacı (eski adı Meyvem). Arayüzün tamamı yasam/web klasöründeki sayfadır (bilgisayar
+ * uygulamasıyla ortak). Bu sınıf sayfayı açar ve telefona özgü işleri yapar: sunucu, yerel depo,
+ * içerik sayfası, Word dosyası kaydetme, parmak izi, sesli dikte, güncelleme.
+ * Ekran görüntüsü ve ekran kaydı serbesttir (FLAG_SECURE kullanılmaz).
+ */
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var web: WebView
+    private val io = Executors.newCachedThreadPool()
+    private val ui = Handler(Looper.getMainLooper())
+    private var sayfaHazir = false
+
+    private var dosyaSecici: ValueCallback<Array<Uri>>? = null
+    private var bekleyenDikte: String? = null
+    private var bekleyenKayit: Triple<String, String, ByteArray>? = null   // id, mime, veri (Android 9 ve öncesi)
+
+    private val izinIste = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { sonuc ->
+        val id = bekleyenDikte ?: return@registerForActivityResult
+        bekleyenDikte = null
+        if (sonuc[Manifest.permission.RECORD_AUDIO] == true || mikrofonIzniVar()) dikteBaslat(id)
+        else cevap(id, JSONObject().put("ok", false).put("mesaj", "Mikrofon izni verilmedi. Dikte için Ayarlar › Uygulamalar › Yaşam Ağacı › İzinler'den mikrofonu açın."))
+    }
+
+    private val dosyaSec = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val cb = dosyaSecici ?: return@registerForActivityResult
+        dosyaSecici = null
+        cb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+    }
+
+    private val belgeOlustur = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val b = bekleyenKayit ?: return@registerForActivityResult
+        bekleyenKayit = null
+        val uri = r.data?.data
+        if (r.resultCode != RESULT_OK || uri == null) { cevap(b.first, JSONObject().put("ok", false).put("iptal", true)); return@registerForActivityResult }
+        try {
+            contentResolver.openOutputStream(uri)?.use { it.write(b.third) }
+            cevap(b.first, JSONObject().put("ok", true).put("yer", "Seçtiğiniz klasöre kaydedildi").put("uri", uri.toString()))
+        } catch (_: Throwable) {
+            cevap(b.first, JSONObject().put("ok", false).put("mesaj", "Dosya yazılamadı."))
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = WebView(this)
+        setContentView(web)
+
+        val yukleyici = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+        val s = web.settings
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.allowFileAccess = false
+        s.allowContentAccess = true
+        s.mediaPlaybackRequiresUserGesture = false
+        web.setBackgroundColor(ContextCompat.getColor(this, R.color.arka))
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                yukleyici.shouldInterceptRequest(request.url)
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val u = request.url
+                if (u.host == "appassets.androidplatform.net") return false
+                disariAc(u.toString())
+                return true
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                sayfaHazir = true
+                sistemTemasiniBildir()
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(w: WebView?, cb: ValueCallback<Array<Uri>>?, p: FileChooserParams?): Boolean {
+                dosyaSecici?.onReceiveValue(null)
+                dosyaSecici = cb
+                return try {
+                    dosyaSec.launch(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"))
+                    true
+                } catch (_: Throwable) { dosyaSecici = null; false }
+            }
+        }
+        web.addJavascriptInterface(Kopru(), "Android")
+        web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!sayfaHazir) { finish(); return }
+                web.evaluateJavascript("window.yasamGeri ? window.yasamGeri() : false") { r -> if (r != "true") finish() }
+            }
+        })
+        hataRaporuGonder()
+    }
+
+    // ------------------------------------------------------------ yaşam döngüsü
+    override fun onStart() {
+        super.onStart()
+        DikteHub.dinleyici = { j -> ui.post { js("window.__dikte && window.__dikte($j)") } }
+        if (sayfaHazir) js("window.yasamGorunur && window.yasamGorunur(true)")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Updater.kur(this)
+    }
+
+    override fun onStop() {
+        DikteHub.dinleyici = null
+        if (sayfaHazir) js("window.yasamGorunur && window.yasamGorunur(false)")
+        super.onStop()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        sistemTemasiniBildir()
+    }
+
+    override fun onDestroy() {
+        DikteHub.dinleyici = null
+        io.shutdown()
+        super.onDestroy()
+    }
+
+    private fun sistemTemasiniBildir() {
+        val koyu = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        js("window.yasamSistemKoyu && window.yasamSistemKoyu($koyu)")
+    }
+
+    private fun js(kod: String) { ui.post { runCatching { web.evaluateJavascript(kod, null) } } }
+
+    private fun cevap(id: String, j: JSONObject?) = cevapMetin(id, j?.toString())
+    private fun cevapMetin(id: String, s: String?) {
+        js("window.__yasamCevap(${JSONObject.quote(id)}, ${JSONObject.quote(s ?: "")})")
+    }
+
+    // ------------------------------------------------------------ yardımcılar
+    private fun disariAc(url: String) {
+        try {
+            val u = Uri.parse(url)
+            val i = when (u.scheme?.lowercase()) {
+                "tel" -> Intent(Intent.ACTION_DIAL, u)
+                "sms" -> Intent(Intent.ACTION_SENDTO, u)
+                else -> Intent(Intent.ACTION_VIEW, u)
+            }
+            startActivity(i)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "Bu bağlantıyı açacak uygulama yok.", Toast.LENGTH_SHORT).show()
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun mikrofonIzniVar() =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun dikteBaslat(id: String) {
+        try {
+            DictationService.baslat(this, "tr-TR")
+            cevap(id, JSONObject().put("ok", true))
+        } catch (e: Throwable) {
+            cevap(id, JSONObject().put("ok", false).put("mesaj", "Dikte başlatılamadı."))
+        }
+    }
+
+    private fun dosyaYaz(id: String, ad: String, mime: String, veri: ByteArray) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            io.execute {
+                try {
+                    val klasor = Environment.DIRECTORY_DOWNLOADS + "/Yaşam Ağacı"
+                    val cv = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, ad)
+                        put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, klasor)
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw IllegalStateException()
+                    contentResolver.openOutputStream(uri)?.use { it.write(veri) }
+                    contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+                    var gercekAd = ad
+                    contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) gercekAd = c.getString(0) ?: ad
+                    }
+                    cevap(id, JSONObject().put("ok", true).put("yer", "İndirilenler › Yaşam Ağacı › $gercekAd").put("uri", uri.toString()))
+                } catch (_: Throwable) {
+                    cevap(id, JSONObject().put("ok", false).put("mesaj", "Dosya kaydedilemedi."))
+                }
+            }
+        } else {
+            ui.post {
+                bekleyenKayit = Triple(id, mime, veri)
+                try {
+                    belgeOlustur.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, ad))
+                } catch (_: Throwable) {
+                    bekleyenKayit = null
+                    cevap(id, JSONObject().put("ok", false).put("mesaj", "Dosya kaydedilemedi."))
+                }
+            }
+        }
+    }
+
+    /** Uygulama daha önce çöktüyse raporu sessizce gönderir. */
+    private fun hataRaporuGonder() {
+        val sp = getSharedPreferences("hata", Context.MODE_PRIVATE)
+        val rapor = sp.getString("rapor", null) ?: return
+        io.execute {
+            val h = runCatching { JSONObject(Depo.al(this, "hesap") ?: "{}") }.getOrDefault(JSONObject())
+            val b = JSONObject().put("action", "crash").put("app", "a").put("report", rapor)
+                .put("version", BuildConfig.VERSION_NAME).put("model", YasamApp.model())
+                .put("code", h.optString("code")).put("uuid", h.optString("uuid")).put("pwd", h.optString("pwd"))
+            val r = Api.post(b.toString())
+            if (r != null && JSONObject(r).optBoolean("ok")) sp.edit().remove("rapor").apply()
+        }
+    }
+
+    // ------------------------------------------------------------ JavaScript köprüsü (platform.js ile aynı adlar)
+    inner class Kopru {
+        @JavascriptInterface fun post(id: String, govde: String) { io.execute { cevapMetin(id, Api.post(govde)) } }
+
+        @JavascriptInterface fun get(k: String): String = Depo.al(this@MainActivity, k) ?: ""
+        @JavascriptInterface fun set(k: String, v: String) { Depo.yaz(this@MainActivity, k, v) }
+        @JavascriptInterface fun del(k: String) { Depo.sil(this@MainActivity, k) }
+        @JavascriptInterface fun all(on: String): String = Depo.hepsi(this@MainActivity, on)
+
+        @JavascriptInterface fun openSite(url: String, ad: String) { ui.post { if (url.startsWith("https://")) SiteActivity.ac(this@MainActivity, url, ad) } }
+        @JavascriptInterface fun openZoom(url: String) { ui.post { ZoomOpen.open(this@MainActivity, url) } }
+        @JavascriptInterface fun openExternal(url: String) { ui.post { disariAc(url) } }
+
+        @JavascriptInterface fun saveFile(id: String, ad: String, mime: String, b64: String) {
+            val veri = try { Base64.decode(b64, Base64.DEFAULT) } catch (_: Throwable) { null }
+            if (veri == null) { cevap(id, JSONObject().put("ok", false).put("mesaj", "Dosya hazırlanamadı.")); return }
+            dosyaYaz(id, ad, mime, veri)
+        }
+
+        @JavascriptInterface fun openFile(yer: String) {
+            ui.post {
+                try {
+                    val u = Uri.parse(yer)
+                    val tur = contentResolver.getType(u) ?: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, tur).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(this@MainActivity, "Bu dosyayı açacak uygulama yok. Microsoft Word ya da Google Dokümanlar'ı yükleyin.", Toast.LENGTH_LONG).show()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
+        @JavascriptInterface fun shareFile(yer: String, mime: String) {
+            ui.post {
+                try {
+                    val i = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, Uri.parse(yer)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(Intent.createChooser(i, "Paylaş"))
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
+        @JavascriptInterface fun biometricAvailable(): Boolean =
+            BiometricManager.from(this@MainActivity).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+
+        @JavascriptInterface fun biometric(id: String, baslik: String) {
+            ui.post {
+                try {
+                    val p = BiometricPrompt(this@MainActivity, ContextCompat.getMainExecutor(this@MainActivity), object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { cevap(id, JSONObject().put("ok", true)) }
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { cevap(id, JSONObject().put("ok", false)) }
+                    })
+                    p.authenticate(BiometricPrompt.PromptInfo.Builder()
+                        .setTitle(baslik.ifBlank { "Yaşam Ağacı" })
+                        .setNegativeButtonText("Şifreyle gir")
+                        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                        .build())
+                } catch (_: Throwable) {
+                    cevap(id, JSONObject().put("ok", false))
+                }
+            }
+        }
+
+        @JavascriptInterface fun dictationStart(id: String, ayar: String) {
+            ui.post {
+                if (DictationService.calisiyor) { cevap(id, JSONObject().put("ok", true)); return@post }
+                if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this@MainActivity)) {
+                    cevap(id, JSONObject().put("ok", false).put("mesaj", "Bu telefonda ses tanıma hizmeti bulunamadı. Google uygulamasını yükleyip güncelleyin."))
+                    return@post
+                }
+                val gerek = mutableListOf<String>()
+                if (!mikrofonIzniVar()) gerek.add(Manifest.permission.RECORD_AUDIO)
+                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    gerek.add(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                if (gerek.isEmpty() || (gerek.size == 1 && gerek[0] == Manifest.permission.POST_NOTIFICATIONS && getSharedPreferences("izin", 0).getBoolean("bildirimSoruldu", false))) {
+                    dikteBaslat(id); return@post
+                }
+                getSharedPreferences("izin", 0).edit().putBoolean("bildirimSoruldu", true).apply()
+                bekleyenDikte = id
+                izinIste.launch(gerek.toTypedArray())
+            }
+        }
+
+        @JavascriptInterface fun dictationStop() { ui.post { DictationService.durdur(this@MainActivity) } }
+        @JavascriptInterface fun dictationDrain(): String = DikteHub.bosalt(this@MainActivity)
+        @JavascriptInterface fun dictationActive(): Boolean = DictationService.calisiyor
+
+        @JavascriptInterface fun googleOpen() { ui.post { SiteActivity.google(this@MainActivity) } }
+        @JavascriptInterface fun googleStatus(id: String) { ui.post { cevap(id, JSONObject().put("bagli", SiteActivity.googleBagli())) } }
+        @JavascriptInterface fun googleSignOut(id: String) {
+            ui.post {
+                android.webkit.CookieManager.getInstance().removeAllCookies { android.webkit.CookieManager.getInstance().flush(); cevap(id, JSONObject().put("ok", true)) }
+            }
+        }
+
+        @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+        @JavascriptInterface fun model(): String = YasamApp.model()
+        @JavascriptInterface fun checkUpdate(id: String) { io.execute { cevap(id, Updater.denetle()) } }
+        @JavascriptInterface fun installUpdate(url: String) { ui.post { Updater.indir(this@MainActivity, io, url) } }
+        @JavascriptInterface fun exitApp() { ui.post { finish() } }
+        @JavascriptInterface fun copy(t: String) {
+            ui.post { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Yaşam Ağacı", t)) }
+        }
+    }
+}

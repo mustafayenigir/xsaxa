@@ -1,0 +1,71 @@
+name: Yasam Agaci Android APK Derle
+
+# Yaşam Ağacı (eski Meyvem) telefon uygulaması. Arayüz yasam/web ile bilgisayar uygulamasıyla ortak.
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'yasam/android/**'
+      - 'yasam/web/**'
+      - '.github/workflows/yasam-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yasam/android
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Arayuz dosyalarini denetle
+        working-directory: yasam/web
+        run: for f in *.js; do node --check "$f"; done
+
+      - name: APK derle
+        run: chmod +x ./gradlew && ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: APK adini duzenle
+        run: cp app/build/outputs/apk/debug/app-debug.apk YasamAgaci.apk
+
+      - name: APK yukle (Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: yasam-agaci-apk
+          path: yasam/android/YasamAgaci.apk
+          if-no-files-found: error
+
+      - name: Yayinla
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          tag=yasam-android
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" YasamAgaci.apk --clobber
+          else
+            gh release create "$tag" YasamAgaci.apk --title "Yasam Agaci Android (son surum)" --notes "Otomatik derleme" --target "${GITHUB_SHA}" --latest=false
+          fi
+          gh release edit "$tag" --draft=false --notes "Otomatik derleme: ${GITHUB_SHA}" --latest=false
+          # Uygulama ici "Guncelle" icin surum bilgisi (APK yuklendikten SONRA)
+          printf '{"code":%d,"name":"2.%s","apk":"https://github.com/%s/releases/download/yasam-android/YasamAgaci.apk"}\n' \
+            "$(( 100 + GITHUB_RUN_NUMBER ))" "$GITHUB_RUN_NUMBER" "$GITHUB_REPOSITORY" > version.json
+          cat version.json
+          gh release upload "$tag" version.json --clobber
+          for i in 1 2 3 4 5 6; do
+            if curl -sfL -r 0-0 -o /dev/null "https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/YasamAgaci.apk"; then echo "Baglanti hazir"; exit 0; fi
+            sleep 10
+          done
+          echo "Indirme baglantisi calismiyor"; exit 1

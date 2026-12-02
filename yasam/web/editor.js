@@ -1,0 +1,365 @@
+/*
+ * Zengin metin düzenleyici (günlük ve eğitim notları): kalın, italik, altı çizili, üstü çizili,
+ * yazı rengi, vurgu rengi, büyüt / küçült, madde, geri al; Word'e kaydet; sesli dikte.
+ * Notlar cihazda saklanır (P.al / P.yaz). Kayıt: { tur, baslik, alt, tarih, html, guncel, ... }
+ */
+var Editor = (function () {
+  'use strict';
+  var el = UI.el;
+
+  var YAZI_RENK = [['Varsayılan', ''], ['Kırmızı', '#C62828'], ['Turuncu', '#E65100'], ['Yeşil', '#2E7D32'], ['Mavi', '#1565C0'], ['Lacivert', '#283593'],
+    ['Mor', '#6A1B9A'], ['Pembe', '#AD1457'], ['Turkuaz', '#00838F'], ['Kahverengi', '#5D4037'], ['Gri', '#616161'], ['Altın', '#B8860B']];
+  var VURGU_RENK = [['Yok', ''], ['Sarı', '#FFF176'], ['Yeşil', '#B9F6CA'], ['Mavi', '#B3E5FC'], ['Pembe', '#F8BBD0'], ['Turuncu', '#FFCC80'],
+    ['Mor', '#E1BEE7'], ['Kırmızı', '#FFCDD2'], ['Gri', '#E0E0E0'], ['Turkuaz', '#B2EBF2'], ['Limon', '#F0F4C3'], ['Şeftali', '#FFE0B2']];
+  var ISARET = '#010203';  // "rengi kaldır" için geçici renk
+
+  // ------------------------------------------------------------- kayıt
+  function kayitAl(anahtar, varsayilan) {
+    var k = P.al(anahtar);
+    return k ? Object.assign({}, varsayilan || {}, k) : Object.assign({ html: '' }, varsayilan || {});
+  }
+  function bosMu(html) {
+    var d = el('div'); d.innerHTML = html || '';
+    return !d.textContent.trim() && !d.querySelector('img');
+  }
+  function kayitYaz(anahtar, kayit) {
+    if (bosMu(kayit.html)) { P.sil(anahtar); return; }
+    kayit.guncel = new Date().toISOString();
+    P.yaz(anahtar, kayit);
+  }
+  function duzMetin(html, uzunluk) {
+    var d = el('div');
+    d.innerHTML = String(html || '').replace(/<\/?(p|div|li|h\d|br)\b[^>]*>/gi, ' $&');
+    var t = d.textContent.replace(/\s+/g, ' ').trim();
+    return uzunluk && t.length > uzunluk ? t.slice(0, uzunluk - 1) + '…' : t;
+  }
+  function kelimeSayisi(html) { var t = duzMetin(html); return t ? t.split(' ').length : 0; }
+
+  // ------------------------------------------------------------- Word
+  function wordeAktar(dosyaAdi, belge) {
+    if (!belge.bolumler.length || belge.bolumler.every(function (b) { return bosMu(b.html); })) { UI.tost('Aktarılacak not yok.'); return; }
+    var b64;
+    try { b64 = Docx.olustur(belge); } catch (e) { UI.tost('Word dosyası hazırlanamadı.'); return; }
+    var ad = Docx.dosyaAdi(dosyaAdi) + '.docx';
+    P.dosyaKaydet(ad, Docx.MIME, b64).then(function (r) {
+      if (!r || !r.ok) { if (!r || !r.iptal) UI.tost((r && r.mesaj) || 'Kaydedilemedi.'); return; }
+      var ic = el('div');
+      ic.appendChild(el('p', '', 'Word dosyası kaydedildi:'));
+      ic.appendChild(el('p', 'soluk', r.yer || ad));
+      var dug = [{ metin: 'Tamam' }];
+      if (P.tur !== 'tarayici') {
+        dug.unshift({ metin: P.tur === 'pc' ? 'Klasörde göster' : 'Paylaş', tik: function () { P.dosyaPaylas(r.uri || r.yol, Docx.MIME); } });
+        dug.push({ metin: 'Aç', sinif: 'ana', tik: function () { P.dosyaAc(r.uri || r.yol); } });
+      }
+      UI.pencere('📄 Kaydedildi', ic, dug);
+    });
+  }
+
+  // ------------------------------------------------------------- dikte (sesi yazıya)
+  var Dikte = {
+    hedef: null,           // dikte metninin yazıldığı not anahtarı
+    varsayilan: null,
+    sonSaat: 0,
+    dinleyici: null,       // açık düzenleyici (varsa)
+    calisiyor: function () { return !!this.hedef && P.dikteAcik(); },
+    basla: function (anahtar, varsayilan, kaynak) {
+      var self = this;
+      return P.dikteBasla({ kaynak: kaynak || 'mikrofon', dil: 'tr-TR' }).then(function (r) {
+        if (!r || !r.ok) { UI.pencere('🎙 Dikte başlatılamadı', (r && r.mesaj) || 'Ses tanıma bu cihazda çalışmadı.', [{ metin: 'Tamam', sinif: 'ana' }]); return false; }
+        self.hedef = anahtar; self.varsayilan = varsayilan; self.sonSaat = 0;
+        try { P.yaz('dikte-hedef', { anahtar: anahtar, varsayilan: varsayilan }); } catch (e) {}
+        return true;
+      });
+    },
+    durdur: function () { P.dikteDurdur(); this.bitti(); },
+    bitti: function () {
+      this.hedef = null;
+      P.sil('dikte-hedef');
+      if (this.dinleyici) this.dinleyici.durum(false);
+    },
+    metinEkle: function (metin) {
+      var hedef = this.hedef;
+      if (!hedef) { var h = P.al('dikte-hedef'); if (h) { hedef = this.hedef = h.anahtar; this.varsayilan = h.varsayilan; } }
+      if (!hedef || !String(metin || '').trim()) return;
+      var html = '';
+      var simdi = Date.now();
+      if (simdi - this.sonSaat > 5 * 60000) { html += Bicim.saatBasligi(new Date()); this.sonSaat = simdi; }
+      html += Bicim.paragraf(metin);
+      if (this.dinleyici && this.dinleyici.anahtar === hedef) { this.dinleyici.ekle(html); return; }
+      var k = kayitAl(hedef, this.varsayilan);
+      k.html = (k.html || '') + html;
+      kayitYaz(hedef, k);
+    },
+    olay: function (e) {
+      if (!e) return;
+      if (e.tur === 'son') this.metinEkle(e.metin);
+      else if (e.tur === 'ara') { if (this.dinleyici) this.dinleyici.canli(e.metin || ''); }
+      else if (e.tur === 'bilgi') { if (this.dinleyici) this.dinleyici.canli(e.metin || '', true); }
+      else if (e.tur === 'durdu') this.bitti();
+      else if (e.tur === 'hata') { UI.tost(e.metin || 'Dikte durdu.', 4000); }
+    },
+    bekleyenleriAl: function () {
+      var self = this;
+      (P.dikteBekleyen() || []).forEach(function (e) { self.olay(e); });
+      if (this.hedef && !P.dikteAcik()) this.bitti();
+    },
+  };
+  window.__dikte = function (e) { Dikte.olay(typeof e === 'string' ? JSON.parse(e) : e); };
+
+  // ------------------------------------------------------------- düzenleyici
+  /**
+   * kap: sayfa kabı. o = { anahtar, varsayilan:{tur,baslik,alt,...}, ipucu, bas: Node (üstte gösterilecek bilgi), wordAdi }
+   * Döndürür: { kaydet(), kapat() }
+   */
+  function ac(kap, o) {
+    var kayit = kayitAl(o.anahtar, o.varsayilan);
+    var arac = el('div', 'ed-arac');
+    var bilgi = el('div', 'ed-bilgi');
+    var durumYazi = el('span', '', '');
+    var sayac = el('span', '', '');
+    bilgi.appendChild(durumYazi); bilgi.appendChild(sayac);
+    var alan = el('div', 'ed-alan');
+    alan.contentEditable = 'true';
+    alan.setAttribute('data-ipucu', o.ipucu || 'Yazmaya başlayın…');
+    alan.spellcheck = true;
+    alan.innerHTML = kayit.html || '';
+    var canliKutu = el('div', 'ed-canli');
+    canliKutu.hidden = true;
+
+    kap.appendChild(arac);
+    if (o.bas) kap.appendChild(o.bas);
+    kap.appendChild(bilgi);
+    kap.appendChild(alan);
+    kap.appendChild(canliKutu);
+
+    var secim = null;
+    function secimiSakla() {
+      var s = window.getSelection();
+      if (s.rangeCount && alan.contains(s.anchorNode)) secim = s.getRangeAt(0).cloneRange();
+    }
+    function secimiGeriYukle() {
+      alan.focus({ preventScroll: true });
+      if (!secim) return;
+      var s = window.getSelection();
+      s.removeAllRanges();
+      s.addRange(secim);
+    }
+    document.addEventListener('selectionchange', secimDegisti);
+    function secimDegisti() { secimiSakla(); durumlariGuncelle(); }
+
+    var zamanlayici = 0;
+    function kaydetSonra() {
+      durumYazi.textContent = 'Yazılıyor…';
+      clearTimeout(zamanlayici);
+      zamanlayici = setTimeout(kaydet, 700);
+      sayac.textContent = kelimeSayisi(alan.innerHTML) + ' kelime';
+    }
+    function kaydet() {
+      clearTimeout(zamanlayici);
+      var k = kayitAl(o.anahtar, o.varsayilan);
+      k.html = alan.innerHTML;
+      kayitYaz(o.anahtar, k);
+      durumYazi.textContent = bosMu(k.html) ? '' : '✓ Kaydedildi';
+    }
+    alan.addEventListener('input', kaydetSonra);
+    alan.addEventListener('blur', kaydet);
+    sayac.textContent = kelimeSayisi(alan.innerHTML) + ' kelime';
+    if (!bosMu(kayit.html)) durumYazi.textContent = '✓ Kaydedildi';
+
+    // --- araç çubuğu
+    var dugmeler = {};
+    function aracDugme(ad, icerik, baslik, tik) {
+      var b = el('button');
+      b.type = 'button';
+      b.title = baslik; b.setAttribute('aria-label', baslik);
+      if (typeof icerik === 'string') b.innerHTML = icerik; else b.appendChild(icerik);
+      // Odağı düzenleyicide tut (klavye kapanmasın, seçim kaybolmasın)
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); });
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      b.addEventListener('click', function () { tik(b); });
+      arac.appendChild(b);
+      dugmeler[ad] = b;
+      return b;
+    }
+    function ayrac() { arac.appendChild(el('span', 'ayrac')); }
+    function komut(ad, deger) {
+      secimiGeriYukle();
+      try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+      document.execCommand(ad, false, deger === undefined ? null : deger);
+      kaydetSonra(); durumlariGuncelle();
+    }
+    function durumlariGuncelle() {
+      [['kalin', 'bold'], ['italik', 'italic'], ['alti', 'underline'], ['ustu', 'strikeThrough']].forEach(function (x) {
+        var a = false;
+        try { a = document.queryCommandState(x[1]); } catch (e) {}
+        if (dugmeler[x[0]]) dugmeler[x[0]].classList.toggle('acik', a && document.activeElement === alan);
+      });
+    }
+
+    var dikteDugme = null;
+    if (o.dikte !== false) {
+      dikteDugme = aracDugme('dikte', '🎙 <span>Dikte</span>', 'Sesi yazıya çevir', dikteTik);
+      dikteDugme.classList.add('dikte');
+      ayrac();
+    }
+    aracDugme('kalin', '<b>K</b>', 'Kalın', function () { komut('bold'); });
+    aracDugme('italik', '<i style="font-family:Georgia,serif">T</i>', 'İtalik', function () { komut('italic'); });
+    aracDugme('alti', '<u>A</u>', 'Altını çiz', function () { komut('underline'); });
+    aracDugme('ustu', '<s>abc</s>', 'Üstünü çiz', function () { komut('strikeThrough'); });
+    ayrac();
+    var sonYazi = '#C62828', sonVurgu = '#FFF176';
+    var yaziCubuk = el('span', 'renk-cubuk'); yaziCubuk.style.background = sonYazi;
+    var yaziIc = el('span'); yaziIc.style.display = 'flex'; yaziIc.style.flexDirection = 'column'; yaziIc.style.alignItems = 'center';
+    yaziIc.appendChild(el('span', '', 'A')); yaziIc.appendChild(yaziCubuk);
+    aracDugme('renk', yaziIc, 'Yazı rengi', function () { paletAc('Yazı rengi', YAZI_RENK, function (r) { renkUygula('foreColor', 'color', r); if (r) { sonYazi = r; yaziCubuk.style.background = r; } }); });
+    var vurguCubuk = el('span', 'renk-cubuk'); vurguCubuk.style.background = sonVurgu;
+    var vurguIc = el('span'); vurguIc.style.display = 'flex'; vurguIc.style.flexDirection = 'column'; vurguIc.style.alignItems = 'center';
+    vurguIc.appendChild(el('span', '', '🖍')); vurguIc.appendChild(vurguCubuk);
+    aracDugme('vurgu', vurguIc, 'Vurgula', function () { paletAc('Vurgu rengi', VURGU_RENK, function (r) { renkUygula('hiliteColor', 'background-color', r); if (r) { sonVurgu = r; vurguCubuk.style.background = r; } }); });
+    ayrac();
+    aracDugme('buyut', 'A<sup>+</sup>', 'Büyüt', function () { boyutDegis(1.2); });
+    aracDugme('kucult', 'A<sup>−</sup>', 'Küçült', function () { boyutDegis(1 / 1.2); });
+    ayrac();
+    aracDugme('madde', '•≡', 'Madde işaretli liste', function () { komut('insertUnorderedList'); });
+    aracDugme('sira', '1.', 'Numaralı liste', function () { komut('insertOrderedList'); });
+    aracDugme('temizle', 'T<sub>×</sub>', 'Biçimi temizle', function () { komut('removeFormat'); });
+    ayrac();
+    aracDugme('geri', '↶', 'Geri al', function () { komut('undo'); });
+    aracDugme('ileri', '↷', 'Yinele', function () { komut('redo'); });
+
+    function paletAc(baslik, renkler, sec) {
+      secimiSakla();
+      var s = window.getSelection();
+      if (!secim || secim.collapsed) {
+        UI.tost('Önce renklendirmek istediğiniz yazıyı seçin (üzerine basılı tutun).', 3200);
+        return;
+      }
+      var p = el('div', 'palet');
+      var kapat;
+      renkler.forEach(function (r) {
+        var b = el('button', r[1] ? '' : 'yok');
+        b.type = 'button'; b.title = r[0]; b.setAttribute('aria-label', r[0]);
+        if (r[1]) b.style.background = r[1];
+        b.addEventListener('click', function () { kapat(); sec(r[1]); });
+        p.appendChild(b);
+      });
+      kapat = UI.pencere(baslik, p, [{ metin: 'Vazgeç' }]);
+      void s;
+    }
+    function renkUygula(komutAdi, cssAd, renk) {
+      if (renk) { komut(komutAdi, renk); return; }
+      // Rengi kaldır: geçici işaret rengi ver, sonra o stili sil
+      komut(komutAdi, ISARET);
+      alan.querySelectorAll('[style]').forEach(function (n) {
+        var v = n.style.getPropertyValue(cssAd);
+        if (v && /rgb\(1, 2, 3\)|#010203/i.test(v)) n.style.removeProperty(cssAd);
+        if (n.tagName === 'SPAN' && !n.getAttribute('style')) n.removeAttribute('style');
+      });
+      alan.querySelectorAll('font[color="#010203"]').forEach(function (f) { f.removeAttribute('color'); });
+      kaydetSonra();
+    }
+    function boyutDegis(kat) {
+      secimiGeriYukle();
+      var s = window.getSelection();
+      if (!s.rangeCount || s.isCollapsed) { UI.tost('Önce büyütmek / küçültmek istediğiniz yazıyı seçin.', 3200); return; }
+      var n = s.anchorNode.nodeType === 3 ? s.anchorNode.parentNode : s.anchorNode;
+      var simdi = parseFloat(getComputedStyle(n).fontSize) || 17;
+      var yeni = Math.round(Math.max(10, Math.min(48, simdi * kat)));
+      try { document.execCommand('styleWithCSS', false, false); } catch (e) {}
+      document.execCommand('fontSize', false, '7');
+      var yeniler = [];
+      alan.querySelectorAll('font[size="7"]').forEach(function (f) {
+        var sp = document.createElement('span');
+        sp.style.fontSize = yeni + 'px';
+        while (f.firstChild) sp.appendChild(f.firstChild);
+        f.parentNode.replaceChild(sp, f);
+        // içteki eski boyutları kaldır ki yeni boyut geçerli olsun
+        sp.querySelectorAll('[style]').forEach(function (x) { x.style.removeProperty('font-size'); });
+        yeniler.push(sp);
+      });
+      try { document.execCommand('styleWithCSS', false, true); } catch (e) {}
+      if (yeniler.length) {
+        var r = document.createRange();
+        r.setStartBefore(yeniler[0]); r.setEndAfter(yeniler[yeniler.length - 1]);
+        s.removeAllRanges(); s.addRange(r); secim = r.cloneRange();
+      }
+      kaydetSonra();
+    }
+
+    // --- dikte
+    function dikteDurum(acik) {
+      if (!dikteDugme) return;
+      dikteDugme.classList.toggle('acik', acik);
+      dikteDugme.querySelector('span').textContent = acik ? 'Durdur' : 'Dikte';
+      if (!acik) canliKutu.hidden = true;
+    }
+    function dikteTik() {
+      if (Dikte.hedef === o.anahtar && P.dikteAcik()) { Dikte.durdur(); dikteDurum(false); return; }
+      if (Dikte.hedef && Dikte.hedef !== o.anahtar && P.dikteAcik()) {
+        UI.onay('Dikte şu an başka bir notta açık. Onu durdurup bu notta başlatayım mı?', 'Evet, burada başlat').then(function (e) {
+          if (!e) return;
+          Dikte.durdur();
+          setTimeout(dikteSor, 300);
+        });
+        return;
+      }
+      dikteSor();
+    }
+    function dikteSor() {
+      kaydet();
+      if (P.tur === 'pc') {
+        var ic = el('div');
+        ic.appendChild(el('p', '', 'Neyi yazıya çevireyim?'));
+        UI.pencere('🎙 Dikte', ic, [
+          { metin: 'Mikrofon', tik: function () { dikteBaslat('mikrofon'); } },
+          { metin: 'Bilgisayar sesi (Zoom)', sinif: 'ana', tik: function () { dikteBaslat('sistem'); } },
+        ]);
+        return;
+      }
+      dikteBaslat('mikrofon');
+    }
+    function dikteBaslat(kaynak) {
+      Dikte.basla(o.anahtar, o.varsayilan, kaynak).then(function (ok) {
+        if (!ok) return;
+        dikteDurum(true);
+        canliKutu.hidden = false;
+        canliKutu.textContent = kaynak === 'sistem' ? '🎙 Bilgisayardan gelen ses dinleniyor… (Zoom\'da konuşan kişi yazıya dökülür)' : '🎙 Dinliyor… Konuşmacının söyledikleri buraya yazılacak.';
+      });
+    }
+    var dinleyici = {
+      anahtar: o.anahtar,
+      ekle: function (html) {
+        var altta = window.innerHeight + window.scrollY >= document.body.scrollHeight - 120;
+        alan.insertAdjacentHTML('beforeend', html);
+        kaydet();
+        sayac.textContent = kelimeSayisi(alan.innerHTML) + ' kelime';
+        if (altta) canliKutu.scrollIntoView({ block: 'end' });
+      },
+      canli: function (m, bilgiMi) {
+        canliKutu.hidden = false;
+        canliKutu.textContent = bilgiMi ? m : (m ? '🎙 ' + m + '…' : '🎙 Dinliyor…');
+      },
+      durum: dikteDurum,
+    };
+    Dikte.dinleyici = dinleyici;
+    if (Dikte.hedef === o.anahtar && P.dikteAcik()) { dikteDurum(true); canliKutu.hidden = false; canliKutu.textContent = '🎙 Dinliyor…'; }
+
+    if (!kayit.html && o.odakla !== false) setTimeout(function () { alan.focus(); }, 150);
+
+    return {
+      kaydet: kaydet,
+      kapat: function () {
+        kaydet();
+        document.removeEventListener('selectionchange', secimDegisti);
+        if (Dikte.dinleyici === dinleyici) Dikte.dinleyici = null;
+      },
+      word: function () {
+        kaydet();
+        var k = kayitAl(o.anahtar, o.varsayilan);
+        wordeAktar(o.wordAdi || k.baslik || 'Not', { baslik: k.baslik, bolumler: [{ baslik: k.baslik || '', alt: k.alt || '', html: k.html }] });
+      },
+    };
+  }
+
+  return { ac: ac, kayitAl: kayitAl, kayitYaz: kayitYaz, duzMetin: duzMetin, kelimeSayisi: kelimeSayisi, bosMu: bosMu, wordeAktar: wordeAktar, Dikte: Dikte };
+})();

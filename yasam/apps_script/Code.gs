@@ -1,0 +1,526 @@
+/**
+ * YAŞAM AĞACI - Google Apps Script sunucu kodu (eski adı: Meyvem)
+ * ------------------------------------------------------------------
+ * Telefon ve bilgisayar uygulaması bu betikle konuşur. Meyvem'in E-Tablosunda
+ * Uzantılar ▸ Apps Script ile açılan betiğe yapıştırın, sonra
+ * Dağıt ▸ Dağıtımları yönet ▸ Düzenle ▸ Sürüm: Yeni sürüm ▸ Dağıt  (adres değişmez).
+ *
+ * Sayfalar (yoksa kendiliğinden oluşturulur; var olanlara dokunulmaz):
+ *
+ *  SİZİN DOLDURDUKLARINIZ
+ *  "Kişiler"     A: Giriş no | B: Ad Soyad | C: Grup (isteğe bağlı) | D: Şifre | E: Durum (Aktif / Pasif)
+ *                F: Cihaz | G: Kayıt | H: Son giriş | I: Toplam süre | J: Giriş sayısı   (F–J uygulama yazar)
+ *  "İçerikler"   A: Ad | B: Link (https://...) | C: Açıklama |
+ *                D: Kimler — BOŞ = KİMSE GÖRMEZ. "Herkes" yazarsanız herkes görür.
+ *                   Ya da giriş no / ad soyad / grup, virgülle: "1001, 1002, Ayşe Yılmaz, A Grubu"
+ *  "Eğitimler"   A: Tarih YA DA gün | B: Başlangıç | C: Bitiş | D: Eğitim adı | E: Zoom linki |
+ *                F: Eğitim metni (emoji olabilir) | G: Kimler (boş = herkes)
+ *                Sabit eğitimler için A'ya gün yazın: "Pazartesi", "Salı, Perşembe", "Hafta içi", "Her gün"
+ *                Tek seferlik eğitim için tarih: 05.12.2026
+ *
+ *  UYGULAMANIN DOLDURDUKLARI (elle değiştirmeyin)
+ *  "Giriş Kayıtları" A: Tarih-saat | B: Giriş no | C: Ad | D: Cihaz | E: Olay
+ *  "Günlük Süre"     A: Tarih | B: Giriş no | C: Ad | D: Süre | E: Saniye
+ *  "Hata Raporları"  A: Tarih-saat | B: Cihaz | C: Giriş no | D: Ad | E: Sürüm | F: Model | G: Rapor
+ *
+ * Günlük, eğitim notları ve Balıklarım kişinin KENDİ cihazında saklanır; Excel'e gelmez.
+ * Şifreler "Kişiler" D sütununda AÇIK yazar (şifremi unuttum yok; siz söylersiniz).
+ * "Cihaz" hücresini silerseniz kişi giriş no + şifresiyle yeni cihazda yeniden girer.
+ *
+ * Eski Meyvem sayfaları ("yetkili kişiler giriş no", "web site linkleri") ilk açılışta
+ * bir kez "Kişiler" ve "İçerikler" sayfalarına kopyalanır; eski sayfalar silinmez.
+ */
+
+const S_PEOPLE = 'Kişiler';
+const S_CONTENT = 'İçerikler';
+const S_EDU = 'Eğitimler';
+const S_LOG = 'Giriş Kayıtları';
+const S_DAILY = 'Günlük Süre';
+const S_CRASH = 'Hata Raporları';
+const S_OLD_AUTH = 'yetkili kişiler giriş no';
+const S_OLD_LINKS = 'web site linkleri';
+
+const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6, C_SINCE = 7, C_LAST = 8, C_TOTAL = 9, C_COUNT = 10;
+const P_COLS = 10;
+
+const TZ = 'Europe/Istanbul';
+const MAX_SECONDS_PER_CALL = 7200;
+const FAIL_LIMIT = 100;
+const FAIL_WINDOW_SEC = 600;
+const DAILY_SCAN_ROWS = 6000;
+const EDU_PAST_DAYS = 92;
+const EDU_FUTURE_DAYS = 365;
+const SPREADSHEET_ID = '';     // E-tabloya BAĞLI betikte boş bırakın
+
+function doGet() {
+  try {
+    ensureSheets_();
+    return json_({ ok: true, service: 'yasam-agaci', sheets: 'ok' });
+  } catch (err) {
+    return json_({ ok: false, service: 'yasam-agaci', error: String(err && err.message ? err.message : err) });
+  }
+}
+
+const READ_ONLY = { home: 1, check: 1 };
+
+function doPost(e) {
+  let b;
+  try {
+    const raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
+    b = JSON.parse(raw);
+  } catch (err) {
+    return json_({ ok: false, error: 'bad_request' });
+  }
+  const action = String(b.action || '');
+  const lock = READ_ONLY[action] ? null : LockService.getScriptLock();
+  let locked = false;
+  try {
+    if (lock) { lock.waitLock(25000); locked = true; }
+    return json_(route_(action, b));
+  } catch (err) {
+    return json_({ ok: false, error: 'server', detail: String(err && err.message ? err.message : err).slice(0, 200) });
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+function route_(action, b) {
+  switch (action) {
+    case 'check': return check_(b);
+    case 'register': return register_(b);
+    case 'relogin': return relogin_(b);
+    case 'login': return login_(b);
+    case 'usage': return usage_(b);
+    case 'home': return home_(b);
+    case 'crash': return crash_(b);
+    default: return { ok: false, error: 'bad_request' };
+  }
+}
+
+// ------------------------------------------------------------------ hesap
+
+function device_(b) { return b.app === 'w' ? 'Bilgisayar' : 'Telefon'; }
+
+function readPerson_(sh, row) {
+  const v = sh.getRange(row, 1, 1, P_COLS).getDisplayValues()[0];
+  return {
+    row: row, code: normCode_(v[0]), name: String(v[1]).trim(), group: String(v[2]).trim(), pwd: String(v[3]),
+    passive: isPassive_(v[4]), device: String(v[5]).trim(), since: v[6],
+  };
+}
+
+function isPassive_(s) {
+  const t = normCode_(s);
+  return t === 'PASIF' || t === 'HAYIR' || t === 'KAPALI';
+}
+
+/** 1) Giriş no Excel'de var mı? */
+function check_(b) {
+  if (tooManyFails_()) return { ok: false, error: 'busy' };
+  const code = normCode_(b.code);
+  const sh = sheet_(S_PEOPLE);
+  const row = code.length >= 2 ? findRow_(sh, code, C_CODE) : 0;
+  if (!row) { addFail_(); return { ok: false, error: 'invalid' }; }
+  const p = readPerson_(sh, row);
+  if (p.passive) return { ok: false, error: 'passive' };
+  return { ok: true, name: p.name, hasPassword: p.pwd.length > 0 };
+}
+
+/** 2a) İlk kez: şifre belirler (Excel'e açık yazılır), cihaz bağlanır. */
+function register_(b) {
+  if (tooManyFails_()) return { ok: false, error: 'busy' };
+  const code = normCode_(b.code);
+  const pwd = String(b.pwd || '');
+  if (pwd.length < 4 || pwd.length > 40) return { ok: false, error: 'bad_password' };
+  const sh = sheet_(S_PEOPLE);
+  const row = code.length >= 2 ? findRow_(sh, code, C_CODE) : 0;
+  if (!row) { addFail_(); return { ok: false, error: 'invalid' }; }
+  const p = readPerson_(sh, row);
+  if (p.passive) return { ok: false, error: 'passive' };
+  if (p.pwd.length > 0) return { ok: false, error: 'has_password' };
+  const uuid = Utilities.getUuid();
+  const now = stamp_();
+  setText_(sh.getRange(row, C_PWD), pwd);
+  setText_(sh.getRange(row, C_DEVICE), uuid);
+  if (!String(p.since).trim()) setText_(sh.getRange(row, C_SINCE), now);
+  touchLogin_(sh, row, now);
+  addLog_(code, p.name, device_(b), 'Kayıt (şifre oluşturdu)');
+  return { ok: true, uuid: uuid, name: p.name };
+}
+
+/**
+ * 2b) Şifresi olan kişi yeni cihazda / yeniden kurulumda: şifreyle girer.
+ * Telefon ve bilgisayar aynı anda kullanılabilsin diye cihaz kimliği "telefon|bilgisayar" olarak iki parça tutulur.
+ */
+function relogin_(b) {
+  if (tooManyFails_()) return { ok: false, error: 'busy' };
+  const code = normCode_(b.code);
+  const sh = sheet_(S_PEOPLE);
+  const row = code.length >= 2 ? findRow_(sh, code, C_CODE) : 0;
+  if (!row) { addFail_(); return { ok: false, error: 'invalid' }; }
+  const p = readPerson_(sh, row);
+  if (p.passive) return { ok: false, error: 'passive' };
+  if (!p.pwd.length) return { ok: false, error: 'no_password' };
+  if (String(b.pwd || '') !== p.pwd) { addFail_(); return { ok: false, error: 'wrong' }; }
+  const slots = deviceSlots_(p.device);
+  const i = b.app === 'w' ? 1 : 0;
+  let uuid = slots[i];
+  if (!uuid || String(b.uuid || '') !== uuid) {
+    uuid = Utilities.getUuid();
+    slots[i] = uuid;
+    setText_(sh.getRange(row, C_DEVICE), slots[1] ? slots[0] + '|' + slots[1] : slots[0]);
+    addLog_(code, p.name, device_(b), 'Cihaz bağlandı');
+  }
+  touchLogin_(sh, row, stamp_());
+  return { ok: true, uuid: uuid, name: p.name };
+}
+
+function deviceSlots_(s) {
+  const parts = String(s || '').split('|');
+  return [String(parts[0] || '').trim(), String(parts[1] || '').trim()];
+}
+
+function login_(b) {
+  const a = auth_(b);
+  if (!a) return { ok: false, error: 'auth' };
+  touchLogin_(a.sh, a.row, stamp_());
+  addLog_(a.code, a.name, device_(b), 'Giriş');
+  return { ok: true, name: a.name };
+}
+
+function auth_(b) {
+  const code = normCode_(b.code);
+  const uuid = String(b.uuid || '');
+  const pwd = String(b.pwd || '');
+  if (code.length < 2 || !uuid || !pwd) return null;
+  const sh = sheet_(S_PEOPLE);
+  const row = findRow_(sh, code, C_CODE);
+  if (!row) return null;
+  const p = readPerson_(sh, row);
+  if (p.passive || p.pwd !== pwd) return null;
+  if (deviceSlots_(p.device).indexOf(uuid) < 0) return null;
+  return { sh: sh, row: row, code: code, name: p.name, group: p.group };
+}
+
+/** Uygulamada geçirilen süre: toplam (Kişiler I) + günlük (Günlük Süre). */
+function usage_(b) {
+  const a = auth_(b);
+  if (!a) return { ok: false, error: 'auth' };
+  let add = Math.floor(Number(b.seconds));
+  if (!(add > 0)) return { ok: false, error: 'bad_request' };
+  add = Math.min(add, MAX_SECONDS_PER_CALL);
+
+  const cell = a.sh.getRange(a.row, C_TOTAL);
+  const total = parseDur_(cell.getDisplayValue()) + add;
+  setText_(cell, fmtDur_(total));
+
+  const day = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const d = sheet_(S_DAILY);
+  const last = d.getLastRow();
+  let row = 0;
+  if (last >= 2) {
+    const start = Math.max(2, last - DAILY_SCAN_ROWS + 1);
+    const vals = d.getRange(start, 1, last - start + 1, 2).getDisplayValues();
+    for (let i = vals.length - 1; i >= 0; i--) {
+      if (vals[i][0] === day && normCode_(vals[i][1]) === a.code) { row = start + i; break; }
+    }
+  }
+  if (row) {
+    const sec = Number(d.getRange(row, 5).getDisplayValue()) + add;
+    setTexts_(d.getRange(row, 4, 1, 2), [[fmtDur_(sec), String(sec)]]);
+  } else {
+    setTexts_(d.getRange(Math.max(last, 1) + 1, 1, 1, 5), [[day, a.code, a.name, fmtDur_(add), String(add)]]);
+  }
+  return { ok: true, total: total };
+}
+
+// ------------------------------------------------------------------ ana sayfa verisi
+
+function home_(b) {
+  const a = auth_(b);
+  if (!a) return { ok: false, error: 'auth' };
+  const tz = ss_().getSpreadsheetTimeZone() || TZ;
+  const keys = [a.code];
+  if (a.name) keys.push(normCode_(a.name));
+  if (a.group) a.group.split(/[,;]+/).map(normCode_).filter(String).forEach(function (g) { keys.push(g); });
+  return {
+    ok: true, name: a.name, code: a.code,
+    today: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'),
+    links: links_(keys),
+    events: events_(keys, tz),
+  };
+}
+
+/** İçerikler: "Kimler" BOŞSA kimse görmez; "Herkes" ya da kişinin kodu / adı / grubu yazıyorsa görür. */
+function links_(keys) {
+  const sh = sheet_(S_CONTENT);
+  const last = sh.getLastRow();
+  const out = [];
+  if (last < 2) return out;
+  sh.getRange(2, 1, last - 1, 4).getDisplayValues().forEach(function (r) {
+    const url = String(r[1]).trim();
+    if (!/^https:\/\/\S+$/i.test(url)) return;
+    if (!String(r[3]).trim()) return;                 // boş = kimse
+    if (!targets_(r[3], keys)) return;
+    out.push({ name: String(r[0]).trim() || url, url: url, desc: String(r[2]).trim() });
+  });
+  return out;
+}
+
+/** Eğitimler: tarihli olanlar (geçmiş 3 ay … gelecek 1 yıl) ve sabit (haftanın günü) olanlar. */
+function events_(keys, tz) {
+  const sh = sheet_(S_EDU);
+  const last = sh.getLastRow();
+  const out = [];
+  if (last < 2) return out;
+  const now = new Date();
+  const from = Utilities.formatDate(new Date(now.getTime() - EDU_PAST_DAYS * 864e5), TZ, 'yyyy-MM-dd');
+  const to = Utilities.formatDate(new Date(now.getTime() + EDU_FUTURE_DAYS * 864e5), TZ, 'yyyy-MM-dd');
+  const rng = sh.getRange(2, 1, last - 1, 7);
+  const vals = rng.getValues();
+  const disp = rng.getDisplayValues();
+  for (let i = 0; i < vals.length; i++) {
+    const title = String(disp[i][3]).trim();
+    if (!title) continue;
+    if (!targets_(disp[i][6], keys)) continue;
+    const date = toDate_(vals[i][0], disp[i][0], tz);
+    const days = date ? null : weekdays_(disp[i][0]);
+    if (!date && !days) continue;
+    if (date && (date < from || date > to)) continue;
+    const zoom = String(disp[i][4]).trim();
+    const start = toTime_(vals[i][1], disp[i][1], tz);
+    const ev = {
+      title: title,
+      start: start,
+      end: toTime_(vals[i][2], disp[i][2], tz),
+      zoom: /^https:\/\/\S+$/i.test(zoom) ? zoom : '',
+      desc: String(disp[i][5]),
+    };
+    if (date) { ev.date = date; ev.id = 'e' + hash_(date + '|' + title + '|' + start); }
+    else { ev.days = days; ev.id = 's' + hash_(days.join('') + '|' + title + '|' + start); }
+    out.push(ev);
+  }
+  return out;
+}
+
+/** "Pazartesi", "Salı, Perşembe", "Hafta içi", "Her gün" → [1..7] (1 = Pazartesi). Tanınmazsa null. */
+function weekdays_(s) {
+  const t = String(s || '').toLocaleLowerCase('tr')
+    .replace(/ç/g, 'c').replace(/ş/g, 's').replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/â/g, 'a')
+    .replace(/\bher\s*gun/g, 'hergun').replace(/hafta\s*/g, 'hafta');
+  if (!t.trim()) return null;
+  const names = {
+    pazartesi: 1, pzt: 1, pts: 1, sali: 2, sal: 2, carsamba: 3, car: 3, crs: 3, persembe: 4, per: 4, prs: 4,
+    cuma: 5, cum: 5, cumartesi: 6, cmt: 6, cts: 6, pazar: 7, paz: 7, pzr: 7,
+  };
+  const set = {};
+  const parts = t.split(/[,;/+&-]|\sve\s|\s+/).map(function (x) { return x.replace(/[^a-z]/g, ''); }).filter(String);
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (p === 'hergun' || p === 'hergunu' || p === 'hergunler') [1, 2, 3, 4, 5, 6, 7].forEach(function (d) { set[d] = 1; });
+    else if (p === 'haftaici' || p === 'haftaicleri') [1, 2, 3, 4, 5].forEach(function (d) { set[d] = 1; });
+    else if (p === 'haftasonu' || p === 'haftasonlari') [6, 7].forEach(function (d) { set[d] = 1; });
+    else if (p === 'her' || p === 'gunu' || p === 'gunleri' || p === 'ler' || p === 'lari' || p === 'leri') continue;
+    else {
+      const base = p.replace(/(leri|lari|ler|lar|gunleri|gunu)$/, '');
+      if (names[p]) set[names[p]] = 1;
+      else if (names[base]) set[names[base]] = 1;
+      else return null;
+    }
+  }
+  const out = Object.keys(set).map(Number).sort();
+  return out.length ? out : null;
+}
+
+/** Uygulama çökünce sessizce gönderilen rapor. */
+function crash_(b) {
+  const a = auth_(b);
+  const sh = sheet_(S_CRASH);
+  const rep = String(b.report || '').slice(0, 4000);
+  if (!rep) return { ok: false, error: 'bad_request' };
+  setTexts_(sh.getRange(Math.max(sh.getLastRow(), 1) + 1, 1, 1, 7), [[stamp_(), device_(b), a ? a.code : normCode_(b.code), a ? a.name : '',
+    String(b.version || '').slice(0, 20), String(b.model || '').slice(0, 60), rep]]);
+  return { ok: true };
+}
+
+// ------------------------------------------------------------------ yardımcılar
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function ss_() {
+  return SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function key_(name) { return String(name).trim().toLocaleLowerCase('tr'); }
+
+const sheetCache_ = {};
+function findSheet_(name) {
+  const want = key_(name);
+  const all = ss_().getSheets();
+  for (let i = 0; i < all.length; i++) if (key_(all[i].getName()) === want) return all[i];
+  return null;
+}
+function sheet_(name) {
+  if (sheetCache_[name]) return sheetCache_[name];
+  let sh = findSheet_(name);
+  if (!sh) { ensureSheets_(); sh = findSheet_(name); }
+  if (!sh) throw new Error('Sayfa bulunamadı: ' + name);
+  return (sheetCache_[name] = sh);
+}
+
+function normCode_(v) {
+  // Büyük harf; i/ı/İ/I aynı sayılır (klavye farkı kodu bozmasın)
+  return String(v === null || v === undefined ? '' : v).trim().toLocaleUpperCase('tr').replace(/İ/g, 'I').replace(/\s+/g, ' ');
+}
+
+/** "Kimler" hücresi boşsa / "Herkes" ise herkes; doluysa anahtarlardan biri geçmeli. */
+function targets_(cell, keys) {
+  const raw = String(cell || '').trim();
+  if (!raw || normCode_(raw) === 'HERKES') return true;
+  const list = raw.split(/[,;\n]+/).map(normCode_).filter(String);
+  for (let i = 0; i < list.length; i++) if (list[i] === 'HERKES' || keys.indexOf(list[i]) >= 0) return true;
+  return false;
+}
+
+function findRow_(sheet, code, col) {
+  const last = sheet.getLastRow();
+  if (last < 2) return 0;
+  const vals = sheet.getRange(2, col || 1, last - 1, 1).getDisplayValues();
+  for (let i = 0; i < vals.length; i++) if (normCode_(vals[i][0]) === code) return i + 2;
+  return 0;
+}
+
+function setText_(range, value) { range.setNumberFormat('@'); range.setValue(value); }
+function setTexts_(range, values) { range.setNumberFormat('@'); range.setValues(values); }
+
+function touchLogin_(sh, row, now) {
+  const v = sh.getRange(row, C_LAST, 1, 3).getDisplayValues()[0];
+  setTexts_(sh.getRange(row, C_LAST, 1, 3), [[now, v[1] || '0:00:00', String((Number(v[2]) || 0) + 1)]]);
+}
+
+function addLog_(code, name, dev, ev) {
+  const lg = sheet_(S_LOG);
+  setTexts_(lg.getRange(Math.max(lg.getLastRow(), 1) + 1, 1, 1, 5), [[stamp_(), code, name, dev, ev]]);
+}
+
+function stamp_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'); }
+
+/** Hücredeki tarihi "yyyy-MM-dd" yapar (tarih hücresi ya da 27.11.2026 / 2026-11-27 yazısı). */
+function toDate_(v, shown, tz) {
+  if (v instanceof Date && !isNaN(v)) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  const s = String(shown || v || '').trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (m) return m[1] + '-' + pad_(m[2]) + '-' + pad_(m[3]);
+  m = /^(\d{1,2})[./](\d{1,2})[./](\d{4})/.exec(s);
+  if (m) return m[3] + '-' + pad_(m[2]) + '-' + pad_(m[1]);
+  return '';
+}
+
+/** Hücredeki saati "HH:mm" yapar; boşsa "". */
+function toTime_(v, shown, tz) {
+  if (v instanceof Date && !isNaN(v)) return Utilities.formatDate(v, tz, 'HH:mm');
+  const s = String(shown || v || '').trim();
+  const m = /^(\d{1,2})[:.](\d{2})/.exec(s);
+  if (!m || Number(m[1]) > 24 || Number(m[2]) > 59) return '';
+  if (Number(m[1]) === 24) return '23:59';
+  return pad_(m[1]) + ':' + m[2];
+}
+
+function pad_(x) { x = String(x); return x.length < 2 ? '0' + x : x; }
+
+function hash_(s) {
+  let h = 0;
+  s = String(s);
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+function parseDur_(s) {
+  const m = /^(\d+):(\d{1,2}):(\d{1,2})$/.exec(String(s).trim());
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
+}
+
+function fmtDur_(total) {
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+function tooManyFails_() {
+  return Number(CacheService.getScriptCache().get('fails') || 0) >= FAIL_LIMIT;
+}
+
+function addFail_() {
+  const c = CacheService.getScriptCache();
+  c.put('fails', String(Number(c.get('fails') || 0) + 1), FAIL_WINDOW_SEC);
+}
+
+// ------------------------------------------------------------------ ilk kurulum
+
+/** Bir kez elle çalıştırabilirsiniz (Çalıştır ▸ kurulum); adresi tarayıcıda açmak da aynı işi yapar. */
+function kurulum() {
+  ensureSheets_();
+}
+
+function ensureSheets_() {
+  const ss = ss_();
+  if (!ss) throw new Error('Bu betik bir E-Tabloya bağlı değil. E-Tabloyu açıp Uzantılar > Apps Script ile açılan betiğe yapıştırın.');
+  const pHead = ['Giriş no', 'Ad Soyad', 'Grup (isteğe bağlı)', 'Şifre', 'Durum (Aktif / Pasif)', 'Cihaz (uygulama yazar)', 'Kayıt', 'Son giriş', 'Toplam süre (s:dk:sn)', 'Giriş sayısı'];
+  const defs = [
+    [S_PEOPLE, pHead, ['DENEME1', 'Deneme Kişi', '', '', 'Aktif'], true, migratePeople_],
+    [S_CONTENT, ['Ad', 'Link (https://...)', 'Açıklama', 'Kimler (boş = kimse; Herkes; ya da giriş no / ad / grup, virgülle)'],
+      ['Örnek içerik', 'https://www.youtube.com/', 'Örnek (silebilirsiniz) — yalnızca DENEME1 görür', 'DENEME1'], false, migrateLinks_],
+    [S_EDU, ['Tarih ya da gün (05.12.2026 / Pazartesi / Hafta içi / Her gün)', 'Başlangıç', 'Bitiş', 'Eğitim adı', 'Zoom linki', 'Eğitim metni (emoji olabilir)', 'Kimler (boş = herkes)'],
+      ['Pazartesi, Perşembe', '20:00', '21:00', 'Örnek sabit eğitim (silebilirsiniz)', '',
+        '🌳 Haftalık eğitimimize hoş geldiniz!\n\n✅ Konu: Örnek konu\n⏰ Lütfen 5 dakika önce hazır olun.', ''], false, null],
+    [S_LOG, ['Tarih-saat', 'Giriş no', 'Ad', 'Cihaz', 'Olay'], null, false, null],
+    [S_DAILY, ['Tarih', 'Giriş no', 'Ad', 'Süre (s:dk:sn)', 'Saniye'], null, false, null],
+    [S_CRASH, ['Tarih-saat', 'Cihaz', 'Giriş no', 'Ad', 'Sürüm', 'Model', 'Rapor'], null, false, null],
+  ];
+  defs.forEach(function (d) {
+    let sh = findSheet_(d[0]);
+    if (sh) {
+      for (let col = 1; col <= d[1].length; col++) {
+        if (!String(sh.getRange(1, col).getDisplayValue()).trim()) sh.getRange(1, col).setValue(d[1][col - 1]).setFontWeight('bold');
+      }
+      return; // var olan sayfanın verisine dokunma
+    }
+    sh = ss.insertSheet(d[0]);
+    sh.getRange(1, 1, 1, d[1].length).setValues([d[1]]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    if (d[3]) {
+      sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@');
+      sh.getRange(2, C_PWD, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@');
+    }
+    const moved = d[4] ? d[4](sh) : 0;
+    if (!moved && d[2]) setTexts_(sh.getRange(2, 1, 1, d[2].length), [d[2]]);
+  });
+  ss.getSheets().forEach(function (s) {
+    if (/^(sayfa|sheet)1$/i.test(s.getName()) && s.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s);
+  });
+}
+
+/** Meyvem'deki "yetkili kişiler giriş no" numaralarını yeni "Kişiler" sayfasına bir kez kopyalar. */
+function migratePeople_(sh) {
+  const old = findSheet_(S_OLD_AUTH);
+  if (!old || old.getLastRow() < 2) return 0;
+  const rows = old.getRange(2, 1, old.getLastRow() - 1, 1).getDisplayValues()
+    .map(function (r) { return String(r[0]).trim(); }).filter(String)
+    .map(function (no) { return [no, '', '', '', 'Aktif']; });
+  if (rows.length) setTexts_(sh.getRange(2, 1, rows.length, 5), rows);
+  return rows.length;
+}
+
+/** Meyvem'deki "web site linkleri" satırlarını "İçerikler"e bir kez kopyalar (Kimler boş = henüz kimse görmez). */
+function migrateLinks_(sh) {
+  const old = findSheet_(S_OLD_LINKS);
+  if (!old || old.getLastRow() < 2) return 0;
+  const rows = old.getRange(2, 1, old.getLastRow() - 1, 3).getDisplayValues()
+    .filter(function (r) { return /^https:\/\//i.test(String(r[1]).trim()); })
+    .map(function (r) { return [String(r[0]).trim(), String(r[1]).trim(), String(r[2]).trim(), '']; });
+  if (rows.length) setTexts_(sh.getRange(2, 1, rows.length, 4), rows);
+  return rows.length;
+}

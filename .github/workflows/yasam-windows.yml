@@ -1,0 +1,102 @@
+name: Yasam Agaci Windows Derle
+
+# Yaşam Ağacı bilgisayar uygulaması (Electron). Arayüz yasam/web ile telefonla ortak.
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'yasam/desktop/**'
+      - 'yasam/web/**'
+      - '.github/workflows/yasam-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # Ses tanıma (Whisper) Türkçe deneme: sentetik Türkçe konuşmayı yazıya çevirir (bilgi amaçlı)
+  ses-deneme:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: yasam/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Araclar
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg >/dev/null
+      - name: Bagimliliklar
+        run: npm install --omit=dev --no-audit --no-fund
+      - name: Turkce konusma uret
+        run: |
+          espeak-ng -v tr -s 140 -w ses.wav "Merhaba arkadaşlar. Bugün yaşam ağacı hakkında çok önemli bir konuyu konuşacağız. Ağaç meyvesiyle tanınır."
+          ffmpeg -loglevel error -i ses.wav -ar 16000 -ac 1 -f s16le ses.raw
+      - name: Yaziya cevir
+        run: node stt-test.js ses.raw
+
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: yasam/desktop
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Node 22 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Arayuzu kopyala ve surumu yaz
+        shell: bash
+        run: |
+          rm -rf web && cp -r ../web web
+          npm version "2.${GITHUB_RUN_NUMBER}.0" --no-git-tag-version --allow-same-version
+
+      - name: Bagimliliklari kur
+        run: npm install --no-audit --no-fund
+
+      - name: Ses tanima Windows'ta calisiyor mu (kisa deneme)
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
+          $s.SetOutputToWaveFile("$PWD\ses.wav", $f)
+          $s.Speak("Hello friends. Today we will talk about the tree of life.")
+          $s.Dispose()
+          node stt-test.js ses.wav
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Kurulum dosyasini derle
+        run: npx electron-builder --win nsis --publish never
+
+      - name: Yukle (Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: yasam-agaci-windows
+          path: yasam/desktop/dist/YasamAgaci-Kurulum.exe
+          if-no-files-found: error
+
+      - name: Yayinla
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          tag=yasam-windows
+          ls -la dist/*.exe
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/YasamAgaci-Kurulum.exe --clobber
+          else
+            gh release create "$tag" dist/YasamAgaci-Kurulum.exe --title "Yasam Agaci Windows (son surum)" --notes "Otomatik derleme" --target "${GITHUB_SHA}" --latest=false
+          fi
+          gh release edit "$tag" --draft=false --notes "Otomatik derleme: ${GITHUB_SHA}" --latest=false
+          printf '{"code":%d,"name":"2.%s","exe":"https://github.com/%s/releases/download/yasam-windows/YasamAgaci-Kurulum.exe"}\n' \
+            "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" "$GITHUB_REPOSITORY" > version.json
+          cat version.json
+          gh release upload "$tag" version.json --clobber

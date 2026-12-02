@@ -1,0 +1,21 @@
+# Yaşam Ağacı — Excel (Apps Script) kurulumu
+
+Meyvem'in E-Tablosu kullanılır; adres (…/exec) **değişmez**.
+
+1. E-Tabloyu açın → **Uzantılar → Apps Script**.
+2. `Code.gs` içindekileri silin, bu klasördeki `Code.gs`'nin tamamını yapıştırın, **Kaydet**.
+3. **Dağıt → Dağıtımları yönet → kalem (Düzenle) → Sürüm: Yeni sürüm → Dağıt.** (Yeni dağıtım oluşturmayın.)
+4. Adresi tarayıcıda bir kez açın: `{"ok":true,"service":"yasam-agaci"}` görünür ve yeni sayfalar oluşur.
+
+## Sayfalar
+- **Kişiler** — A: Giriş no · B: Ad Soyad · C: Grup · D: Şifre (uygulama yazar, açık) · E: Durum (Aktif/Pasif) · F–J: uygulama yazar.
+  Eski "yetkili kişiler giriş no" sayfasındaki numaralar ilk açılışta buraya kopyalanır.
+- **İçerikler** — A: Ad · B: Link · C: Açıklama · **D: Kimler**
+  - **Boş = kimse görmez.** `Herkes` yazarsanız herkes görür.
+  - Ya da giriş no / ad soyad / grup adı, virgülle: `00123, Ayşe Yılmaz, A Grubu`
+  - Eski "web site linkleri" buraya kopyalanır; D sütunu boş gelir (siz doldurana kadar kimse görmez).
+- **Eğitimler** — A: Tarih **ya da gün** · B: Başlangıç · C: Bitiş · D: Eğitim adı · E: Zoom linki · F: Metin · G: Kimler (boş = herkes)
+  - Sabit eğitim: A'ya `Pazartesi`, `Salı, Perşembe`, `Hafta içi`, `Hafta sonu` ya da `Her gün` yazın.
+  - Tek seferlik eğitim: A'ya tarih yazın (`05.12.2026`).
+
+Günlük, eğitim notları ve Balıklarım kişinin kendi cihazında saklanır, Excel'e gelmez.
