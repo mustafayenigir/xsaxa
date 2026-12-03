@@ -11,9 +11,12 @@ const yay = (tur, metin) => { try { if (dikteDinleyici) dikteDinleyici({ tur, me
 const ORNEK = 16000;                 // Whisper 16 kHz ister
 const KARE = 480;                    // 30 ms
 const ON_KAYIT = 10;                 // konuşmadan önce 300 ms
-const SESSIZ_BITIS = 26;             // ~0,8 sn sessizlik cümleyi bitirir
+const HEDEF = ORNEK * 15;            // ~15 sn birikince ilk kısa duraksamada parçayı gönder
+const EN_UZUN = ORNEK * 27;          // en fazla 27 sn (model 30 sn'lik pencereye bakar)
+const KISA_SESSIZLIK = 10;           // 0,3 sn
+const UZUN_SESSIZLIK = 70;           // ~2 sn sessizlik: konuşma bitti, beklemeden gönder
+const SESSIZ_SAKLA = 25;             // parçanın içinde en fazla 0,75 sn sessizlik tutulur
 const EN_KISA = ORNEK * 0.8;         // 0,8 sn'den kısa parçalar atılır
-const EN_UZUN = ORNEK * 24;          // 24 sn'de bir zorla kes
 // Whisper'ın sessizlikte uydurduğu bilinen cümleler
 const UYDURMA = /^(altyaz[ıi].*|.*abone ol.*|izlediğiniz için teşekkür.*|teşekkürler\.?|bir sonraki videoda görüşmek üzere.*|müzik\.?|\[.*\]|\(.*\))$/i;
 
@@ -47,7 +50,7 @@ async function dikteBasla(ayar) {
     if (!d) return;
     if (!r || !r.ok) { yay('hata', (r && r.mesaj) || 'Ses tanıma modeli yüklenemedi. İnterneti kontrol edip tekrar deneyin.'); dikteDurdur(); return; }
     d.hazir = true;
-    yay('bilgi', kaynak === 'sistem' ? '🎙 Dinliyor… Zoom\'da konuşan kişinin sözleri buraya yazılacak.' : '🎙 Dinliyor… Konuşmacının söyledikleri buraya yazılacak.');
+    yay('bilgi', (kaynak === 'sistem' ? '🎙 Zoom\'da konuşan kişi dinleniyor.' : '🎙 Mikrofon dinleniyor.') + ' Konuşma yaklaşık 15 saniyelik parçalar hâlinde yazıya dökülür.');
     isle();
   });
 
@@ -71,7 +74,10 @@ async function dikteBasla(ayar) {
   return { ok: true };
 }
 
-/** 30 ms'lik ses karesi: konuşma mı sessizlik mi? */
+/**
+ * 30 ms'lik ses karesi. Konuşma yaklaşık 15 saniyelik parçalar hâlinde toplanır (cümle ortasında
+ * kesmemek için kısa bir duraksama beklenir); büyük model her parçayı tek seferde yazıya çevirir.
+ */
 function kare(k) {
   const r = rms(k, 0, k.length);
   if (!d.konusma) d.taban = d.taban * 0.98 + Math.min(r, 0.05) * 0.02;   // ortam gürültüsü
@@ -82,9 +88,20 @@ function kare(k) {
     if (konusuyor) { d.konusma = true; d.parca = d.onceki.slice(); d.onceki = []; d.uzunluk = d.parca.length * KARE; d.sessiz = 0; }
     return;
   }
-  d.parca.push(k); d.uzunluk += KARE;
   d.sessiz = konusuyor ? 0 : d.sessiz + 1;
-  if (d.sessiz >= SESSIZ_BITIS || d.uzunluk >= EN_UZUN) parcayiGonder();
+  if (d.sessiz <= SESSIZ_SAKLA) { d.parca.push(k); d.uzunluk += KARE; }
+  const sn = Math.floor(d.uzunluk / ORNEK);
+  if (sn !== d.sonSn) { d.sonSn = sn; durumYaz(); }
+  if ((d.uzunluk >= HEDEF && d.sessiz >= KISA_SESSIZLIK) || d.uzunluk >= EN_UZUN || d.sessiz >= UZUN_SESSIZLIK) parcayiGonder();
+}
+
+function durumYaz() {
+  if (!d || !d.hazir) return;
+  const sn = d.konusma ? Math.floor(d.uzunluk / ORNEK) : 0;
+  const parcalar = [];
+  if (d.calisiyor) parcalar.push('✍️ yazıya dökülüyor' + (d.kuyruk.length ? ' (+' + d.kuyruk.length + ' parça sırada)' : ''));
+  parcalar.push(sn ? '🎙 ' + sn + ' sn dinlendi' : '🎙 dinliyor');
+  yay('ara', parcalar.join(' · '));
 }
 
 function parcayiGonder() {
@@ -92,10 +109,13 @@ function parcayiGonder() {
   const uz = d.uzunluk;
   const ses = new Float32Array(uz);
   let i = 0; for (const k of d.parca) { ses.set(k, i); i += k.length; }
-  d.parca = []; d.uzunluk = 0; d.konusma = false; d.sessiz = 0;
+  d.parca = []; d.uzunluk = 0; d.konusma = false; d.sessiz = 0; d.sonSn = 0;
   if (uz < EN_KISA) return;
   d.kuyruk.push(ses);
-  if (d.kuyruk.length > 6) d.kuyruk.splice(0, d.kuyruk.length - 6);   // bilgisayar yetişemezse eskiyi at
+  if (d.kuyruk.length > 4) {                                           // bilgisayar yetişemiyor
+    d.kuyruk.splice(0, d.kuyruk.length - 4);
+    yay('bilgi', '⚠️ Bilgisayar konuşmaya yetişemiyor; bazı kısımlar atlandı. Diğer programları kapatmak hızlandırır.');
+  }
   isle();
 }
 
@@ -104,14 +124,14 @@ async function isle() {
   const ses = d.kuyruk.shift();
   if (!ses) { if (d.bitti) bitir(); return; }
   d.calisiyor = true;
-  yay('ara', '✍️ yazıya dökülüyor');
+  durumYaz();
   let r = null;
   try { r = await ipcRenderer.invoke('stt-coz', ses); } catch (_) {}
   if (!d) return;
   d.calisiyor = false;
   const metin = String((r && r.metin) || '').replace(/\s+/g, ' ').trim();
   if (metin && !UYDURMA.test(metin)) yay('son', metin);
-  yay('ara', '');
+  durumYaz();
   isle();
 }
 

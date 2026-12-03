@@ -1,10 +1,12 @@
-// Konuşmayı yazıya çevirir (OpenAI Whisper "small", Türkçe). Bilgisayarda çalışır; ses internete gitmez.
-// Model ilk kullanımda bir kez indirilir (~250 MB) ve bilgisayarda saklanır.
+// Konuşmayı yazıya çevirir (OpenAI Whisper large-v3-turbo, Türkçe). Bilgisayarda çalışır; ses internete gitmez.
+// Model ilk kullanımda bir kez indirilir (~800 MB) ve bilgisayarda saklanır.
+// Türkçe deneme (FLEURS): küçük model %25 kelime hatası, bu model ~%13.
 // Electron'da ayrı süreç (utilityProcess) olarak çalışır; arayüz donmaz.
 'use strict';
 const path = require('path');
 
-const MODEL = process.env.YASAM_MODEL || 'Xenova/whisper-small';
+const MODEL = process.env.YASAM_MODEL || 'onnx-community/whisper-large-v3-turbo';
+const DTYPE = process.env.YASAM_DTYPE ? JSON.parse(process.env.YASAM_DTYPE) : { encoder_model: 'q4', decoder_model_merged: 'q8' };
 let asr = null;
 let yukleniyor = null;
 
@@ -22,7 +24,7 @@ async function yukle(ilerleme) {
       env.allowLocalModels = false;
       let son = -1;
       asr = await pipeline('automatic-speech-recognition', MODEL, {
-        dtype: 'q8',
+        dtype: DTYPE,
         device: 'cpu',
         progress_callback: (p) => {
           if (!p || p.status !== 'progress_total' || !p.total) return;

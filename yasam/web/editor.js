@@ -369,7 +369,7 @@ var Editor = (function () {
       },
       canli: function (m, bilgiMi) {
         canliKutu.hidden = false;
-        canliKutu.textContent = bilgiMi ? m : (m ? '🎙 ' + m + '…' : '🎙 Dinliyor…');
+        canliKutu.textContent = bilgiMi || /🎙|✍️/.test(m) ? m : (m ? '🎙 ' + m + '…' : '🎙 Dinliyor…');
       },
       durum: dikteDurum,
     };

@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 jobs:
-  # Ses tanıma (Whisper) Türkçe deneme: sentetik Türkçe konuşmayı yazıya çevirir (bilgi amaçlı)
+  # Ses tanıma Türkçe kalite denemesi: gerçek Türkçe kayıtlarda kelime hata oranı (bilgi amaçlı)
   ses-deneme:
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -27,15 +27,13 @@ jobs:
         with:
           node-version: '22'
       - name: Araclar
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
       - name: Bagimliliklar
         run: npm install --omit=dev --no-audit --no-fund
-      - name: Turkce konusma uret
-        run: |
-          espeak-ng -v tr -s 140 -w ses.wav "Merhaba arkadaşlar. Bugün yaşam ağacı hakkında çok önemli bir konuyu konuşacağız. Ağaç meyvesiyle tanınır."
-          ffmpeg -loglevel error -i ses.wav -ar 16000 -ac 1 -f s16le ses.raw
-      - name: Yaziya cevir
-        run: node stt-test.js ses.raw
+      - name: Turkce gercek konusma kayitlari (FLEURS)
+        run: python3 test/fleurs.py 14 test/fleurs
+      - name: Yaziya cevir ve hata oranini olc
+        run: node test/kalite.js test/fleurs
 
   build:
     runs-on: windows-latest
