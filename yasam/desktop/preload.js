@@ -24,6 +24,49 @@ let d = null;   // açık dikte oturumu
 
 function rms(a, b, e) { let s = 0; for (let i = b; i < e; i++) s += a[i] * a[i]; return Math.sqrt(s / Math.max(1, e - b)); }
 
+/** Bilgisayardaki modeli hazırlar (ilk seferde ~800 MB indirilir). */
+function yerelHazirla(kaynak) {
+  ipcRenderer.invoke('stt-hazirla').then((r) => {
+    if (!d) return;
+    if (!r || !r.ok) { yay('hata', (r && r.mesaj) || 'Ses tanıma modeli yüklenemedi. İnterneti kontrol edip tekrar deneyin.'); dikteDurdur(); return; }
+    d.hazir = true;
+    yay('bilgi', (kaynak === 'sistem' ? '🎙 Zoom\'da konuşan kişi dinleniyor.' : '🎙 Mikrofon dinleniyor.') + ' Konuşma yaklaşık 15 saniyelik parçalar hâlinde yazıya dökülür.');
+    isle();
+  });
+}
+
+/** 16 kHz ses → WAV (base64) */
+function wavBase64(ses) {
+  const b = Buffer.alloc(44 + ses.length * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + ses.length * 2, 4); b.write('WAVE', 8); b.write('fmt ', 12);
+  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(ORNEK, 24);
+  b.writeUInt32LE(ORNEK * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(ses.length * 2, 40);
+  for (let i = 0; i < ses.length; i++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(ses[i] * 32767))), 44 + i * 2);
+  return b.toString('base64');
+}
+
+/** Bir parçayı Gemini'ye yazdırır; olmazsa bilgisayardaki modele düşer. */
+async function bulutCoz(ses) {
+  const k = d.kimlik;
+  let r = null;
+  try {
+    const t = await ipcRenderer.invoke('post', JSON.stringify({ action: 'sesYazi', app: 'w', code: k.code, uuid: k.uuid, pwd: k.pwd, ses: wavBase64(ses), onceki: d.sonMetin.slice(-300) }));
+    r = t ? JSON.parse(t) : null;
+  } catch (_) {}
+  if (r && r.ok) return { metin: r.metin };
+  if (!d) return null;
+  if (r && r.error === 'kapali') {
+    d.bulut = false;
+    yay('bilgi', 'Gemini bu hesapta kapalı; bilgisayardaki modelle devam ediliyor.');
+  } else if (!d.bulutUyari) {
+    d.bulutUyari = true;
+    const neden = !r ? 'internet yok ya da Excel\'e ulaşılamadı' : r.kod === 429 ? 'Gemini kullanım sınırı doldu' : r.error === 'gemini' ? 'Gemini hatası: ' + (r.mesaj || r.kod) : 'Excel kodu güncel değil';
+    yay('bilgi', '⚠️ ' + neden + '. Bu kısımlar bilgisayardaki modelle yazılıyor (ilk seferde model iner).');
+  }
+  if (!d.yerelHazir) { d.yerelHazir = true; await ipcRenderer.invoke('stt-hazirla'); }
+  return ipcRenderer.invoke('stt-coz', ses);
+}
+
 async function dikteBasla(ayar) {
   if (d) return { ok: true };
   const kaynak = ayar && ayar.kaynak === 'sistem' ? 'sistem' : 'mikrofon';
@@ -40,19 +83,20 @@ async function dikteBasla(ayar) {
   }
   if (!akim.getAudioTracks().length) { akim.getTracks().forEach((t) => t.stop()); return { ok: false, mesaj: 'Ses kaynağı bulunamadı.' }; }
 
-  d = { akim, kuyruk: [], calisiyor: false, bitti: false, parca: [], onceki: [], sessiz: 0, konusma: false, taban: 0.004, uzunluk: 0, kaynak };
-  // Modeli hazırla (ilk seferde indirilir)
+  d = { akim, kuyruk: [], calisiyor: false, bitti: false, parca: [], onceki: [], sessiz: 0, konusma: false, taban: 0.004, uzunluk: 0, kaynak,
+    bulut: !!(ayar && ayar.bulut && ayar.kimlik), kimlik: ayar && ayar.kimlik, sonMetin: '' };
   const ilerleme = (_e, m) => { if (d && m.metin) yay('bilgi', m.metin); };
   ipcRenderer.on('stt-ilerleme', ilerleme);
   d.ilerlemeKapat = () => ipcRenderer.removeListener('stt-ilerleme', ilerleme);
-  yay('bilgi', 'Ses tanıma hazırlanıyor…');
-  ipcRenderer.invoke('stt-hazirla').then((r) => {
-    if (!d) return;
-    if (!r || !r.ok) { yay('hata', (r && r.mesaj) || 'Ses tanıma modeli yüklenemedi. İnterneti kontrol edip tekrar deneyin.'); dikteDurdur(); return; }
+  if (d.bulut) {
+    // Gemini ile yazıya çevirme: model indirmeye gerek yok
     d.hazir = true;
-    yay('bilgi', (kaynak === 'sistem' ? '🎙 Zoom\'da konuşan kişi dinleniyor.' : '🎙 Mikrofon dinleniyor.') + ' Konuşma yaklaşık 15 saniyelik parçalar hâlinde yazıya dökülür.');
-    isle();
-  });
+    yay('bilgi', (kaynak === 'sistem' ? '🎙 Zoom\'da konuşan kişi dinleniyor.' : '🎙 Mikrofon dinleniyor.') + ' ☁️ Gemini ile yaklaşık 15 saniyelik parçalar hâlinde yazıya dökülür.');
+  } else {
+    yay('bilgi', 'Ses tanıma hazırlanıyor…');
+    yerelHazirla(kaynak);
+  }
+
 
   const ctx = new AudioContext({ sampleRate: ORNEK });
   const kaynakDugum = ctx.createMediaStreamSource(new MediaStream(akim.getAudioTracks()));
@@ -99,7 +143,7 @@ function durumYaz() {
   if (!d || !d.hazir) return;
   const sn = d.konusma ? Math.floor(d.uzunluk / ORNEK) : 0;
   const parcalar = [];
-  if (d.calisiyor) parcalar.push('✍️ yazıya dökülüyor' + (d.kuyruk.length ? ' (+' + d.kuyruk.length + ' parça sırada)' : ''));
+  if (d.calisiyor) parcalar.push((d.bulut ? '☁️ Gemini yazıyor' : '✍️ yazıya dökülüyor') + (d.kuyruk.length ? ' (+' + d.kuyruk.length + ' parça sırada)' : ''));
   parcalar.push(sn ? '🎙 ' + sn + ' sn dinlendi' : '🎙 dinliyor');
   yay('ara', parcalar.join(' · '));
 }
@@ -126,11 +170,11 @@ async function isle() {
   d.calisiyor = true;
   durumYaz();
   let r = null;
-  try { r = await ipcRenderer.invoke('stt-coz', ses); } catch (_) {}
+  try { r = d.bulut ? await bulutCoz(ses) : await ipcRenderer.invoke('stt-coz', ses); } catch (_) {}
   if (!d) return;
   d.calisiyor = false;
   const metin = String((r && r.metin) || '').replace(/\s+/g, ' ').trim();
-  if (metin && !UYDURMA.test(metin)) yay('son', metin);
+  if (metin && !UYDURMA.test(metin)) { yay('son', metin); d.sonMetin = (d.sonMetin + ' ' + metin).slice(-600); }
   durumYaz();
   isle();
 }

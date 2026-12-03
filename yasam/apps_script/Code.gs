@@ -23,6 +23,9 @@
  *  "Günlük Süre"     A: Tarih | B: Giriş no | C: Ad | D: Süre | E: Saniye
  *  "Hata Raporları"  A: Tarih-saat | B: Cihaz | C: Giriş no | D: Ad | E: Sürüm | F: Model | G: Rapor
  *
+ *  "Ayarlar"     Gemini API anahtarı | Gemini dikte kullananlar (giriş no, virgülle) | Gemini modeli (boş = otomatik)
+ *                Gemini ile yazıya çevirme yalnızca "Gemini dikte kullananlar"da yazan kişilerde çalışır.
+ *
  *  KİŞİLERİN YAZDIKLARI (uygulama yazar; okuyabilirsiniz, elle değiştirmeyin)
  *  "Günlük"          A: Giriş no | B: Ad Soyad | C: Tarih | D: Günlük | E: Kelime | F: Son değişiklik | G→: biçimli metin
  *  "Eğitim Notları"  A: Giriş no | B: Ad Soyad | C: Eğitim | D: Eğitim tarihi | E: Saat | F: Not | G: Son değişiklik | H–I: uygulama | J→: biçimli metin
@@ -45,6 +48,7 @@ const S_GUNLUK = 'Günlük';
 const S_ENOT = 'Eğitim Notları';
 const S_BALIK = 'Balıklar';
 const S_BNOT = 'Balık Notları';
+const S_AYAR = 'Ayarlar';
 const PARCA = 45000;          // bir hücreye en fazla bu kadar karakter yazılır (Google sınırı 50.000)
 const PARCA_SAYI = 10;        // biçimli metin en fazla 10 hücreye bölünür
 const S_OLD_AUTH = 'yetkili kişiler giriş no';
@@ -53,7 +57,7 @@ const S_OLD_LINKS = 'web site linkleri';
 const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6, C_SINCE = 7, C_LAST = 8, C_TOTAL = 9, C_COUNT = 10;
 const P_COLS = 10;
 
-const SURUM = 4;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
+const SURUM = 5;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
 const TZ = 'Europe/Istanbul';
 const MAX_SECONDS_PER_CALL = 7200;
 const FAIL_LIMIT = 100;
@@ -72,7 +76,7 @@ function doGet() {
   }
 }
 
-const READ_ONLY = { home: 1, check: 1, kayitlar: 1, surum: 1 };
+const READ_ONLY = { home: 1, check: 1, kayitlar: 1, surum: 1, sesYazi: 1 };
 
 function doPost(e) {
   let b;
@@ -107,6 +111,7 @@ function route_(action, b) {
     case 'kayitlar': return kayitlar_(b);
     case 'kayitYaz': return kayitYaz_(b);
     case 'surum': return { ok: true, surum: SURUM };
+    case 'sesYazi': return sesYazi_(b);
     default: return { ok: false, error: 'bad_request' };
   }
 }
@@ -260,6 +265,7 @@ function home_(b) {
   return {
     ok: true, name: a.name, code: a.code,
     today: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'),
+    bulutDikte: geminiIzinli_(keys),
     links: links_(keys),
     events: events_(keys, tz),
   };
@@ -497,6 +503,116 @@ function isoSaat_(s) {
   return m ? m[1] + 'T' + m[2] + ':' + m[3] + ':00+03:00' : '';
 }
 
+// ------------------------------------------------------------------ Gemini ile dikte (yalnızca izin verilen kişiler)
+
+const AYAR_ANAHTAR = 'Gemini API anahtarı';
+const AYAR_KIMLER = 'Gemini dikte kullananlar';
+const AYAR_MODEL = 'Gemini modeli (isteğe bağlı)';
+
+function ayarlariDoldur_(sh) {
+  setTexts_(sh.getRange(2, 1, 3, 3), [
+    [AYAR_ANAHTAR, '', 'aistudio.google.com/apikey → "Create API key" → anahtarı B hücresine yapıştırın. Kimseyle paylaşmayın.'],
+    [AYAR_KIMLER, '', 'Gemini ile yazıya çevirme kimlerde çalışsın: giriş no / ad soyad, virgülle. Boş = kimse. Diğerleri bilgisayardaki modeli kullanır.'],
+    [AYAR_MODEL, '', 'Boş bırakın: en uygun hızlı (Flash) model kendiliğinden seçilir.'],
+  ]);
+  try { sh.setColumnWidth(1, 230); sh.setColumnWidth(2, 320); sh.setColumnWidth(3, 520); } catch (e) {}
+  return 3;
+}
+
+function ayar_(etiket) {
+  const sh = findSheet_(S_AYAR);
+  if (!sh || sh.getLastRow() < 2) return '';
+  const v = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues();
+  const k = key_(etiket);
+  for (let i = 0; i < v.length; i++) if (key_(v[i][0]) === k) return String(v[i][1]).trim();
+  return '';
+}
+
+function geminiIzinli_(keys) {
+  if (!ayar_(AYAR_ANAHTAR)) return false;
+  const kimler = ayar_(AYAR_KIMLER);
+  if (!kimler) return false;
+  return targets_(kimler, keys);
+}
+
+/** Uygun Gemini modelini bulur (adlar zamanla değiştiği için listeden seçer); 6 saat hatırlar. */
+function geminiModeli_(anahtar) {
+  const elle = ayar_(AYAR_MODEL);
+  if (elle) return elle.indexOf('models/') === 0 ? elle : 'models/' + elle;
+  const c = CacheService.getScriptCache();
+  const onbellek = c.get('gemini_model');
+  if (onbellek) return onbellek;
+  let secilen = 'models/gemini-flash-latest';
+  try {
+    const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', {
+      headers: { 'x-goog-api-key': anahtar }, muteHttpExceptions: true,
+    });
+    const liste = (JSON.parse(r.getContentText()).models || []).filter(function (m) {
+      return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0;
+    }).map(function (m) { return m.name; });
+    if (liste.indexOf('models/gemini-flash-latest') < 0) {
+      let enIyi = null, surum = -1;
+      liste.forEach(function (n) {
+        const m = /^models\/gemini-(\d+(?:\.\d+)?)-flash$/.exec(n);
+        if (m && Number(m[1]) > surum) { surum = Number(m[1]); enIyi = n; }
+      });
+      if (enIyi) secilen = enIyi;
+    }
+  } catch (e) {}
+  c.put('gemini_model', secilen, 21600);
+  return secilen;
+}
+
+/** 15 saniyelik ses parçasını (WAV, base64) Gemini'ye yazdırır. */
+function sesYazi_(b) {
+  const a = auth_(b);
+  if (!a) return { ok: false, error: 'auth' };
+  const keys = [a.code];
+  if (a.name) keys.push(normCode_(a.name));
+  if (a.group) a.group.split(/[,;]+/).map(normCode_).filter(String).forEach(function (g) { keys.push(g); });
+  if (!geminiIzinli_(keys)) return { ok: false, error: 'kapali' };
+  const ses = String(b.ses || '');
+  if (!ses || ses.length > 8000000) return { ok: false, error: 'bad_request' };
+  const anahtar = ayar_(AYAR_ANAHTAR);
+  const model = geminiModeli_(anahtar);
+  const onceki = String(b.onceki || '').slice(-300);
+  const istem = 'Bu, Türkçe bir eğitimden alınmış kısa bir ses parçası. Konuşulanları Türkçe olarak kelimesi kelimesine, ' +
+    'doğru büyük harf ve noktalamayla yazıya dök. Özetleme, yorum ekleme, çeviri yapma; başlık, açıklama ya da tırnak ekleme. ' +
+    'Yalnızca konuşmanın metnini yaz. Konuşma yoksa, yalnızca müzik ya da gürültü varsa veya anlaşılmıyorsa tamamen boş yanıt ver.' +
+    (onceki ? '\nBağlam için bir önceki kısmın sonu (bunu tekrar yazma): «' + onceki + '»' : '');
+  const govde = {
+    contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'audio/wav', data: ses } }, { text: istem }] }],
+    generationConfig: { temperature: 0 },
+  };
+  const c = CacheService.getScriptCache();
+  const dusunmeYok = c.get('gemini_dusunme') !== 'hayir';
+  if (dusunmeYok) govde.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  const iste = function (g) {
+    return UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/' + model + ':generateContent', {
+      method: 'post', contentType: 'application/json', payload: JSON.stringify(g),
+      headers: { 'x-goog-api-key': anahtar }, muteHttpExceptions: true,
+    });
+  };
+  let r = iste(govde);
+  if (r.getResponseCode() === 400 && dusunmeYok) {
+    // Bu model "düşünme kapalı" ayarını kabul etmiyor: ayarsız tekrar dene ve hatırla
+    delete govde.generationConfig.thinkingConfig;
+    c.put('gemini_dusunme', 'hayir', 21600);
+    r = iste(govde);
+  }
+  const kod = r.getResponseCode();
+  let j = {};
+  try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  if (kod !== 200) {
+    if (kod === 404) c.remove('gemini_model');
+    const m = (j.error && j.error.message) || ('HTTP ' + kod);
+    return { ok: false, error: 'gemini', kod: kod, mesaj: String(m).slice(0, 200) };
+  }
+  const parcalar = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  const metin = parcalar.map(function (p) { return p.text || ''; }).join('').trim();
+  return { ok: true, metin: metin, model: model.replace('models/', '') };
+}
+
 // ------------------------------------------------------------------ yardımcılar
 
 function json_(obj) {
@@ -637,6 +753,7 @@ function ensureSheets_() {
     [S_ENOT, ['Giriş no', 'Ad Soyad', 'Eğitim', 'Eğitim tarihi', 'Saat', 'Not', 'Son değişiklik', 'Anahtar (uygulama)', 'Bilgi (uygulama)', 'Biçimli metin (uygulama kullanır) →'], null, true, null],
     [S_BALIK, ['Giriş no', 'Ad Soyad', 'Balık adı', 'Balık soyadı', 'Telefon', 'Balık', 'Eklendi', 'Not sayısı', 'Son not', 'Kimlik (uygulama)'], null, true, null],
     [S_BNOT, ['Giriş no', 'Ad Soyad', 'Balık', 'Tarih-saat', 'Not', 'Balık kimliği (uygulama)', 'Not kimliği (uygulama)'], null, true, null],
+    [S_AYAR, ['Ayar', 'Değer', 'Açıklama'], null, false, ayarlariDoldur_],
   ];
   defs.forEach(function (d) {
     let sh = findSheet_(d[0]);

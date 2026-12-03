@@ -84,7 +84,8 @@ var Editor = (function () {
     calisiyor: function () { return !!this.hedef && P.dikteAcik(); },
     basla: function (anahtar, varsayilan, kaynak) {
       var self = this;
-      return P.dikteBasla({ kaynak: kaynak || 'mikrofon', dil: 'tr-TR' }).then(function (r) {
+      var ek = (Editor.dikteEk && Editor.dikteEk()) || {};
+      return P.dikteBasla(Object.assign({ kaynak: kaynak || 'mikrofon', dil: 'tr-TR' }, ek)).then(function (r) {
         if (!r || !r.ok) { UI.pencere('🎙 Dikte başlatılamadı', (r && r.mesaj) || 'Ses tanıma bu cihazda çalışmadı.', [{ metin: 'Tamam', sinif: 'ana' }]); return false; }
         self.hedef = anahtar; self.varsayilan = varsayilan; self.sonSaat = 0;
         try { P.yaz('dikte-hedef', { anahtar: anahtar, varsayilan: varsayilan }); } catch (e) {}

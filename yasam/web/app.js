@@ -409,6 +409,10 @@
     eskiSunucuDegil: function () { if (this.eskiSunucu) { this.eskiSunucu = false; yenidenCiz(); } },
   };
   Editor.onKayit = function (anahtar, kayit) { Esitle.ekle(anahtar, kayit); };
+  // Gemini ile dikte: Excel "Ayarlar"da izin verilen kişide bilgisayar uygulaması sesi Gemini'ye yazdırır
+  Editor.dikteEk = function () {
+    return veri && veri.bulutDikte && hesap ? { bulut: true, kimlik: { code: hesap.code, uuid: hesap.uuid, pwd: hesap.pwd } } : {};
+  };
   function yeniKimlik() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function balikYaz(anahtar, kayit) {
     delete kayit.anahtar;

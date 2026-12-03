@@ -25,3 +25,11 @@ Meyvem'in E-Tablosu kullanılır; adres (…/exec) **değişmez**.
 - **Balık Notları** — balığa bırakılan her not ayrı satırda.
 
 Biçimli metin (renk, vurgu) sağdaki "Biçimli metin" sütunlarında durur; o sütunlara dokunmayın.
+
+## Gemini ile dikte (isteğe bağlı)
+"Ayarlar" sayfası:
+- **Gemini API anahtarı** — aistudio.google.com/apikey → Create API key → B hücresine yapıştırın.
+- **Gemini dikte kullananlar** — kimlerde çalışsın (giriş no, virgülle). Boş = kimse.
+- **Gemini modeli** — boş bırakın (en uygun Flash model kendiliğinden seçilir).
+
+Listede olmayanlar bilgisayardaki modeli kullanır (ilk seferde ~800 MB iner).
