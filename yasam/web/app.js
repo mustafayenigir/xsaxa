@@ -201,7 +201,7 @@
   $('k-parmak').addEventListener('click', parmakIleGir);
   $('k-alt').addEventListener('click', function () {
     if (adim === 'gir') {
-      UI.onay('Bu cihazdan çıkış yapılsın mı? Başka giriş numarasıyla girebilirsiniz. (Günlük, notlar ve balıklarınız bu cihazda kalır; aynı numarayla girince geri gelir.)', 'Çıkış yap').then(function (e) {
+      UI.onay('Bu cihazdan çıkış yapılsın mı? Başka giriş numarasıyla girebilirsiniz. (Günlük, notlar ve balıklarınız Excel\'de saklı; aynı numarayla girince geri gelir.)', 'Çıkış yap').then(function (e) {
         if (!e) return;
         sifirla(); adimGoster('kod');
       });
@@ -212,7 +212,7 @@
 
   // ================================================================ kabuk ve sayfa yönetimi
   var yigin = [];
-  var aktifEditor = null;
+  var aktifEditor = null, acikNot = null;
   var SAYFALAR = {};
 
   function kilidiAc(sunucuyaBildir) {
@@ -221,6 +221,8 @@
     veri = P.al(K('ev'));
     sekme('ana');
     yenile(true);
+    kayitlariGetir();
+    Esitle.gonder();
     if (sunucuyaBildir) api('login').then(function (r) { if (r && r.error === 'auth') oturumReddedildi(); });
     Editor.Dikte.bekleyenleriAl();
     guncellemeyeBak(false);
@@ -270,6 +272,7 @@
 
   function ciz(geriDonus) {
     if (aktifEditor) { aktifEditor.kapat(); aktifEditor = null; }
+    acikNot = null;
     var s = yigin[yigin.length - 1];
     var t = SAYFALAR[s.sayfa];
     var kap = $('icerik');
@@ -320,6 +323,111 @@
       }
       if (r && r.error === 'auth') return oturumReddedildi();
       if (!sessiz) tost(r ? 'Sunucuya ulaşılamadı.' : 'İnternet yok; son kaydedilen bilgiler gösteriliyor.');
+    });
+  }
+
+  // ================================================================ Excel'e kaydetme (günlük, eğitim notları, balıklar)
+  // Her değişiklik önce cihaza yazılır (hızlı, internetsiz de çalışır), sonra sırayla Excel'e gönderilir.
+  function sunucuKaydi(yerel, kayit) {
+    var k = yerel.slice(K('').length), tur = k.charAt(0), ad = k.slice(2);
+    if (k.charAt(1) !== ':') return null;
+    if (tur === 'g') return { tur: 'g', veri: kayit ? { tarih: ad, html: kayit.html, metin: Editor.satirliMetin(kayit.html) } : { tarih: ad } };
+    if (tur === 'e') return { tur: 'e', veri: kayit ? { anahtar: ad, baslik: kayit.baslik || '', alt: kayit.alt || '', tarih: kayit.tarih || '', saat: kayit.saat || '',
+      zoom: kayit.zoom || '', html: kayit.html, metin: Editor.satirliMetin(kayit.html) } : { anahtar: ad } };
+    if (tur === 'b') return { tur: 'b', veri: kayit ? { id: ad, ad: kayit.ad || '', soyad: kayit.soyad || '', tel: kayit.tel || '', emoji: kayit.emoji || '🐟',
+      eklendi: kayit.eklendi || '', notlar: kayit.notlar || [] } : { id: ad } };
+    return null;
+  }
+  var Esitle = {
+    zaman: 0, gidiyor: false,
+    kuyruk: function () { return (hesap && P.al(K('kuyruk'))) || {}; },
+    yaz: function (q) { P.yaz(K('kuyruk'), q); },
+    ekle: function (yerel, kayit) {
+      if (!hesap) return;
+      var x = sunucuKaydi(yerel, kayit);
+      if (!x) return;
+      var q = this.kuyruk();
+      x.sil = !kayit;
+      x.surum = ((q[yerel] && q[yerel].surum) || 0) + 1;
+      q[yerel] = x;
+      this.yaz(q);
+      Editor.esitlemeDurumu(yerel, 'bekliyor');
+      this.planla(2500);
+    },
+    planla: function (ms) {
+      var hedef = Date.now() + ms;
+      if (this.zaman && this.hedef <= hedef) return;     // yazarken sürekli ertelenmesin
+      clearTimeout(this.zaman);
+      var self = this;
+      this.hedef = hedef;
+      this.zaman = setTimeout(function () { self.zaman = 0; self.gonder(); }, ms);
+    },
+    gonder: function (elle) {
+      if (this.gidiyor || !hesap) return;
+      var q = this.kuyruk(), ad = Object.keys(q)[0];
+      if (!ad) return;
+      var x = q[ad], self = this;
+      this.gidiyor = true;
+      api('kayitYaz', { tur: x.tur, veri: x.veri, sil: !!x.sil }).then(function (r) {
+        self.gidiyor = false;
+        if (r && r.ok) {
+          var q2 = self.kuyruk();
+          if (q2[ad] && q2[ad].surum === x.surum) { delete q2[ad]; self.yaz(q2); }
+          Editor.esitlemeDurumu(ad, q2[ad] ? 'bekliyor' : 'tamam');
+          if (elle && !Object.keys(q2).length) { tost('Excel\'e gönderildi ✓'); yenidenCiz(); }
+          self.planla(100);
+          return;
+        }
+        if (r && r.error === 'auth') { oturumReddedildi(); return; }
+        if (r && r.error === 'bad_request') { var q3 = self.kuyruk(); delete q3[ad]; self.yaz(q3); self.planla(100); return; }
+        Editor.esitlemeDurumu(ad, 'hata');
+        if (elle) tost('İnternet yok gibi görünüyor; bağlanınca gönderilecek.');
+        self.planla(30000);
+      });
+    },
+  };
+  Editor.onKayit = function (anahtar, kayit) { Esitle.ekle(anahtar, kayit); };
+  function yeniKimlik() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function balikYaz(anahtar, kayit) {
+    delete kayit.anahtar;
+    (kayit.notlar || []).forEach(function (n) { if (!n.id) n.id = yeniKimlik(); });
+    P.yaz(anahtar, kayit);
+    Esitle.ekle(anahtar, kayit);
+  }
+
+  /** Excel'deki günlük, eğitim notları ve balıkları cihaza alır (Excel esas alınır). */
+  var kayitGetiriliyor = false;
+  function kayitlariGetir() {
+    if (!hesap || kayitGetiriliyor) return;
+    // Önceki sürümde yalnızca cihaza yazılmış kayıtlar bir kez Excel'e gönderilir
+    if (!P.al(K('excele-tasindi'))) {
+      ['g:', 'e:'].forEach(function (on) { var h = hepsi(on); Object.keys(h).forEach(function (a) { Esitle.ekle(a, h[a]); }); });
+      var hb = hepsi('b:'); Object.keys(hb).forEach(function (a) { balikYaz(a, hb[a]); });
+      P.yaz(K('excele-tasindi'), true);
+    }
+    kayitGetiriliyor = true;
+    var kod = hesap.code;
+    api('kayitlar').then(function (r) {
+      kayitGetiriliyor = false;
+      if (!hesap || hesap.code !== kod) return;
+      if (!r || !r.ok) { if (r && r.error === 'auth') oturumReddedildi(); return; }
+      var q = Esitle.kuyruk(), sunucu = {};
+      (r.gunluk || []).forEach(function (g) {
+        sunucu[K('g:' + g.tarih)] = { tur: 'gunluk', baslik: 'Günlük — ' + uzunTarih(g.tarih), tarih: g.tarih, html: g.html, guncel: g.guncel };
+      });
+      (r.egitim || []).forEach(function (e) {
+        sunucu[K('e:' + e.anahtar)] = { tur: 'egitim', baslik: e.baslik, alt: e.alt, tarih: e.tarih, saat: e.saat, zoom: e.zoom, html: e.html, guncel: e.guncel };
+      });
+      (r.balik || []).forEach(function (b) {
+        sunucu[K('b:' + b.id)] = { ad: b.ad, soyad: b.soyad, tel: b.tel, emoji: b.emoji, eklendi: b.eklendi || new Date().toISOString(), notlar: b.notlar || [] };
+      });
+      var mesgul = function (a) { return q[a] || a === acikNot || a === Editor.Dikte.hedef; };
+      ['g:', 'e:', 'b:'].forEach(function (on) {
+        Object.keys(hepsi(on)).forEach(function (a) { if (!sunucu[a] && !mesgul(a)) P.sil(a); });
+      });
+      Object.keys(sunucu).forEach(function (a) { if (!mesgul(a)) P.yaz(a, sunucu[a]); });
+      var s = yigin.length && yigin[yigin.length - 1].sayfa;
+      if (!kilitli && s && s !== 'duzenle') yenidenCiz();
     });
   }
 
@@ -374,7 +482,7 @@
   SAYFALAR.ana = {
     baslik: 'Yaşam Ağacı',
     ciz: function (k, p, sag) {
-      ustDugme(sag, IKON.yenile, 'Yenile', function () { yenile(false); });
+      ustDugme(sag, IKON.yenile, 'Yenile', function () { yenile(false); kayitlariGetir(); });
       if (guncelleme && guncelleme.yeni) {
         var af = el('div', 'afis');
         af.appendChild(el('span', '', '⬆️'));
@@ -520,6 +628,7 @@
         z.style.marginTop = '8px';
         bas.appendChild(z);
       }
+      acikNot = p.anahtar;
       aktifEditor = Editor.ac(k, {
         anahtar: p.anahtar, varsayilan: v, bas: bas,
         ipucu: v.tur === 'gunluk' ? 'Bugün neler yaptınız? Yazmaya başlayın…' : 'Eğitim notlarınızı buraya yazın…',
@@ -531,7 +640,7 @@
           if (!e) return;
           if (Editor.Dikte.hedef === p.anahtar) Editor.Dikte.durdur();
           if (aktifEditor) { aktifEditor.kapat(); aktifEditor = null; }
-          P.sil(p.anahtar);
+          if (P.al(p.anahtar)) { P.sil(p.anahtar); Esitle.ekle(p.anahtar, null); }
           tost('Not silindi');
           geri();
         });
@@ -870,7 +979,7 @@
       if (!ad.value.trim() && !soyad.value.trim()) { tost('Ad yazın.'); return false; }
       var anahtar = b.anahtar || K('b:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
       var kayit = { ad: ad.value.trim(), soyad: soyad.value.trim(), tel: tel.value.trim(), emoji: secim, eklendi: b.eklendi || new Date().toISOString(), notlar: b.notlar || [] };
-      P.yaz(anahtar, kayit);
+      balikYaz(anahtar, kayit);
       tost(yeni ? 'Balık eklendi 🐟' : 'Kaydedildi');
       if (yeni) setTimeout(function () { git('balik', anahtar); }, 0); else setTimeout(yenidenCiz, 0);
     } }]);
@@ -905,8 +1014,8 @@
         var m = nt.value.trim();
         if (!m) { tost('Notunuzu yazın.'); return; }
         var g = P.al(anahtar) || b;
-        g.notlar = [{ t: new Date().toISOString(), metin: m }].concat(g.notlar || []);
-        P.yaz(anahtar, g);
+        g.notlar = [{ id: yeniKimlik(), t: new Date().toISOString(), metin: m }].concat(g.notlar || []);
+        balikYaz(anahtar, g);
         tost('Not bırakıldı 🐟');
         yenidenCiz();
       });
@@ -925,7 +1034,7 @@
           x.addEventListener('click', function () {
             UI.onay('Bu not silinsin mi?', 'Sil', 'Vazgeç', true).then(function (e) {
               if (!e) return;
-              var g = P.al(anahtar); g.notlar.splice(i, 1); P.yaz(anahtar, g); yenidenCiz();
+              var g = P.al(anahtar); g.notlar.splice(i, 1); balikYaz(anahtar, g); yenidenCiz();
             });
           });
           ub.appendChild(x);
@@ -938,7 +1047,7 @@
       var sb = UI.dugme('🌊 Balığı denize bırak (sil)', 'tehlike genis', function () {
         UI.onay(balikAdi(b) + ' ve tüm notları silinsin mi? Geri alınamaz.', 'Sil', 'Vazgeç', true).then(function (e) {
           if (!e) return;
-          P.sil(anahtar); tost('Balık denize bırakıldı 🌊'); geri();
+          P.sil(anahtar); Esitle.ekle(anahtar, null); tost('Balık denize bırakıldı 🌊'); geri();
         });
       });
       sb.style.marginTop = '24px';
@@ -1029,18 +1138,17 @@
       }
       g3.appendChild(satir('🔒', 'Uygulamayı kilitle', 'Tekrar şifreyle girilir', UI.dugme('Kilitle', 'kucuk', function () { kilitle(); })));
 
-      var g4 = grup(k, 'Notlarım ve yedek');
+      var g4 = grup(k, 'Notlarım');
       g4.appendChild(satir('📝', 'Eğitim notlarım', egitimNotlari().length + ' not', UI.dugme('Aç', 'kucuk', function () { git('notlar'); })));
-      g4.appendChild(satir('💾', 'Yedek al', 'Günlük, notlar ve balıklar tek dosyada', UI.dugme('Yedekle', 'kucuk', yedekAl)));
-      g4.appendChild(satir('♻️', 'Yedekten geri yükle', 'Başka cihazdaki yedeği buraya alır', UI.dugme('Yükle', 'kucuk', yedekYukle)));
-      var bilgi = el('p', 'kisa-not', 'Günlüğünüz, eğitim notlarınız ve balıklarınız yalnızca bu cihazda saklanır; kimse göremez. Uygulamayı silmeden önce yedek alın.');
-      k.appendChild(bilgi);
+      var bek = Object.keys(Esitle.kuyruk()).length;
+      g4.appendChild(satir('☁️', 'Excel', bek ? bek + ' kayıt gönderilmeyi bekliyor (internet gelince gider)' : 'Günlük, notlar ve balıklar Excel\'e kaydediliyor ✓',
+        bek ? UI.dugme('Şimdi gönder', 'kucuk', function () { Esitle.gonder(true); }) : null));
 
       var g5 = grup(k, 'Uygulama');
       var gu = UI.dugme('Denetle', 'kucuk', function () { guncellemeyeBak(true); });
       g5.appendChild(satir('⬆️', 'Güncellemeleri denetle', 'Sürüm ' + P.surum(), gu));
       var cik = UI.dugme('Başka giriş numarasıyla gir', 'tehlike genis', function () {
-        UI.onay('Bu cihazdan çıkış yapılsın mı? (Günlük, notlar ve balıklarınız bu cihazda kalır; aynı numarayla girince geri gelir.)', 'Çıkış yap', 'Vazgeç', true).then(function (e) {
+        UI.onay('Bu cihazdan çıkış yapılsın mı? (Günlük, notlar ve balıklarınız Excel\'de saklı; aynı numarayla girince geri gelir.)', 'Çıkış yap', 'Vazgeç', true).then(function (e) {
           if (!e) return; sifirla(); kilitli = true; adimGoster('kod');
         });
       });
@@ -1048,39 +1156,6 @@
       k.appendChild(cik);
     },
   };
-
-  function yedekAl() {
-    var on = K(''), h = P.hepsi(on), v = {};
-    Object.keys(h).forEach(function (a) { if (a.slice(on.length) !== 'ev') v[a.slice(on.length)] = h[a]; });
-    var json = JSON.stringify({ uygulama: 'Yaşam Ağacı', surum: 1, tarih: new Date().toISOString(), kayitlar: v });
-    var b64 = btoa(unescape(encodeURIComponent(json)));
-    P.dosyaKaydet('YasamAgaci-yedek-' + bugun() + '.json', 'application/json', b64).then(function (r) {
-      if (r && r.ok) UI.pencere('💾 Yedek alındı', r.yer || '', [{ metin: 'Tamam', sinif: 'ana' }]);
-      else if (!r || !r.iptal) tost('Yedek kaydedilemedi.');
-    });
-  }
-  function yedekYukle() {
-    var i = el('input'); i.type = 'file'; i.accept = '.json,application/json';
-    i.addEventListener('change', function () {
-      var f = i.files && i.files[0];
-      if (!f) return;
-      var r = new FileReader();
-      r.onload = function () {
-        var j = null;
-        try { j = JSON.parse(r.result); } catch (e) {}
-        if (!j || !j.kayitlar) { tost('Bu dosya bir Yaşam Ağacı yedeği değil.'); return; }
-        var n = Object.keys(j.kayitlar).length;
-        UI.onay(n + ' kayıt bu cihaza yüklensin mi? Aynı güne / nota ait kayıtların yerine yedektekiler yazılır.', 'Yükle').then(function (e) {
-          if (!e) return;
-          Object.keys(j.kayitlar).forEach(function (a) { if (/^(g|e|b):/.test(a)) P.yaz(K(a), j.kayitlar[a]); });
-          tost(n + ' kayıt yüklendi');
-          yenidenCiz();
-        });
-      };
-      r.readAsText(f);
-    });
-    i.click();
-  }
 
   // ================================================================ güncelleme
   function guncellemeyeBak(elle) {
@@ -1121,7 +1196,8 @@
     // Telefonda 3 dakikadan uzun arka planda kalınca tekrar şifre sorulur (uygulama içi içerikten dönüş hariç)
     if (iceride) { iceride = false; gizlenme = 0; }
     if (!kilitli && P.tur === 'android' && gizlenme && Date.now() - gizlenme > 3 * 60000) kilitle();
-    else if (!kilitli && Date.now() - sonYenileme > 10 * 60000) yenile(true);
+    else if (!kilitli && Date.now() - sonYenileme > 10 * 60000) { yenile(true); kayitlariGetir(); }
+    if (!kilitli) Esitle.gonder();
     gizlenme = 0;
   }
   window.yasamGorunur = gorunur;

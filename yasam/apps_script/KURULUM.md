@@ -5,7 +5,7 @@ Meyvem'in E-Tablosu kullanılır; adres (…/exec) **değişmez**.
 1. E-Tabloyu açın → **Uzantılar → Apps Script**.
 2. `Code.gs` içindekileri silin, bu klasördeki `Code.gs`'nin tamamını yapıştırın, **Kaydet**.
 3. **Dağıt → Dağıtımları yönet → kalem (Düzenle) → Sürüm: Yeni sürüm → Dağıt.** (Yeni dağıtım oluşturmayın.)
-4. Adresi tarayıcıda bir kez açın: `{"ok":true,"service":"yasam-agaci"}` görünür ve yeni sayfalar oluşur.
+4. Yeni sayfaların oluşması için üstten **kurulum** fonksiyonunu seçip **Çalıştır** deyin (ya da adresi tarayıcıda bir kez açın).
 
 ## Sayfalar
 - **Kişiler** — A: Giriş no · B: Ad Soyad · C: Grup · D: Şifre (uygulama yazar, açık) · E: Durum (Aktif/Pasif) · F–J: uygulama yazar.
@@ -18,4 +18,10 @@ Meyvem'in E-Tablosu kullanılır; adres (…/exec) **değişmez**.
   - Sabit eğitim: A'ya `Pazartesi`, `Salı, Perşembe`, `Hafta içi`, `Hafta sonu` ya da `Her gün` yazın.
   - Tek seferlik eğitim: A'ya tarih yazın (`05.12.2026`).
 
-Günlük, eğitim notları ve Balıklarım kişinin kendi cihazında saklanır, Excel'e gelmez.
+## Kişilerin yazdıkları (uygulama yazar, siz okursunuz)
+- **Günlük** — kim, hangi gün, ne yazdı.
+- **Eğitim Notları** — kim, hangi eğitimde, ne not aldı.
+- **Balıklar** — kim hangi balığı kaydetti (ad, telefon, not sayısı, son not).
+- **Balık Notları** — balığa bırakılan her not ayrı satırda.
+
+Biçimli metin (renk, vurgu) sağdaki "Biçimli metin" sütunlarında durur; o sütunlara dokunmayın.

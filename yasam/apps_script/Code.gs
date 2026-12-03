@@ -23,7 +23,11 @@
  *  "Günlük Süre"     A: Tarih | B: Giriş no | C: Ad | D: Süre | E: Saniye
  *  "Hata Raporları"  A: Tarih-saat | B: Cihaz | C: Giriş no | D: Ad | E: Sürüm | F: Model | G: Rapor
  *
- * Günlük, eğitim notları ve Balıklarım kişinin KENDİ cihazında saklanır; Excel'e gelmez.
+ *  KİŞİLERİN YAZDIKLARI (uygulama yazar; okuyabilirsiniz, elle değiştirmeyin)
+ *  "Günlük"          A: Giriş no | B: Ad Soyad | C: Tarih | D: Günlük | E: Kelime | F: Son değişiklik | G→: biçimli metin
+ *  "Eğitim Notları"  A: Giriş no | B: Ad Soyad | C: Eğitim | D: Eğitim tarihi | E: Saat | F: Not | G: Son değişiklik | H–I: uygulama | J→: biçimli metin
+ *  "Balıklar"        A: Giriş no | B: Ad Soyad | C: Balık adı | D: Balık soyadı | E: Telefon | F: Balık | G: Eklendi | H: Not sayısı | I: Son not | J: uygulama
+ *  "Balık Notları"   A: Giriş no | B: Ad Soyad | C: Balık | D: Tarih-saat | E: Not | F–G: uygulama
  * Şifreler "Kişiler" D sütununda AÇIK yazar (şifremi unuttum yok; siz söylersiniz).
  * "Cihaz" hücresini silerseniz kişi giriş no + şifresiyle yeni cihazda yeniden girer.
  *
@@ -37,6 +41,12 @@ const S_EDU = 'Eğitimler';
 const S_LOG = 'Giriş Kayıtları';
 const S_DAILY = 'Günlük Süre';
 const S_CRASH = 'Hata Raporları';
+const S_GUNLUK = 'Günlük';
+const S_ENOT = 'Eğitim Notları';
+const S_BALIK = 'Balıklar';
+const S_BNOT = 'Balık Notları';
+const PARCA = 45000;          // bir hücreye en fazla bu kadar karakter yazılır (Google sınırı 50.000)
+const PARCA_SAYI = 10;        // biçimli metin en fazla 10 hücreye bölünür
 const S_OLD_AUTH = 'yetkili kişiler giriş no';
 const S_OLD_LINKS = 'web site linkleri';
 
@@ -61,7 +71,7 @@ function doGet() {
   }
 }
 
-const READ_ONLY = { home: 1, check: 1 };
+const READ_ONLY = { home: 1, check: 1, kayitlar: 1 };
 
 function doPost(e) {
   let b;
@@ -93,6 +103,8 @@ function route_(action, b) {
     case 'usage': return usage_(b);
     case 'home': return home_(b);
     case 'crash': return crash_(b);
+    case 'kayitlar': return kayitlar_(b);
+    case 'kayitYaz': return kayitYaz_(b);
     default: return { ok: false, error: 'bad_request' };
   }
 }
@@ -343,6 +355,146 @@ function crash_(b) {
   return { ok: true };
 }
 
+// ------------------------------------------------------------------ günlük, eğitim notları, balıklar
+
+/** Kişinin bütün kayıtları (uygulama açılınca okunur). */
+function kayitlar_(b) {
+  const a = auth_(b);
+  if (!a) return { ok: false, error: 'auth' };
+  const gunluk = satirlar_(S_GUNLUK, a.code, 6 + PARCA_SAYI).map(function (x) {
+    return { tarih: x.v[2], html: parcaOku_(x.v, 6) || duzHtml_(x.v[3]), guncel: x.v[5] };
+  });
+  const egitim = satirlar_(S_ENOT, a.code, 9 + PARCA_SAYI).map(function (x) {
+    let bilgi = {};
+    try { bilgi = JSON.parse(x.v[8] || '{}'); } catch (e) {}
+    return { anahtar: x.v[7], baslik: x.v[2], tarih: x.v[3], saat: x.v[4], alt: bilgi.alt || '', zoom: bilgi.zoom || '',
+      html: parcaOku_(x.v, 9) || duzHtml_(x.v[5]), guncel: x.v[6] };
+  }).filter(function (x) { return x.anahtar; });
+  const notlar = {};
+  satirlar_(S_BNOT, a.code, 7).forEach(function (x) {
+    const id = x.v[5];
+    (notlar[id] = notlar[id] || []).push({ id: x.v[6], t: isoSaat_(x.v[3]), metin: x.v[4] });
+  });
+  const balik = satirlar_(S_BALIK, a.code, 10).map(function (x) {
+    const id = x.v[9];
+    const n = (notlar[id] || []).sort(function (p, q) { return p.t < q.t ? 1 : -1; });
+    return { id: id, ad: x.v[2], soyad: x.v[3], tel: x.v[4], emoji: x.v[5], eklendi: isoSaat_(x.v[6]), notlar: n };
+  }).filter(function (x) { return x.id; });
+  return { ok: true, gunluk: gunluk, egitim: egitim, balik: balik };
+}
+
+/** Bir kaydı yazar ya da siler. b.tur: g (günlük) / e (eğitim notu) / b (balık); b.veri; b.sil */
+function kayitYaz_(b) {
+  const a = auth_(b);
+  if (!a) return { ok: false, error: 'auth' };
+  const v = b.veri || {};
+  const simdi = stamp_();
+  if (b.tur === 'g') {
+    const tarih = String(v.tarih || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih)) return { ok: false, error: 'bad_request' };
+    const sh = sheet_(S_GUNLUK);
+    const row = bulSatir_(sh, a.code, 3, tarih);
+    if (b.sil) { if (row) sh.deleteRow(row); return { ok: true }; }
+    const metin = String(v.metin || '');
+    yazSatir_(sh, row, [a.code, a.name, tarih, kisalt_(metin), String(kelime_(metin)), simdi].concat(parcala_(v.html)));
+    return { ok: true };
+  }
+  if (b.tur === 'e') {
+    const anahtar = String(v.anahtar || '');
+    if (!anahtar) return { ok: false, error: 'bad_request' };
+    const sh = sheet_(S_ENOT);
+    const row = bulSatir_(sh, a.code, 8, anahtar);
+    if (b.sil) { if (row) sh.deleteRow(row); return { ok: true }; }
+    const bilgi = JSON.stringify({ alt: String(v.alt || '').slice(0, 300), zoom: String(v.zoom || '').slice(0, 500) });
+    yazSatir_(sh, row, [a.code, a.name, String(v.baslik || '').slice(0, 300), String(v.tarih || ''), String(v.saat || ''),
+      kisalt_(String(v.metin || '')), simdi, anahtar, bilgi].concat(parcala_(v.html)));
+    return { ok: true };
+  }
+  if (b.tur === 'b') {
+    const id = String(v.id || '');
+    if (!id) return { ok: false, error: 'bad_request' };
+    const sh = sheet_(S_BALIK), ns = sheet_(S_BNOT);
+    const row = bulSatir_(sh, a.code, 10, id);
+    // bu balığın Excel'deki notları
+    const varOlan = satirlar_(S_BNOT, a.code, 7).filter(function (x) { return x.v[5] === id; });
+    if (b.sil) {
+      varOlan.map(function (x) { return x.row; }).sort(function (p, q) { return q - p; }).forEach(function (r) { ns.deleteRow(r); });
+      if (row) sh.deleteRow(row);
+      return { ok: true };
+    }
+    const balikAdi = (String(v.ad || '') + ' ' + String(v.soyad || '')).trim();
+    const notlar = (v.notlar || []).slice(0, 2000);
+    const istenen = {};
+    notlar.forEach(function (n) { istenen[String(n.id)] = n; });
+    const bulunan = {};
+    const silinecek = [];
+    varOlan.forEach(function (x) { if (istenen[x.v[6]]) bulunan[x.v[6]] = x.row; else silinecek.push(x.row); });
+    silinecek.sort(function (p, q) { return q - p; }).forEach(function (r) { ns.deleteRow(r); });
+    // balık adı değiştiyse eski notlardaki adı da güncelle
+    satirlar_(S_BNOT, a.code, 7).forEach(function (x) { if (x.v[5] === id && x.v[2] !== balikAdi) setText_(ns.getRange(x.row, 3), balikAdi); });
+    const yeni = notlar.filter(function (n) { return !bulunan[String(n.id)]; }).map(function (n) {
+      return [a.code, a.name, balikAdi, yerelSaat_(n.t), kisalt_(String(n.metin || '')), id, String(n.id)];
+    });
+    if (yeni.length) setTexts_(ns.getRange(Math.max(ns.getLastRow(), 1) + 1, 1, yeni.length, 7), yeni);
+    const sonNot = notlar.length ? String(notlar[0].metin || '').slice(0, 200) : '';
+    yazSatir_(sh, bulSatir_(sh, a.code, 10, id), [a.code, a.name, String(v.ad || '').slice(0, 100), String(v.soyad || '').slice(0, 100),
+      String(v.tel || '').slice(0, 40), String(v.emoji || '🐟').slice(0, 8), yerelSaat_(v.eklendi), String(notlar.length), sonNot, id]);
+    return { ok: true };
+  }
+  return { ok: false, error: 'bad_request' };
+}
+
+/** Sayfada A sütunu kişinin kodu olan satırlar: [{ row, v: [hücreler] }] */
+function satirlar_(ad, code, sutun) {
+  const sh = sheet_(ad);
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  const vals = sh.getRange(2, 1, last - 1, Math.max(sutun, 1)).getDisplayValues();
+  const out = [];
+  for (let i = 0; i < vals.length; i++) if (normCode_(vals[i][0]) === code) out.push({ row: i + 2, v: vals[i] });
+  return out;
+}
+
+function bulSatir_(sh, code, anahtarSutun, deger) {
+  const last = sh.getLastRow();
+  if (last < 2) return 0;
+  const a = sh.getRange(2, 1, last - 1, 1).getDisplayValues();
+  const k = sh.getRange(2, anahtarSutun, last - 1, 1).getDisplayValues();
+  for (let i = 0; i < a.length; i++) if (normCode_(a[i][0]) === code && String(k[i][0]) === deger) return i + 2;
+  return 0;
+}
+
+function yazSatir_(sh, row, degerler) {
+  const r = row || Math.max(sh.getLastRow(), 1) + 1;
+  setTexts_(sh.getRange(r, 1, 1, degerler.length), [degerler]);
+}
+
+/** Biçimli metni (HTML) hücrelere böler; her zaman PARCA_SAYI hücre döner (kalanlar boş). */
+function parcala_(html) {
+  const s = String(html || '');
+  const out = [];
+  for (let i = 0; i < PARCA_SAYI; i++) out.push(s.slice(i * PARCA, (i + 1) * PARCA));
+  return out;
+}
+function parcaOku_(v, bas) { return v.slice(bas, bas + PARCA_SAYI).join(''); }
+function kisalt_(s) { return s.length > PARCA ? s.slice(0, PARCA - 1) + '…' : s; }
+function kelime_(s) { const t = String(s).trim(); return t ? t.split(/\s+/).length : 0; }
+function duzHtml_(t) {
+  return String(t || '').split('\n').map(function (x) {
+    return '<p>' + x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</p>';
+  }).join('');
+}
+/** ISO tarih → Excel'de okunur "2026-12-03 14:05" (İstanbul saati) */
+function yerelSaat_(iso) {
+  const d = iso ? new Date(iso) : new Date();
+  return Utilities.formatDate(isNaN(d) ? new Date() : d, TZ, 'yyyy-MM-dd HH:mm');
+}
+/** "2026-12-03 14:05" → "2026-12-03T14:05:00+03:00" */
+function isoSaat_(s) {
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(s || ''));
+  return m ? m[1] + 'T' + m[2] + ':' + m[3] + ':00+03:00' : '';
+}
+
 // ------------------------------------------------------------------ yardımcılar
 
 function json_(obj) {
@@ -479,6 +631,10 @@ function ensureSheets_() {
     [S_LOG, ['Tarih-saat', 'Giriş no', 'Ad', 'Cihaz', 'Olay'], null, false, null],
     [S_DAILY, ['Tarih', 'Giriş no', 'Ad', 'Süre (s:dk:sn)', 'Saniye'], null, false, null],
     [S_CRASH, ['Tarih-saat', 'Cihaz', 'Giriş no', 'Ad', 'Sürüm', 'Model', 'Rapor'], null, false, null],
+    [S_GUNLUK, ['Giriş no', 'Ad Soyad', 'Tarih', 'Günlük', 'Kelime', 'Son değişiklik', 'Biçimli metin (uygulama kullanır) →'], null, true, null],
+    [S_ENOT, ['Giriş no', 'Ad Soyad', 'Eğitim', 'Eğitim tarihi', 'Saat', 'Not', 'Son değişiklik', 'Anahtar (uygulama)', 'Bilgi (uygulama)', 'Biçimli metin (uygulama kullanır) →'], null, true, null],
+    [S_BALIK, ['Giriş no', 'Ad Soyad', 'Balık adı', 'Balık soyadı', 'Telefon', 'Balık', 'Eklendi', 'Not sayısı', 'Son not', 'Kimlik (uygulama)'], null, true, null],
+    [S_BNOT, ['Giriş no', 'Ad Soyad', 'Balık', 'Tarih-saat', 'Not', 'Balık kimliği (uygulama)', 'Not kimliği (uygulama)'], null, true, null],
   ];
   defs.forEach(function (d) {
     let sh = findSheet_(d[0]);
@@ -493,7 +649,7 @@ function ensureSheets_() {
     sh.setFrozenRows(1);
     if (d[3]) {
       sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@');
-      sh.getRange(2, C_PWD, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@');
+      if (d[0] === S_PEOPLE) sh.getRange(2, C_PWD, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('@');
     }
     const moved = d[4] ? d[4](sh) : 0;
     if (!moved && d[2]) setTexts_(sh.getRange(2, 1, 1, d[2].length), [d[2]]);

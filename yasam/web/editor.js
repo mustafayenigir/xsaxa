@@ -22,10 +22,29 @@ var Editor = (function () {
     var d = el('div'); d.innerHTML = html || '';
     return !d.textContent.trim() && !d.querySelector('img');
   }
+  /** Cihazdaki önbelleğe yazar; Excel'e gönderme işini uygulama (Editor.onKayit) üstlenir. */
   function kayitYaz(anahtar, kayit) {
-    if (bosMu(kayit.html)) { P.sil(anahtar); return; }
-    kayit.guncel = new Date().toISOString();
-    P.yaz(anahtar, kayit);
+    var bos = bosMu(kayit.html);
+    if (bos) {
+      if (!P.al(anahtar)) return;
+      P.sil(anahtar);
+    } else {
+      kayit.guncel = new Date().toISOString();
+      P.yaz(anahtar, kayit);
+    }
+    if (Editor.onKayit) Editor.onKayit(anahtar, bos ? null : kayit);
+  }
+  /** Excel'de okunacak düz metin (paragraflar ayrı satırda). */
+  function satirliMetin(html) {
+    var d = el('div');
+    d.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/?(p|div|li|h\d)\b[^>]*>/gi, '\n$&').replace(/<li\b[^>]*>/gi, '$&• ');
+    return d.textContent.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  var acikDurum = null;
+  /** Excel'e gönderim durumu: açık düzenleyicide gösterilir. */
+  function esitlemeDurumu(anahtar, d) {
+    if (!acikDurum || acikDurum.anahtar !== anahtar) return;
+    acikDurum.yaz(d === 'tamam' ? '☁️ Excel\'e kaydedildi' : d === 'hata' ? '📴 İnternet yok; bağlanınca Excel\'e gönderilecek' : '✓ Kaydedildi');
   }
   function duzMetin(html, uzunluk) {
     var d = el('div');
@@ -161,6 +180,7 @@ var Editor = (function () {
       kayitYaz(o.anahtar, k);
       durumYazi.textContent = bosMu(k.html) ? '' : '✓ Kaydedildi';
     }
+    acikDurum = { anahtar: o.anahtar, yaz: function (m) { durumYazi.textContent = m; } };
     alan.addEventListener('input', kaydetSonra);
     alan.addEventListener('blur', kaydet);
     sayac.textContent = kelimeSayisi(alan.innerHTML) + ' kelime';
@@ -351,6 +371,7 @@ var Editor = (function () {
       kapat: function () {
         kaydet();
         document.removeEventListener('selectionchange', secimDegisti);
+        if (acikDurum && acikDurum.anahtar === o.anahtar) acikDurum = null;
         if (Dikte.dinleyici === dinleyici) Dikte.dinleyici = null;
       },
       word: function () {
@@ -361,5 +382,5 @@ var Editor = (function () {
     };
   }
 
-  return { ac: ac, kayitAl: kayitAl, kayitYaz: kayitYaz, duzMetin: duzMetin, kelimeSayisi: kelimeSayisi, bosMu: bosMu, wordeAktar: wordeAktar, Dikte: Dikte };
+  return { ac: ac, kayitAl: kayitAl, kayitYaz: kayitYaz, duzMetin: duzMetin, satirliMetin: satirliMetin, esitlemeDurumu: esitlemeDurumu, onKayit: null, kelimeSayisi: kelimeSayisi, bosMu: bosMu, wordeAktar: wordeAktar, Dikte: Dikte };
 })();
