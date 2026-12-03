@@ -339,9 +339,12 @@
     return null;
   }
   var Esitle = {
-    zaman: 0, gidiyor: false,
+    zaman: 0, gidiyor: false, eskiSunucu: false,
     kuyruk: function () { return (hesap && P.al(K('kuyruk'))) || {}; },
     yaz: function (q) { P.yaz(K('kuyruk'), q); },
+    // Excel'de olduğu doğrulanmış kayıtlar (başka cihazda silinenleri anlamak için)
+    onayli: function () { return (hesap && P.al(K('excelde'))) || {}; },
+    onayYaz: function (o) { P.yaz(K('excelde'), o); },
     ekle: function (yerel, kayit) {
       if (!hesap) return;
       var x = sunucuKaydi(yerel, kayit);
@@ -371,20 +374,39 @@
       api('kayitYaz', { tur: x.tur, veri: x.veri, sil: !!x.sil }).then(function (r) {
         self.gidiyor = false;
         if (r && r.ok) {
+          self.eskiSunucuDegil();
           var q2 = self.kuyruk();
           if (q2[ad] && q2[ad].surum === x.surum) { delete q2[ad]; self.yaz(q2); }
+          var o = self.onayli();
+          if (x.sil) delete o[ad]; else o[ad] = 1;
+          self.onayYaz(o);
           Editor.esitlemeDurumu(ad, q2[ad] ? 'bekliyor' : 'tamam');
           if (elle && !Object.keys(q2).length) { tost('Excel\'e gönderildi ✓'); yenidenCiz(); }
           self.planla(100);
           return;
         }
         if (r && r.error === 'auth') { oturumReddedildi(); return; }
-        if (r && r.error === 'bad_request') { var q3 = self.kuyruk(); delete q3[ad]; self.yaz(q3); self.planla(100); return; }
+        if (r && r.error === 'bad_request') {
+          // Ya Excel kodu eski (yeni sürüm dağıtılmamış) ya da kayıt bozuk: sunucuya sor
+          api('surum').then(function (s) {
+            if (s && s.ok) {
+              var q3 = self.kuyruk(); delete q3[ad]; self.yaz(q3); self.planla(100);  // gerçekten bozuk kayıt
+            } else if (s && s.error === 'bad_request') {
+              self.eskiSunucuOldu();
+              Editor.esitlemeDurumu(ad, 'eski');
+              if (elle) tost('Excel kodu güncel değil; yönetim "Yeni sürüm" dağıtmalı.', 4000);
+              self.planla(120000);
+            } else self.planla(30000);
+          });
+          return;
+        }
         Editor.esitlemeDurumu(ad, 'hata');
         if (elle) tost('İnternet yok gibi görünüyor; bağlanınca gönderilecek.');
         self.planla(30000);
       });
     },
+    eskiSunucuOldu: function () { if (!this.eskiSunucu) { this.eskiSunucu = true; yenidenCiz(); } },
+    eskiSunucuDegil: function () { if (this.eskiSunucu) { this.eskiSunucu = false; yenidenCiz(); } },
   };
   Editor.onKayit = function (anahtar, kayit) { Esitle.ekle(anahtar, kayit); };
   function yeniKimlik() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -395,23 +417,26 @@
     Esitle.ekle(anahtar, kayit);
   }
 
-  /** Excel'deki günlük, eğitim notları ve balıkları cihaza alır (Excel esas alınır). */
+  /**
+   * Excel'deki günlük, eğitim notları ve balıkları cihaza alır (Excel esas alınır).
+   * Cihazda olup Excel'e hiç ulaşmamış kayıtlar Excel'e gönderilir; Excel'e ulaşmış ama
+   * artık orada olmayanlar (başka cihazda silinmiş) cihazdan da silinir.
+   */
   var kayitGetiriliyor = false;
   function kayitlariGetir() {
     if (!hesap || kayitGetiriliyor) return;
-    // Önceki sürümde yalnızca cihaza yazılmış kayıtlar bir kez Excel'e gönderilir
-    if (!P.al(K('excele-tasindi'))) {
-      ['g:', 'e:'].forEach(function (on) { var h = hepsi(on); Object.keys(h).forEach(function (a) { Esitle.ekle(a, h[a]); }); });
-      var hb = hepsi('b:'); Object.keys(hb).forEach(function (a) { balikYaz(a, hb[a]); });
-      P.yaz(K('excele-tasindi'), true);
-    }
     kayitGetiriliyor = true;
     var kod = hesap.code;
     api('kayitlar').then(function (r) {
       kayitGetiriliyor = false;
       if (!hesap || hesap.code !== kod) return;
-      if (!r || !r.ok) { if (r && r.error === 'auth') oturumReddedildi(); return; }
-      var q = Esitle.kuyruk(), sunucu = {};
+      if (!r || !r.ok) {
+        if (r && r.error === 'auth') oturumReddedildi();
+        else if (r && r.error === 'bad_request') Esitle.eskiSunucuOldu();
+        return;
+      }
+      Esitle.eskiSunucuDegil();
+      var q = Esitle.kuyruk(), onayli = Esitle.onayli(), sunucu = {};
       (r.gunluk || []).forEach(function (g) {
         sunucu[K('g:' + g.tarih)] = { tur: 'gunluk', baslik: 'Günlük — ' + uzunTarih(g.tarih), tarih: g.tarih, html: g.html, guncel: g.guncel };
       });
@@ -423,12 +448,30 @@
       });
       var mesgul = function (a) { return q[a] || a === acikNot || a === Editor.Dikte.hedef; };
       ['g:', 'e:', 'b:'].forEach(function (on) {
-        Object.keys(hepsi(on)).forEach(function (a) { if (!sunucu[a] && !mesgul(a)) P.sil(a); });
+        var yerel = hepsi(on);
+        Object.keys(yerel).forEach(function (a) {
+          if (sunucu[a] || mesgul(a)) return;
+          if (onayli[a]) P.sil(a);                       // Excel'den silinmiş
+          else if (on === 'b:') balikYaz(a, yerel[a]);   // hiç gönderilememiş: şimdi gönder
+          else Esitle.ekle(a, yerel[a]);
+        });
       });
-      Object.keys(sunucu).forEach(function (a) { if (!mesgul(a)) P.yaz(a, sunucu[a]); });
+      var yeniOnay = {};
+      Object.keys(sunucu).forEach(function (a) { yeniOnay[a] = 1; if (!mesgul(a)) P.yaz(a, sunucu[a]); });
+      Esitle.onayYaz(yeniOnay);
       var s = yigin.length && yigin[yigin.length - 1].sayfa;
       if (!kilitli && s && s !== 'duzenle') yenidenCiz();
     });
+  }
+
+  /** Excel kodu eski sürümdeyse yöneticiye ne yapacağını söyleyen uyarı. */
+  function eskiSunucuAfisi(k) {
+    if (!Esitle.eskiSunucu) return;
+    var af = el('div', 'afis');
+    af.appendChild(el('span', '', '⚠️'));
+    af.appendChild(el('div', 'metin', 'Günlük, notlar ve balıklar şu an Excel\'e yazılamıyor: Excel\'in Apps Script kodu güncel değil. ' +
+      'Yönetim: Apps Script\'te Dağıt → Dağıtımları yönet → Düzenle → Sürüm: Yeni sürüm → Dağıt. Yazdıklarınız kaybolmaz; düzelince kendiliğinden gönderilir.'));
+    k.appendChild(af);
   }
 
   /** Eğitimlerin [bas, son] tarihleri arasındaki tekrarları (sabit eğitimler dahil). */
@@ -482,7 +525,8 @@
   SAYFALAR.ana = {
     baslik: 'Yaşam Ağacı',
     ciz: function (k, p, sag) {
-      ustDugme(sag, IKON.yenile, 'Yenile', function () { yenile(false); kayitlariGetir(); });
+      ustDugme(sag, IKON.yenile, 'Yenile', function () { yenile(false); kayitlariGetir(); Esitle.gonder(true); });
+      eskiSunucuAfisi(k);
       if (guncelleme && guncelleme.yeni) {
         var af = el('div', 'afis');
         af.appendChild(el('span', '', '⬆️'));
@@ -845,6 +889,7 @@
           bolumler: sirali.map(function (g) { return { baslik: uzunTarih(g.tarih), html: g.html }; }),
         });
       });
+      eskiSunucuAfisi(k);
       var t = bugun(), d = new Date();
       var kart = el('button', 'kart gunluk-bugun oge'); kart.type = 'button';
       var tb = el('div', 'tarih-blok'); tb.appendChild(el('b', '', d.getDate())); tb.appendChild(el('small', '', AYLAR[d.getMonth()].slice(0, 3)));
@@ -906,6 +951,7 @@
     baslik: 'Balıklarım',
     ciz: function (k) {
       var l = baliklar();
+      eskiSunucuAfisi(k);
       var ak = el('div', 'akvaryum');
       ak.appendChild(el('h2', '', '🐟 Balıklarım'));
       ak.appendChild(el('p', '', 'Balıklar candır 💙 · ' + (l.length ? l.length + ' balık' : 'Henüz balık yok')));
@@ -1141,7 +1187,8 @@
       var g4 = grup(k, 'Notlarım');
       g4.appendChild(satir('📝', 'Eğitim notlarım', egitimNotlari().length + ' not', UI.dugme('Aç', 'kucuk', function () { git('notlar'); })));
       var bek = Object.keys(Esitle.kuyruk()).length;
-      g4.appendChild(satir('☁️', 'Excel', bek ? bek + ' kayıt gönderilmeyi bekliyor (internet gelince gider)' : 'Günlük, notlar ve balıklar Excel\'e kaydediliyor ✓',
+      g4.appendChild(satir('☁️', 'Excel', Esitle.eskiSunucu ? bek + ' kayıt bekliyor: Excel kodu güncel değil (yönetim "Yeni sürüm" dağıtmalı)' :
+        bek ? bek + ' kayıt gönderilmeyi bekliyor (internet gelince gider)' : 'Günlük, notlar ve balıklar Excel\'e kaydediliyor ✓',
         bek ? UI.dugme('Şimdi gönder', 'kucuk', function () { Esitle.gonder(true); }) : null));
 
       var g5 = grup(k, 'Uygulama');

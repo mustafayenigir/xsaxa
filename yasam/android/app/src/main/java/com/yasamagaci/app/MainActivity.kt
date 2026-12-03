@@ -51,13 +51,47 @@ class MainActivity : AppCompatActivity() {
 
     private var dosyaSecici: ValueCallback<Array<Uri>>? = null
     private var bekleyenDikte: String? = null
+    private var bekleyenSistemSesi = false
+    private var bekleyenProjeksiyon: String? = null
     private var bekleyenKayit: Triple<String, String, ByteArray>? = null   // id, mime, veri (Android 9 ve öncesi)
 
     private val izinIste = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { sonuc ->
         val id = bekleyenDikte ?: return@registerForActivityResult
         bekleyenDikte = null
-        if (sonuc[Manifest.permission.RECORD_AUDIO] == true || mikrofonIzniVar()) dikteBaslat(id)
+        if (sonuc[Manifest.permission.RECORD_AUDIO] == true || mikrofonIzniVar()) { if (bekleyenSistemSesi) projeksiyonIste(id) else dikteBaslat(id) }
         else cevap(id, JSONObject().put("ok", false).put("mesaj", "Mikrofon izni verilmedi. Dikte için Ayarlar › Uygulamalar › Yaşam Ağacı › İzinler'den mikrofonu açın."))
+    }
+
+    // Telefonun sesini yakalama izni (Android'in "kaydetmeye başlansın mı?" ekranı)
+    private val projeksiyon = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val id = bekleyenProjeksiyon ?: return@registerForActivityResult
+        bekleyenProjeksiyon = null
+        val veri = r.data
+        if (r.resultCode != RESULT_OK || veri == null || Build.VERSION.SDK_INT < 29) {
+            cevap(id, JSONObject().put("ok", false).put("mesaj", "Telefonun sesini dinleme izni verilmedi."))
+            return@registerForActivityResult
+        }
+        try {
+            SesYakalamaService.baslat(this, r.resultCode, veri)
+            cevap(id, JSONObject().put("ok", true))
+        } catch (_: Throwable) {
+            cevap(id, JSONObject().put("ok", false).put("mesaj", "Ses yakalama başlatılamadı."))
+        }
+    }
+
+    private fun projeksiyonIste(id: String) {
+        if (Build.VERSION.SDK_INT < 29) {
+            cevap(id, JSONObject().put("ok", false).put("mesaj", "Telefonun sesini yakalamak Android 10 ve üstünde çalışır."))
+            return
+        }
+        bekleyenProjeksiyon = id
+        try {
+            val m = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+            projeksiyon.launch(m.createScreenCaptureIntent())
+        } catch (_: Throwable) {
+            bekleyenProjeksiyon = null
+            cevap(id, JSONObject().put("ok", false).put("mesaj", "Ses yakalama izni istenemedi."))
+        }
     }
 
     private val dosyaSec = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -318,7 +352,15 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface fun dictationStart(id: String, ayar: String) {
             ui.post {
-                if (DictationService.calisiyor) { cevap(id, JSONObject().put("ok", true)); return@post }
+                if (DictationService.calisiyor || SesYakalamaService.calisiyor) { cevap(id, JSONObject().put("ok", true)); return@post }
+                val sistem = runCatching { JSONObject(ayar).optString("kaynak") == "sistem" }.getOrDefault(false)
+                if (sistem) {
+                    bekleyenSistemSesi = true
+                    if (mikrofonIzniVar()) projeksiyonIste(id)
+                    else { bekleyenDikte = id; izinIste.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }
+                    return@post
+                }
+                bekleyenSistemSesi = false
                 if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this@MainActivity)) {
                     cevap(id, JSONObject().put("ok", false).put("mesaj", "Bu telefonda ses tanıma hizmeti bulunamadı. Google uygulamasını yükleyip güncelleyin."))
                     return@post
@@ -337,9 +379,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        @JavascriptInterface fun dictationStop() { ui.post { DictationService.durdur(this@MainActivity) } }
+        @JavascriptInterface fun dictationStop() {
+            ui.post {
+                DictationService.durdur(this@MainActivity)
+                if (Build.VERSION.SDK_INT >= 29) SesYakalamaService.durdur(this@MainActivity)
+            }
+        }
         @JavascriptInterface fun dictationDrain(): String = DikteHub.bosalt(this@MainActivity)
-        @JavascriptInterface fun dictationActive(): Boolean = DictationService.calisiyor
+        @JavascriptInterface fun dictationActive(): Boolean = DictationService.calisiyor || SesYakalamaService.calisiyor
 
         @JavascriptInterface fun googleOpen() { ui.post { SiteActivity.google(this@MainActivity) } }
         @JavascriptInterface fun googleStatus(id: String) { ui.post { cevap(id, JSONObject().put("bagli", SiteActivity.googleBagli())) } }

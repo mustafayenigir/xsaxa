@@ -44,7 +44,8 @@ var Editor = (function () {
   /** Excel'e gönderim durumu: açık düzenleyicide gösterilir. */
   function esitlemeDurumu(anahtar, d) {
     if (!acikDurum || acikDurum.anahtar !== anahtar) return;
-    acikDurum.yaz(d === 'tamam' ? '☁️ Excel\'e kaydedildi' : d === 'hata' ? '📴 İnternet yok; bağlanınca Excel\'e gönderilecek' : '✓ Kaydedildi');
+    acikDurum.yaz(d === 'tamam' ? '☁️ Excel\'e kaydedildi' : d === 'hata' ? '📴 İnternet yok; bağlanınca Excel\'e gönderilecek' :
+      d === 'eski' ? '⚠️ Excel kodu güncel değil; düzelince gönderilecek' : '✓ Kaydedildi');
   }
   function duzMetin(html, uzunluk) {
     var d = el('div');
@@ -336,6 +337,16 @@ var Editor = (function () {
         ]);
         return;
       }
+      if (P.tur === 'android') {
+        var ia = el('div');
+        ia.appendChild(el('p', '', 'Mikrofon: telefonun duyduğunu yazar (Zoom başka cihazda açıkken).'));
+        ia.appendChild(el('p', 'soluk', 'Telefonun sesi (deneme): Zoom bu telefondayken, kulaklıkta duyulan sesi 15 saniyede bir yakalamayı dener ve ses gelip gelmediğini söyler. Henüz yazıya çevirmez.'));
+        UI.pencere('🎙 Dikte', ia, [
+          { metin: 'Telefonun sesi (deneme)', tik: function () { dikteBaslat('sistem'); } },
+          { metin: 'Mikrofon', sinif: 'ana', tik: function () { dikteBaslat('mikrofon'); } },
+        ]);
+        return;
+      }
       dikteBaslat('mikrofon');
     }
     function dikteBaslat(kaynak) {
@@ -343,7 +354,8 @@ var Editor = (function () {
         if (!ok) return;
         dikteDurum(true);
         canliKutu.hidden = false;
-        canliKutu.textContent = kaynak === 'sistem' ? '🎙 Bilgisayardan gelen ses dinleniyor… (Zoom\'da konuşan kişi yazıya dökülür)' : '🎙 Dinliyor… Konuşmacının söyledikleri buraya yazılacak.';
+        canliKutu.textContent = kaynak !== 'sistem' ? '🎙 Dinliyor… Konuşmacının söyledikleri buraya yazılacak.' :
+          P.tur === 'pc' ? '🎙 Bilgisayardan gelen ses dinleniyor… (Zoom\'da konuşan kişi yazıya dökülür)' : '🎧 Telefonun sesi deneniyor… İlk sonuç 15 saniye sonra burada.';
       });
     }
     var dinleyici = {

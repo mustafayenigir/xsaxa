@@ -53,6 +53,7 @@ const S_OLD_LINKS = 'web site linkleri';
 const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6, C_SINCE = 7, C_LAST = 8, C_TOTAL = 9, C_COUNT = 10;
 const P_COLS = 10;
 
+const SURUM = 4;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
 const TZ = 'Europe/Istanbul';
 const MAX_SECONDS_PER_CALL = 7200;
 const FAIL_LIMIT = 100;
@@ -65,13 +66,13 @@ const SPREADSHEET_ID = '';     // E-tabloya BAĞLI betikte boş bırakın
 function doGet() {
   try {
     ensureSheets_();
-    return json_({ ok: true, service: 'yasam-agaci', sheets: 'ok' });
+    return json_({ ok: true, service: 'yasam-agaci', surum: SURUM, sheets: 'ok' });
   } catch (err) {
     return json_({ ok: false, service: 'yasam-agaci', error: String(err && err.message ? err.message : err) });
   }
 }
 
-const READ_ONLY = { home: 1, check: 1, kayitlar: 1 };
+const READ_ONLY = { home: 1, check: 1, kayitlar: 1, surum: 1 };
 
 function doPost(e) {
   let b;
@@ -105,6 +106,7 @@ function route_(action, b) {
     case 'crash': return crash_(b);
     case 'kayitlar': return kayitlar_(b);
     case 'kayitYaz': return kayitYaz_(b);
+    case 'surum': return { ok: true, surum: SURUM };
     default: return { ok: false, error: 'bad_request' };
   }
 }
