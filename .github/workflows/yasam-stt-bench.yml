@@ -15,10 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         model:
-          - 'onnx-community/whisper-large-v3-turbo|{"encoder_model":"q4","decoder_model_merged":"q8"}'
-          - 'onnx-community/whisper-large-v3-turbo|{"encoder_model":"fp16","decoder_model_merged":"q8"}'
-          - 'onnx-community/whisper-large-v3-turbo|{"encoder_model":"uint8","decoder_model_merged":"q8"}'
-          - 'onnx-community/whisper-large-v3-turbo|{"encoder_model":"fp32","decoder_model_merged":"q4"}'
+          - 'onnx-community/whisper-large-v3-turbo|{"encoder_model":"q4","decoder_model_merged":"q4"}'
     defaults:
       run:
         working-directory: yasam/desktop
@@ -35,24 +32,3 @@ jobs:
           M='${{ matrix.model }}'
           node test/bench.js test/fleurs "${M%%|*}" "${M#*|}" cpu
           du -sh test/.model/*/* test/.model/*/*/onnx/* 2>/dev/null | sort -h | tail -8
-  windows:
-    runs-on: windows-latest
-    env:
-      PYTHONIOENCODING: utf-8
-      PYTHONUTF8: '1'
-    defaults:
-      run:
-        working-directory: yasam/desktop
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --omit=dev --no-audit --no-fund
-      - run: choco install ffmpeg -y --no-progress | Out-Null
-      - run: python test/fleurs.py 6 test/fleurs
-      - name: turbo cpu
-        run: node test/bench.js test/fleurs onnx-community/whisper-large-v3-turbo '{\"encoder_model\":\"fp32\",\"decoder_model_merged\":\"q8\"}' cpu
-      - name: turbo dml
-        continue-on-error: true
-        run: node test/bench.js test/fleurs onnx-community/whisper-large-v3-turbo '{\"encoder_model\":\"fp32\",\"decoder_model_merged\":\"q8\"}' dml
