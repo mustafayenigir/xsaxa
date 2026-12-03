@@ -18,7 +18,7 @@ function wer(ref, hyp) {
   const { pipeline, env } = await import('@huggingface/transformers');
   env.cacheDir = path.join(__dirname, '.model');
   const t0 = Date.now();
-  const asr = await pipeline('automatic-speech-recognition', model, { dtype: JSON.parse(dtypeJson), device: device || 'cpu' });
+  const asr = await pipeline('automatic-speech-recognition', model, { dtype: JSON.parse(dtypeJson.replace(/\\"/g, '"')), device: device || 'cpu' });
   console.log(`[${model} ${dtypeJson} ${device}] yükleme ${((Date.now() - t0) / 1000).toFixed(0)} sn`);
   const liste = JSON.parse(fs.readFileSync(path.join(klasor, 'liste.json'), 'utf8'));
   let hata = 0, kelime = 0, sure = 0, ses = 0;
