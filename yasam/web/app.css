@@ -253,3 +253,48 @@ input[type="range"] { width: 100%; accent-color: var(--ana); }
 .durum-sec button.secili { border-color: var(--ana); background: var(--ana-acik); font-weight: 700; }
 .seviye { margin: 12px auto 4px; max-width: 280px; }
 .seviye small { display: block; margin-top: 4px; }
+
+/* kişiye özel eğitim (mor) */
+.ay .cip.ozel, .zaman .cip-tg.ozel { background: #F3E5F5; color: #7B1FA2; }
+.zaman .olay.ozel { background: #8E24AA; color: #fff; }
+[data-tema="koyu"] .ay .cip.ozel, [data-tema="koyu"] .zaman .cip-tg.ozel { background: #3A2141; color: #E1BEE7; }
+[data-tema="koyu"] .zaman .olay.ozel { background: #CE93D8; color: #2A0C33; }
+.oge.ozel .saat { color: #8E24AA; }
+[data-tema="koyu"] .oge.ozel .saat { color: #CE93D8; }
+.ozel-rozet { background: #F3E5F5; color: #7B1FA2; margin-bottom: 6px; }
+[data-tema="koyu"] .ozel-rozet { background: #3A2141; color: #E1BEE7; }
+.egitim-kart.ozel { border-top: 4px solid #8E24AA; }
+.gun-sec { display: flex; gap: 6px; }
+.gun-sec button { flex: 1; min-width: 0; border: 1.5px solid var(--cizgi); background: var(--yuzey); color: var(--yazi); border-radius: 10px; padding: 9px 0; font-weight: 700; cursor: pointer; font-size: .85rem; }
+.gun-sec button.secili { border-color: #8E24AA; background: #8E24AA; color: #fff; }
+.iki-sutun { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.iki-sutun .girdi { padding: 12px 10px; }
+
+/* 3 boyutlu akvaryum */
+.akv-kutu { position: relative; height: 240px; border-radius: 18px; overflow: hidden; box-shadow: var(--golge); background: #0a6c8f; color: #fff; padding: 0; }
+.akv-kutu.buyuk { height: min(calc(100vh - var(--ust-yuk) - var(--alt-yuk) - 250px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 100vw); min-height: 280px; }
+.akv-kutu.akvaryum { padding: 0; }
+.akv3 { position: absolute; inset: 0; }
+.akv3 canvas { width: 100% !important; height: 100% !important; cursor: grab; }
+.akv-ust { position: absolute; left: 14px; top: 10px; right: 60px; z-index: 2; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+.akv-ust h2 { margin: 0; font-size: 1.3rem; }
+.akv-ust p { margin: 2px 0 0; font-size: .88rem; }
+.akv-buyut { position: absolute; right: 10px; top: 10px; z-index: 2; width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(255, 255, 255, .25); color: #fff; font-size: 1.25rem; cursor: pointer; }
+.akv-etiket { position: absolute; transform: translate(-50%, -100%); background: rgba(0, 0, 0, .62); color: #fff; padding: 3px 10px; border-radius: 99px; font-size: .82rem; font-weight: 700; white-space: nowrap; pointer-events: none; z-index: 3; }
+.akv-alt { display: flex; align-items: center; gap: 10px; margin-top: 10px; background: var(--yuzey); border-radius: 14px; box-shadow: var(--golge); padding: 10px 12px; flex-wrap: wrap; }
+.akv-ruh { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 190px; }
+.akv-yuz { font-size: 2rem; line-height: 1; }
+.akv-ruh b { display: block; font-size: .95rem; }
+.akv-ruh small { display: block; font-size: .78rem; }
+.akv-dugmeler { display: flex; gap: 8px; margin-left: auto; }
+.akv-ist { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.akv-ist div { background: var(--yuzey); border-radius: 12px; box-shadow: var(--golge); padding: 8px 4px; text-align: center; min-width: 0; }
+.akv-ist span { display: block; font-size: 1.2rem; }
+.akv-ist b { display: block; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.akv-ist small { color: var(--soluk); font-size: .7rem; }
+.akv-ipucu { text-align: center; }
+.tema-sec { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tema-sec button { border: 3px solid transparent; border-radius: 14px; padding: 14px 10px; min-height: 86px; color: #fff; text-align: left; cursor: pointer; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+.tema-sec button.secili { border-color: var(--vurgu); }
+.tema-sec b { display: block; font-size: .98rem; }
+.tema-sec small { display: block; opacity: .95; margin-top: 4px; font-size: .78rem; }

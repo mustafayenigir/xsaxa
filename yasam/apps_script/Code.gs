@@ -34,7 +34,11 @@
  *  "Balıklar"        A: Giriş no | B: Ad Soyad | C: Balık adı | D: Balık soyadı | E: Telefon | F: Balık | G: Eklendi | H: Not sayısı | I: Son not
  *                    | J: uygulama | K: Durum | L: Eğitim sayısı | M: Son eğitim
  *  "Balık Notları"   A: Giriş no | B: Ad Soyad | C: Balık | D: Tarih-saat | E: Not | F–G: uygulama | H: Tür (Not / Eğitim)
- *  Kişiler C (Grup) aynı olanlar birbirinin balıklarını "Grubum"da görür ve grup raporu alır.
+ *  Kişiler K (Bölge) + L (Takım) + C (Grup) aynı olanlar birbirinin balıklarını "Grubum"da görür ve grup raporu alır.
+ *    Rapor başlığı: "Bölge. Takım. Grup" (ör. İstanbul 2. Takım 2. GRUP 2). K–L boşsa yalnızca C kullanılır.
+ *    Kimler hücrelerine bölge ya da takım adı da yazılabilir (ör. "İzmir" → İzmir bölgesindeki herkes).
+ *  Kişiler M–P: Akvaryum, Son besleme, Toplam besleme, Besleme serisi (uygulama yazar).
+ *  "Kişisel Eğitimler"  kişilerin kendi takvimlerine eklediği eğitimler (uygulama yazar).
  *  Uzun yazılar satırı büyütmez (hücre kırpılır); tam metni görmek için hücreye tıklayın.
  * Şifreler "Kişiler" D sütununda AÇIK yazar (şifremi unuttum yok; siz söylersiniz).
  * "Cihaz" hücresini silerseniz kişi giriş no + şifresiyle yeni cihazda yeniden girer.
@@ -55,6 +59,7 @@ const S_BALIK = 'Balıklar';
 const S_BNOT = 'Balık Notları';
 const S_AYAR = 'Ayarlar';
 const S_DURUM = 'Balık Durumları';
+const S_KEGT = 'Kişisel Eğitimler';
 const SATIR_YUK = 21;          // uygulamanın yazdığı satırların yüksekliği (uzun yazılar satırı büyütmesin)
 const PARCA = 45000;          // bir hücreye en fazla bu kadar karakter yazılır (Google sınırı 50.000)
 const PARCA_SAYI = 10;        // biçimli metin en fazla 10 hücreye bölünür
@@ -62,9 +67,10 @@ const S_OLD_AUTH = 'yetkili kişiler giriş no';
 const S_OLD_LINKS = 'web site linkleri';
 
 const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6, C_SINCE = 7, C_LAST = 8, C_TOTAL = 9, C_COUNT = 10;
-const P_COLS = 10;
+const C_BOLGE = 11, C_TAKIM = 12, C_AKV = 13;      // M–P: akvaryum, son besleme, toplam besleme, besleme serisi (uygulama yazar)
+const P_COLS = 16;
 
-const SURUM = 6;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
+const SURUM = 7;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
 const TZ = 'Europe/Istanbul';
 const MAX_SECONDS_PER_CALL = 7200;
 const FAIL_LIMIT = 100;
@@ -132,6 +138,8 @@ function readPerson_(sh, row) {
   return {
     row: row, code: normCode_(v[0]), name: String(v[1]).trim(), group: String(v[2]).trim(), pwd: String(v[3]),
     passive: isPassive_(v[4]), device: String(v[5]).trim(), since: v[6],
+    bolge: String(v[10] || '').trim(), takim: String(v[11] || '').trim(),
+    akvaryum: { tema: String(v[12] || '').trim(), son: isoSaat_(v[13]), toplam: Number(v[14]) || 0, seri: Number(v[15]) || 0 },
   };
 }
 
@@ -225,7 +233,29 @@ function auth_(b) {
   const p = readPerson_(sh, row);
   if (p.passive || p.pwd !== pwd) return null;
   if (deviceSlots_(p.device).indexOf(uuid) < 0) return null;
-  return { sh: sh, row: row, code: code, name: p.name, group: p.group };
+  return { sh: sh, row: row, code: code, name: p.name, group: p.group, bolge: p.bolge, takim: p.takim, akvaryum: p.akvaryum };
+}
+
+/** Bölge + Takım + Grup → grup anahtarları. Bölge/Takım boşsa yalnızca Grup sütunu (eski yazım) kullanılır. */
+function grupAnahtarlari_(bolge, takim, grupHucresi) {
+  const on = [bolge, takim].map(function (x) { return String(x || '').trim(); }).filter(String);
+  const gruplar = String(grupHucresi || '').split(/[,;]+/).map(function (x) { return x.trim(); }).filter(String);
+  if (!gruplar.length) return on.length ? [normCode_(on.join(' | '))] : [];
+  return gruplar.map(function (g) { return normCode_(on.concat([g]).join(' | ')); });
+}
+function grupAdi_(a) {
+  const g = String(a.group || '').split(/[,;]+/)[0].trim();
+  return [a.bolge, a.takim, g].map(function (x) { return String(x || '').trim(); }).filter(String).join('. ');
+}
+/** "Kimler" hücrelerinde eşleşecek anahtarlar: giriş no, ad, grup, bölge, takım. */
+function kisiAnahtarlari_(a) {
+  const keys = [a.code];
+  if (a.name) keys.push(normCode_(a.name));
+  if (a.group) a.group.split(/[,;]+/).map(normCode_).filter(String).forEach(function (g) { keys.push(g); });
+  if (a.bolge) keys.push(normCode_(a.bolge));
+  if (a.takim) keys.push(normCode_(a.takim));
+  grupAnahtarlari_(a.bolge, a.takim, a.group).forEach(function (g) { keys.push(g); });
+  return keys;
 }
 
 /** Uygulamada geçirilen süre: toplam (Kişiler I) + günlük (Günlük Süre). */
@@ -266,13 +296,12 @@ function home_(b) {
   const a = auth_(b);
   if (!a) return { ok: false, error: 'auth' };
   const tz = ss_().getSpreadsheetTimeZone() || TZ;
-  const keys = [a.code];
-  if (a.name) keys.push(normCode_(a.name));
-  if (a.group) a.group.split(/[,;]+/).map(normCode_).filter(String).forEach(function (g) { keys.push(g); });
+  const keys = kisiAnahtarlari_(a);
   return {
     ok: true, name: a.name, code: a.code,
     today: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'),
     bulutDikte: geminiIzinli_(keys),
+    akvaryum: a.akvaryum,
     links: links_(keys),
     events: events_(keys, tz),
   };
@@ -398,7 +427,14 @@ function kayitlar_(b) {
     return { id: id, ad: x.v[2], soyad: x.v[3], tel: x.v[4], emoji: x.v[5], eklendi: isoSaat_(x.v[6]), durum: durumEmoji_(x.v[10]),
       notlar: (notlar[id] || []).sort(yeniOnce), egitimler: (egitimler[id] || []).sort(yeniOnce) };
   }).filter(function (x) { return x.id; });
-  return { ok: true, gunluk: gunluk, egitim: egitim, balik: balik, grup: grup_(a), durumlar: durumlar_() };
+  const tz = ss_().getSpreadsheetTimeZone() || TZ;
+  const kisisel = satirlar_(S_KEGT, a.code, 9).map(function (x) {
+    const tarih = toDate_(x.v[2], x.v[2], tz);
+    const e = { id: x.v[8], start: toTime_(x.v[3], x.v[3], tz), end: toTime_(x.v[4], x.v[4], tz), title: x.v[5], zoom: x.v[6], desc: x.v[7] };
+    if (tarih) e.date = tarih; else e.days = weekdays_(x.v[2]);
+    return e;
+  }).filter(function (e) { return e.id && e.title && (e.date || e.days); });
+  return { ok: true, gunluk: gunluk, egitim: egitim, balik: balik, grup: grup_(a), durumlar: durumlar_(), kisisel: kisisel, akvaryum: a.akvaryum };
 }
 
 /** Balık durumları (renkler ve anlamları) — "Balık Durumları" sayfasından. */
@@ -415,16 +451,16 @@ function durumEmoji_(s) { return String(s || '').trim().split(/\s+/)[0] || ''; }
 
 /** Kişinin grubundaki herkesin balıkları (rapor ve "Grubum" için). Grup yoksa yalnızca kendisi. */
 function grup_(a) {
-  const gruplar = String(a.group || '').split(/[,;]+/).map(normCode_).filter(String);
+  const benim = grupAnahtarlari_(a.bolge, a.takim, a.group);
   const ps = sheet_(S_PEOPLE);
   const last = ps.getLastRow();
   const uyeler = [];
   const gorulen = {};
   if (last >= 2) {
-    ps.getRange(2, 1, last - 1, 5).getDisplayValues().forEach(function (r) {
+    ps.getRange(2, 1, last - 1, C_TAKIM).getDisplayValues().forEach(function (r) {
       const kod = normCode_(r[0]);
       if (!kod || gorulen[kod] || isPassive_(r[4])) return;
-      const ortak = kod === a.code || (gruplar.length && String(r[2]).split(/[,;]+/).map(normCode_).some(function (g) { return g && gruplar.indexOf(g) >= 0; }));
+      const ortak = kod === a.code || (benim.length && grupAnahtarlari_(r[10], r[11], r[2]).some(function (g) { return benim.indexOf(g) >= 0; }));
       if (!ortak) return;
       gorulen[kod] = 1;
       uyeler.push({ kod: kod, ad: String(r[1]).trim() || kod, ben: kod === a.code, baliklar: [] });
@@ -440,7 +476,7 @@ function grup_(a) {
       u.baliklar.push({ id: r[9], ad: r[2], soyad: r[3], tel: r[4], emoji: r[5], durum: durumEmoji_(r[10]), sonNot: r[8], egitim: Number(r[11]) || 0 });
     });
   }
-  return { ad: String(a.group || '').split(/[,;]+/)[0].trim(), uyeler: uyeler };
+  return { ad: grupAdi_(a), uyeler: uyeler };
 }
 
 /** Bir kaydı yazar ya da siler. b.tur: g (günlük) / e (eğitim notu) / b (balık); b.veri; b.sil */
@@ -449,6 +485,27 @@ function kayitYaz_(b) {
   if (!a) return { ok: false, error: 'auth' };
   const v = b.veri || {};
   const simdi = stamp_();
+  if (b.tur === 'k') {                       // kişiye özel eğitim
+    const id = String(v.id || '');
+    if (!id) return { ok: false, error: 'bad_request' };
+    const sh = sheet_(S_KEGT);
+    const row = bulSatir_(sh, a.code, 9, id);
+    if (b.sil) { if (row) sh.deleteRow(row); return { ok: true }; }
+    const gunAdlari = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+    let zaman = '';
+    const tm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v.tarih || ''));
+    if (tm) zaman = tm[3] + '.' + tm[2] + '.' + tm[1];
+    else if (v.gunler && v.gunler.length) zaman = v.gunler.map(function (g) { return gunAdlari[Number(g) - 1]; }).filter(String).join(', ');
+    if (!zaman || !String(v.title || '').trim()) return { ok: false, error: 'bad_request' };
+    yazSatir_(sh, row, [a.code, a.name, zaman, String(v.start || ''), String(v.end || ''), String(v.title).slice(0, 200),
+      String(v.zoom || '').slice(0, 500), kisalt_(String(v.desc || '')), id]);
+    return { ok: true };
+  }
+  if (b.tur === 'a') {                       // akvaryum: seçilen çeşit ve besleme
+    const tema = String(v.tema || '').slice(0, 60);
+    a.sh.getRange(a.row, C_AKV, 1, 4).setNumberFormat('@').setValues([[tema, v.son ? yerelSaat_(v.son) : '', String(Number(v.toplam) || 0), String(Number(v.seri) || 0)]]);
+    return { ok: true };
+  }
   if (b.tur === 'g') {
     const tarih = String(v.tarih || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih)) return { ok: false, error: 'bad_request' };
@@ -558,6 +615,7 @@ function gorunumDuzenle_() {
     [S_BALIK, [[9, 300], [11, 200], [13, 220]], 10, 1],
     [S_BNOT, [[5, 420]], 6, 2],
     [S_EDU, [[6, 420]], 0, 0],
+    [S_KEGT, [[6, 220], [8, 360]], 9, 1],
   ];
   ayar.forEach(function (x) {
     const sh = findSheet_(x[0]);
@@ -666,9 +724,7 @@ function geminiModeli_(anahtar) {
 function sesYazi_(b) {
   const a = auth_(b);
   if (!a) return { ok: false, error: 'auth' };
-  const keys = [a.code];
-  if (a.name) keys.push(normCode_(a.name));
-  if (a.group) a.group.split(/[,;]+/).map(normCode_).filter(String).forEach(function (g) { keys.push(g); });
+  const keys = kisiAnahtarlari_(a);
   if (!geminiIzinli_(keys)) return { ok: false, error: 'kapali' };
   const ses = String(b.ses || '');
   if (!ses || ses.length > 8000000) return { ok: false, error: 'bad_request' };
@@ -838,7 +894,8 @@ function kurulum() {
 function ensureSheets_() {
   const ss = ss_();
   if (!ss) throw new Error('Bu betik bir E-Tabloya bağlı değil. E-Tabloyu açıp Uzantılar > Apps Script ile açılan betiğe yapıştırın.');
-  const pHead = ['Giriş no', 'Ad Soyad', 'Grup (isteğe bağlı)', 'Şifre', 'Durum (Aktif / Pasif)', 'Cihaz (uygulama yazar)', 'Kayıt', 'Son giriş', 'Toplam süre (s:dk:sn)', 'Giriş sayısı'];
+  const pHead = ['Giriş no', 'Ad Soyad', 'Grup (isteğe bağlı)', 'Şifre', 'Durum (Aktif / Pasif)', 'Cihaz (uygulama yazar)', 'Kayıt', 'Son giriş', 'Toplam süre (s:dk:sn)', 'Giriş sayısı',
+    'Bölge (ör. İstanbul 1, İzmir)', 'Takım (ör. Takım 2)', 'Akvaryum', 'Son besleme', 'Toplam besleme', 'Besleme serisi (gün)'];
   const defs = [
     [S_PEOPLE, pHead, ['DENEME1', 'Deneme Kişi', '', '', 'Aktif'], true, migratePeople_],
     [S_CONTENT, ['Ad', 'Link (https://...)', 'Açıklama', 'Kimler (boş = kimse; Herkes; ya da giriş no / ad / grup, virgülle)'],
@@ -854,6 +911,7 @@ function ensureSheets_() {
     [S_BALIK, ['Giriş no', 'Ad Soyad', 'Balık adı', 'Balık soyadı', 'Telefon', 'Balık', 'Eklendi', 'Not sayısı', 'Son not', 'Kimlik (uygulama)', 'Durum', 'Eğitim sayısı', 'Son eğitim'], null, true, null],
     [S_BNOT, ['Giriş no', 'Ad Soyad', 'Balık', 'Tarih-saat', 'Not', 'Balık kimliği (uygulama)', 'Not kimliği (uygulama)', 'Tür (Not / Eğitim)'], null, true, null],
     [S_DURUM, ['Renk', 'Anlamı (raporun altında yazar)'], null, false, durumlariDoldur_],
+    [S_KEGT, ['Giriş no', 'Ad Soyad', 'Tarih ya da gün', 'Başlangıç', 'Bitiş', 'Eğitim adı', 'Link', 'Açıklama', 'Kimlik (uygulama)'], null, true, null],
     [S_AYAR, ['Ayar', 'Değer', 'Açıklama'], null, false, ayarlariDoldur_],
   ];
   defs.forEach(function (d) {
