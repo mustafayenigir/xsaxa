@@ -4,6 +4,15 @@
 // Electron'da ayrı süreç (utilityProcess) olarak çalışır; arayüz donmaz.
 'use strict';
 const path = require('path');
+const fs = require('fs');
+
+/** Model daha önce indirilmiş mi? (indirilmişse yalnızca diskten açılır, internet harcanmaz) */
+function modelKayitli(dizin) {
+  try {
+    const d = path.join(dizin, MODEL, 'onnx');
+    return fs.readdirSync(d).filter((f) => f.endsWith('.onnx') && fs.statSync(path.join(d, f)).size > 1e6).length >= 2;
+  } catch (_) { return false; }
+}
 
 const MODEL = process.env.YASAM_MODEL || 'onnx-community/whisper-large-v3-turbo';
 const DTYPE = process.env.YASAM_DTYPE ? JSON.parse(process.env.YASAM_DTYPE) : { encoder_model: 'q4', decoder_model_merged: 'q8' };
@@ -22,6 +31,7 @@ async function yukle(ilerleme) {
       const { pipeline, env } = await import('@huggingface/transformers');
       env.cacheDir = process.env.YASAM_MODEL_DIR || path.join(__dirname, '.ses-modeli');
       env.allowLocalModels = false;
+      const kayitli = modelKayitli(env.cacheDir);
       let son = -1;
       asr = await pipeline('automatic-speech-recognition', MODEL, {
         dtype: DTYPE,
@@ -32,7 +42,10 @@ async function yukle(ilerleme) {
           if (y === son) return;
           son = y;
           const mb = Math.round(p.total / 1048576);
-          (ilerleme || ((m) => gonder({ tur: 'ilerleme', metin: m })))(`Ses tanıma modeli indiriliyor (yalnızca ilk seferde, ~${mb} MB): %${y}`);
+          const metin = kayitli
+            ? `Ses tanıma modeli açılıyor (bilgisayarda kayıtlı, internetten inmiyor): %${y}`
+            : `Ses tanıma modeli indiriliyor (yalnızca ilk seferde, ~${mb} MB): %${y}`;
+          (ilerleme || ((m) => gonder({ tur: 'ilerleme', metin: m })))(metin);
         },
       });
       return asr;
@@ -74,4 +87,4 @@ if (process.parentPort || process.send) {
   });
 }
 
-module.exports = { yukle, coz };
+module.exports = { yukle, coz, modelKayitli: () => modelKayitli(process.env.YASAM_MODEL_DIR || path.join(__dirname, '.ses-modeli')) };
