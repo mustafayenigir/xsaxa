@@ -7,6 +7,9 @@ const os = require('os');
 
 const API_URL = process.env.YASAM_API || 'https://script.google.com/macros/s/AKfycbyUwCt2kyUA4npnPIaqJztXCNsq6B0anGvRWaW5UwfHKBhHbgGadagfocj-KH2jeSYt/exec';
 const SURUM_URL = 'https://github.com/mustafayenigir/xsaxa/releases/download/yasam-windows/version.json';
+const WEB_TABAN = process.env.YASAM_WEB_TABAN || 'https://github.com/mustafayenigir/xsaxa/releases/download/yasam-windows/';
+const WEB_SURUM_URL = WEB_TABAN + 'web-surum.json';
+const WEB_PAKET_URL = WEB_TABAN + 'web-paket.json';
 const GOOGLE_GIRIS = 'https://accounts.google.com/ServiceLogin?hl=tr&continue=https%3A%2F%2Fmyaccount.google.com%2F';
 const ICON = path.join(__dirname, 'build', 'icon.png');
 const ICERIK = 'persist:icerik';           // içerik pencereleri + Google oturumu
@@ -47,6 +50,53 @@ ipcMain.handle('post', async (_e, govde) => {
   } catch (_) { return null; }
 });
 
+// ---------------------------------------------------------------- arayüz güncellemesi (kurulum dosyası olmadan)
+// Arayüz (web/) değişince yalnızca küçük bir paket (~200 KB) iner ve uygulama yeniden açılınca geçerli olur.
+// Ses modeli (~800 MB) ayrı klasörde durur; hiçbir güncellemede yeniden inmez.
+const KOPRU = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'kopru.json'), 'utf8')).kopru || 1; } catch (_) { return 1; } })();
+const EXE_KOD = Number(String(app.getVersion()).split('.')[1]) || 0;
+const WEB_KOK = path.join(app.getPath('userData'), 'arayuz');   // arayuz/<kod>/ + aktif.json
+function guncelWeb() {
+  try {
+    const b = JSON.parse(fs.readFileSync(path.join(WEB_KOK, 'aktif.json'), 'utf8'));
+    const dizin = path.join(WEB_KOK, String(Number(b.kod)));
+    if (b.kod > EXE_KOD && (b.kopru || 1) <= KOPRU && fs.existsSync(path.join(dizin, 'index.html'))) return { kod: Number(b.kod), dizin };
+  } catch (_) {}
+  return null;
+}
+const AKTIF_WEB = guncelWeb();
+const WEB_DIZIN = AKTIF_WEB ? AKTIF_WEB.dizin : path.join(__dirname, 'web');
+const AKTIF_KOD = AKTIF_WEB ? AKTIF_WEB.kod : EXE_KOD;
+let hazirWeb = null;     // indirildi, yeniden açılınca geçerli olacak
+
+// Eski arayüz klasörlerini temizle (kullanılan hariç)
+try {
+  for (const d of fs.readdirSync(WEB_KOK)) {
+    const tam = path.join(WEB_KOK, d);
+    if (/^\d+$/.test(d) && tam !== WEB_DIZIN) fs.rmSync(tam, { recursive: true, force: true });
+  }
+} catch (_) {}
+
+async function webGuncellemesiIndir() {
+  try {
+    const s = await (await fetch(WEB_SURUM_URL + '?t=' + Math.floor(Date.now() / 60000), { redirect: 'follow', signal: AbortSignal.timeout(20000) })).json();
+    const kod = Number(s.kod);
+    if (!(kod > (hazirWeb ? hazirWeb.kod : AKTIF_KOD)) || (s.kopru || 1) > KOPRU) return null;
+    const p = await (await fetch(WEB_PAKET_URL + '?k=' + kod, { redirect: 'follow', signal: AbortSignal.timeout(60000) })).json();
+    if (Number(p.kod) !== kod || !p.dosyalar || !p.dosyalar['index.html']) return null;
+    const dizin = path.join(WEB_KOK, String(kod));
+    fs.rmSync(dizin, { recursive: true, force: true });
+    fs.mkdirSync(dizin, { recursive: true });
+    for (const [ad, icerik] of Object.entries(p.dosyalar)) {
+      if (!/^[\w.-]+$/.test(ad)) continue;                  // yalnızca düz dosya adları
+      fs.writeFileSync(path.join(dizin, ad), icerik);
+    }
+    fs.writeFileSync(path.join(WEB_KOK, 'aktif.json'), JSON.stringify({ kod, kopru: p.kopru || 1 }));
+    hazirWeb = { kod };
+    return hazirWeb;
+  } catch (_) { return null; }
+}
+
 // ---------------------------------------------------------------- ana pencere
 let win = null;
 const pencereAyar = path.join(app.getPath('userData'), 'pencere.json');
@@ -61,7 +111,7 @@ function anaPencere() {
   });
   win.setMenu(null);
   win.once('ready-to-show', () => win.show());
-  win.loadFile(path.join(__dirname, 'web', 'index.html'));
+  win.loadFile(path.join(WEB_DIZIN, 'index.html'));
   const wc = win.webContents;
   wc.setWindowOpenHandler(({ url }) => { disariAc(url); return { action: 'deny' }; });
   wc.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) { e.preventDefault(); disariAc(url); } });
@@ -176,19 +226,22 @@ ipcMain.on('openFile', (_e, p) => { shell.openPath(p).then((h) => { if (h) dialo
 ipcMain.on('shareFile', (_e, p) => shell.showItemInFolder(p));
 ipcMain.on('copy', (_e, t) => clipboard.writeText(String(t)));
 ipcMain.on('exitApp', () => app.quit());
-ipcMain.on('version', (e) => { e.returnValue = app.getVersion(); });
+ipcMain.on('version', (e) => { e.returnValue = '2.' + AKTIF_KOD; });
 ipcMain.on('model', (e) => { e.returnValue = `Windows ${os.release()} · ${os.cpus().length} çekirdek · ${Math.round(os.totalmem() / 1073741824)} GB`; });
 
 // ---------------------------------------------------------------- güncelleme
 ipcMain.handle('checkUpdate', async () => {
+  // Önce küçük arayüz güncellemesi; yetmiyorsa (uygulamanın kendisi değiştiyse) kurulum dosyası
+  const w = await webGuncellemesiIndir();
+  if (w || hazirWeb) return { ok: true, yeni: true, ad: '2.' + (w || hazirWeb).kod, url: 'arayuz' };
   try {
     const r = await fetch(SURUM_URL + '?t=' + Math.floor(Date.now() / 60000), { redirect: 'follow', signal: AbortSignal.timeout(20000) });
     const j = await r.json();
-    const benim = Number(String(app.getVersion()).split('.')[1]) || 0;
-    return { ok: true, yeni: Number(j.code) > benim && /^https:\/\//.test(j.exe || ''), ad: j.name, url: j.exe };
+    return { ok: true, yeni: Number(j.code) > AKTIF_KOD && /^https:\/\//.test(j.exe || ''), ad: j.name, url: j.exe };
   } catch (_) { return { ok: false }; }
 });
 ipcMain.on('installUpdate', (_e, url) => {
+  if (url === 'arayuz') { app.relaunch(); app.exit(0); return; }      // küçük güncelleme: yeniden aç
   if (!/^https:\/\//.test(url || '')) return;
   shell.openExternal(url);
   dialog.showMessageBox(win, { type: 'info', title: 'Güncelleme', message: 'Yeni sürüm tarayıcınızda iniyor. İnen dosyayı açınca Yaşam Ağacı güncellenir (notlarınız silinmez).', buttons: ['Tamam'] });
@@ -229,5 +282,10 @@ ipcMain.handle('stt-coz', (_e, ses) => sttIste({ tur: 'coz', ses }));
 
 // ---------------------------------------------------------------- başlat
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-app.whenReady().then(() => { izinler(); anaPencere(); });
+app.whenReady().then(() => {
+  izinler();
+  anaPencere();
+  // Arka planda arayüz güncellemesini indir; bir sonraki açılışta geçerli olur
+  setTimeout(() => { webGuncellemesiIndir(); }, 10000);
+});
 app.on('window-all-closed', () => { if (stt) stt.kill(); app.quit(); });

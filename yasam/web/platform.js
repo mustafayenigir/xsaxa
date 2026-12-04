@@ -75,6 +75,7 @@ var P = (function () {
       guncelle: function (url) { dene(function () { N.installUpdate(url || ''); }); },
       cik: function () { dene(function () { N.exitApp(); }); },
       kopyala: function (t) { dene(function () { N.copy(t); }); },
+      paylasMetin: function (t) { dene(function () { if (N.shareText) N.shareText(t); else N.copy(t); }); },
     };
   }
 
@@ -110,6 +111,6 @@ var P = (function () {
     googleCikis: function () { return Promise.resolve({ ok: true }); },
     surum: function () { return 'deneme'; }, model: function () { return navigator.userAgent.slice(0, 60); },
     guncellemeDenetle: function () { return Promise.resolve({ ok: true, yeni: false }); },
-    guncelle: function () {}, cik: function () {}, kopyala: function () {},
+    guncelle: function () {}, cik: function () {}, kopyala: function (t) { window.__kopya = t; }, paylasMetin: function (t) { window.__kopya = t; },
   };
 })();

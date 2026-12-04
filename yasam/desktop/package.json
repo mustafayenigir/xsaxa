@@ -31,6 +31,7 @@
       "preload.js",
       "stt.js",
       "adblock.js",
+      "kopru.json",
       "web/**",
       "build/icon.png",
       "!node_modules/onnxruntime-web/**",

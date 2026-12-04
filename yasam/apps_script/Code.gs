@@ -23,14 +23,19 @@
  *  "Günlük Süre"     A: Tarih | B: Giriş no | C: Ad | D: Süre | E: Saniye
  *  "Hata Raporları"  A: Tarih-saat | B: Cihaz | C: Giriş no | D: Ad | E: Sürüm | F: Model | G: Rapor
  *
+ *  "Balık Durumları"  A: Renk (🟠 🟡 🔵 🔴 …) | B: Anlamı — balıkların durumları ve raporun altındaki açıklama.
+ *                Yeni renk eklemek için alta satır ekleyin (ör. 🟢 | Düzenli geliyor).
  *  "Ayarlar"     Gemini API anahtarı | Gemini dikte kullananlar (giriş no, virgülle) | Gemini modeli (boş = otomatik)
  *                Gemini ile yazıya çevirme yalnızca "Gemini dikte kullananlar"da yazan kişilerde çalışır.
  *
  *  KİŞİLERİN YAZDIKLARI (uygulama yazar; okuyabilirsiniz, elle değiştirmeyin)
  *  "Günlük"          A: Giriş no | B: Ad Soyad | C: Tarih | D: Günlük | E: Kelime | F: Son değişiklik | G→: biçimli metin
  *  "Eğitim Notları"  A: Giriş no | B: Ad Soyad | C: Eğitim | D: Eğitim tarihi | E: Saat | F: Not | G: Son değişiklik | H–I: uygulama | J→: biçimli metin
- *  "Balıklar"        A: Giriş no | B: Ad Soyad | C: Balık adı | D: Balık soyadı | E: Telefon | F: Balık | G: Eklendi | H: Not sayısı | I: Son not | J: uygulama
- *  "Balık Notları"   A: Giriş no | B: Ad Soyad | C: Balık | D: Tarih-saat | E: Not | F–G: uygulama
+ *  "Balıklar"        A: Giriş no | B: Ad Soyad | C: Balık adı | D: Balık soyadı | E: Telefon | F: Balık | G: Eklendi | H: Not sayısı | I: Son not
+ *                    | J: uygulama | K: Durum | L: Eğitim sayısı | M: Son eğitim
+ *  "Balık Notları"   A: Giriş no | B: Ad Soyad | C: Balık | D: Tarih-saat | E: Not | F–G: uygulama | H: Tür (Not / Eğitim)
+ *  Kişiler C (Grup) aynı olanlar birbirinin balıklarını "Grubum"da görür ve grup raporu alır.
+ *  Uzun yazılar satırı büyütmez (hücre kırpılır); tam metni görmek için hücreye tıklayın.
  * Şifreler "Kişiler" D sütununda AÇIK yazar (şifremi unuttum yok; siz söylersiniz).
  * "Cihaz" hücresini silerseniz kişi giriş no + şifresiyle yeni cihazda yeniden girer.
  *
@@ -49,6 +54,8 @@ const S_ENOT = 'Eğitim Notları';
 const S_BALIK = 'Balıklar';
 const S_BNOT = 'Balık Notları';
 const S_AYAR = 'Ayarlar';
+const S_DURUM = 'Balık Durumları';
+const SATIR_YUK = 21;          // uygulamanın yazdığı satırların yüksekliği (uzun yazılar satırı büyütmesin)
 const PARCA = 45000;          // bir hücreye en fazla bu kadar karakter yazılır (Google sınırı 50.000)
 const PARCA_SAYI = 10;        // biçimli metin en fazla 10 hücreye bölünür
 const S_OLD_AUTH = 'yetkili kişiler giriş no';
@@ -57,7 +64,7 @@ const S_OLD_LINKS = 'web site linkleri';
 const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6, C_SINCE = 7, C_LAST = 8, C_TOTAL = 9, C_COUNT = 10;
 const P_COLS = 10;
 
-const SURUM = 5;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
+const SURUM = 6;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
 const TZ = 'Europe/Istanbul';
 const MAX_SECONDS_PER_CALL = 7200;
 const FAIL_LIMIT = 100;
@@ -378,17 +385,62 @@ function kayitlar_(b) {
     return { anahtar: x.v[7], baslik: x.v[2], tarih: x.v[3], saat: x.v[4], alt: bilgi.alt || '', zoom: bilgi.zoom || '',
       html: parcaOku_(x.v, 9) || duzHtml_(x.v[5]), guncel: x.v[6] };
   }).filter(function (x) { return x.anahtar; });
-  const notlar = {};
-  satirlar_(S_BNOT, a.code, 7).forEach(function (x) {
+  const notlar = {}, egitimler = {};
+  satirlar_(S_BNOT, a.code, 8).forEach(function (x) {
     const id = x.v[5];
-    (notlar[id] = notlar[id] || []).push({ id: x.v[6], t: isoSaat_(x.v[3]), metin: x.v[4] });
+    if (/^eğitim$/i.test(String(x.v[7]).trim())) {
+      (egitimler[id] = egitimler[id] || []).push({ id: x.v[6], t: isoSaat_(x.v[3]), konu: String(x.v[4]).replace(/^🎓\s*/, '') });
+    } else (notlar[id] = notlar[id] || []).push({ id: x.v[6], t: isoSaat_(x.v[3]), metin: x.v[4] });
   });
-  const balik = satirlar_(S_BALIK, a.code, 10).map(function (x) {
+  const yeniOnce = function (p, q) { return p.t < q.t ? 1 : -1; };
+  const balik = satirlar_(S_BALIK, a.code, 13).map(function (x) {
     const id = x.v[9];
-    const n = (notlar[id] || []).sort(function (p, q) { return p.t < q.t ? 1 : -1; });
-    return { id: id, ad: x.v[2], soyad: x.v[3], tel: x.v[4], emoji: x.v[5], eklendi: isoSaat_(x.v[6]), notlar: n };
+    return { id: id, ad: x.v[2], soyad: x.v[3], tel: x.v[4], emoji: x.v[5], eklendi: isoSaat_(x.v[6]), durum: durumEmoji_(x.v[10]),
+      notlar: (notlar[id] || []).sort(yeniOnce), egitimler: (egitimler[id] || []).sort(yeniOnce) };
   }).filter(function (x) { return x.id; });
-  return { ok: true, gunluk: gunluk, egitim: egitim, balik: balik };
+  return { ok: true, gunluk: gunluk, egitim: egitim, balik: balik, grup: grup_(a), durumlar: durumlar_() };
+}
+
+/** Balık durumları (renkler ve anlamları) — "Balık Durumları" sayfasından. */
+function durumlar_() {
+  const sh = findSheet_(S_DURUM);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues()
+    .map(function (r) { return { emoji: String(r[0]).trim(), ad: String(r[1]).trim() }; })
+    .filter(function (d) { return d.emoji; });
+}
+
+/** "🟠 Geldi, gelecek" → "🟠" */
+function durumEmoji_(s) { return String(s || '').trim().split(/\s+/)[0] || ''; }
+
+/** Kişinin grubundaki herkesin balıkları (rapor ve "Grubum" için). Grup yoksa yalnızca kendisi. */
+function grup_(a) {
+  const gruplar = String(a.group || '').split(/[,;]+/).map(normCode_).filter(String);
+  const ps = sheet_(S_PEOPLE);
+  const last = ps.getLastRow();
+  const uyeler = [];
+  const gorulen = {};
+  if (last >= 2) {
+    ps.getRange(2, 1, last - 1, 5).getDisplayValues().forEach(function (r) {
+      const kod = normCode_(r[0]);
+      if (!kod || gorulen[kod] || isPassive_(r[4])) return;
+      const ortak = kod === a.code || (gruplar.length && String(r[2]).split(/[,;]+/).map(normCode_).some(function (g) { return g && gruplar.indexOf(g) >= 0; }));
+      if (!ortak) return;
+      gorulen[kod] = 1;
+      uyeler.push({ kod: kod, ad: String(r[1]).trim() || kod, ben: kod === a.code, baliklar: [] });
+    });
+  }
+  const bs = sheet_(S_BALIK);
+  if (bs.getLastRow() >= 2) {
+    const harita = {};
+    uyeler.forEach(function (u) { harita[u.kod] = u; });
+    bs.getRange(2, 1, bs.getLastRow() - 1, 13).getDisplayValues().forEach(function (r) {
+      const u = harita[normCode_(r[0])];
+      if (!u || !r[9]) return;
+      u.baliklar.push({ id: r[9], ad: r[2], soyad: r[3], tel: r[4], emoji: r[5], durum: durumEmoji_(r[10]), sonNot: r[8], egitim: Number(r[11]) || 0 });
+    });
+  }
+  return { ad: String(a.group || '').split(/[,;]+/)[0].trim(), uyeler: uyeler };
 }
 
 /** Bir kaydı yazar ya da siler. b.tur: g (günlük) / e (eğitim notu) / b (balık); b.veri; b.sil */
@@ -424,7 +476,7 @@ function kayitYaz_(b) {
     const sh = sheet_(S_BALIK), ns = sheet_(S_BNOT);
     const row = bulSatir_(sh, a.code, 10, id);
     // bu balığın Excel'deki notları
-    const varOlan = satirlar_(S_BNOT, a.code, 7).filter(function (x) { return x.v[5] === id; });
+    const varOlan = satirlar_(S_BNOT, a.code, 8).filter(function (x) { return x.v[5] === id; });
     if (b.sil) {
       varOlan.map(function (x) { return x.row; }).sort(function (p, q) { return q - p; }).forEach(function (r) { ns.deleteRow(r); });
       if (row) sh.deleteRow(row);
@@ -432,21 +484,32 @@ function kayitYaz_(b) {
     }
     const balikAdi = (String(v.ad || '') + ' ' + String(v.soyad || '')).trim();
     const notlar = (v.notlar || []).slice(0, 2000);
+    const egitimler = (v.egitimler || []).slice(0, 2000);
     const istenen = {};
     notlar.forEach(function (n) { istenen[String(n.id)] = n; });
+    egitimler.forEach(function (n) { istenen[String(n.id)] = n; });
     const bulunan = {};
     const silinecek = [];
     varOlan.forEach(function (x) { if (istenen[x.v[6]]) bulunan[x.v[6]] = x.row; else silinecek.push(x.row); });
     silinecek.sort(function (p, q) { return q - p; }).forEach(function (r) { ns.deleteRow(r); });
     // balık adı değiştiyse eski notlardaki adı da güncelle
-    satirlar_(S_BNOT, a.code, 7).forEach(function (x) { if (x.v[5] === id && x.v[2] !== balikAdi) setText_(ns.getRange(x.row, 3), balikAdi); });
+    satirlar_(S_BNOT, a.code, 8).forEach(function (x) { if (x.v[5] === id && x.v[2] !== balikAdi) setText_(ns.getRange(x.row, 3), balikAdi); });
     const yeni = notlar.filter(function (n) { return !bulunan[String(n.id)]; }).map(function (n) {
-      return [a.code, a.name, balikAdi, yerelSaat_(n.t), kisalt_(String(n.metin || '')), id, String(n.id)];
-    });
-    if (yeni.length) setTexts_(ns.getRange(Math.max(ns.getLastRow(), 1) + 1, 1, yeni.length, 7), yeni);
+      return [a.code, a.name, balikAdi, yerelSaat_(n.t), kisalt_(String(n.metin || '')), id, String(n.id), 'Not'];
+    }).concat(egitimler.filter(function (n) { return !bulunan[String(n.id)]; }).map(function (n) {
+      return [a.code, a.name, balikAdi, yerelSaat_(n.t), '🎓 ' + kisalt_(String(n.konu || 'Eğitim')), id, String(n.id), 'Eğitim'];
+    }));
+    if (yeni.length) {
+      const ilk = Math.max(ns.getLastRow(), 1) + 1;
+      setTexts_(ns.getRange(ilk, 1, yeni.length, 8), yeni);
+      satirSabitle_(ns, ilk, yeni.length);
+    }
     const sonNot = notlar.length ? String(notlar[0].metin || '').slice(0, 200) : '';
+    const durum = String(v.durum || '');
+    const durumAd = (durumlar_().filter(function (d) { return d.emoji === durum; })[0] || {}).ad || '';
     yazSatir_(sh, bulSatir_(sh, a.code, 10, id), [a.code, a.name, String(v.ad || '').slice(0, 100), String(v.soyad || '').slice(0, 100),
-      String(v.tel || '').slice(0, 40), String(v.emoji || '🐟').slice(0, 8), yerelSaat_(v.eklendi), String(notlar.length), sonNot, id]);
+      String(v.tel || '').slice(0, 40), String(v.emoji || '🐟').slice(0, 8), yerelSaat_(v.eklendi), String(notlar.length), sonNot, id,
+      durum ? (durum + ' ' + durumAd).trim() : '', String(egitimler.length), egitimler.length ? String(egitimler[0].konu || '').slice(0, 200) : '']);
     return { ok: true };
   }
   return { ok: false, error: 'bad_request' };
@@ -475,6 +538,36 @@ function bulSatir_(sh, code, anahtarSutun, deger) {
 function yazSatir_(sh, row, degerler) {
   const r = row || Math.max(sh.getLastRow(), 1) + 1;
   setTexts_(sh.getRange(r, 1, 1, degerler.length), [degerler]);
+  satirSabitle_(sh, r, 1);
+}
+
+/** Uzun / çok satırlı yazı satırı büyütmesin: hücreyi kırp, satır yüksekliğini sabitle (tam metin hücreye tıklayınca görünür). */
+function satirSabitle_(sh, ilk, sayi) {
+  try {
+    sh.getRange(ilk, 1, sayi, sh.getMaxColumns()).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setVerticalAlignment('top');
+    sh.setRowHeightsForced(ilk, sayi, SATIR_YUK);
+  } catch (e) {}
+}
+
+/** Kurulumda bir kez: kişilerin yazdığı sayfaları düzenler (satırlar küçük, iç sütunlar gizli). */
+function gorunumDuzenle_() {
+  const ayar = [
+    // [sayfa, geniş sütunlar, gizlenecek ilk sütun, gizlenecek sütun sayısı]
+    [S_GUNLUK, [[4, 420]], 7, PARCA_SAYI],
+    [S_ENOT, [[3, 220], [6, 420]], 8, 2 + PARCA_SAYI],
+    [S_BALIK, [[9, 300], [11, 200], [13, 220]], 10, 1],
+    [S_BNOT, [[5, 420]], 6, 2],
+    [S_EDU, [[6, 420]], 0, 0],
+  ];
+  ayar.forEach(function (x) {
+    const sh = findSheet_(x[0]);
+    if (!sh) return;
+    try {
+      x[1].forEach(function (g) { sh.setColumnWidth(g[0], g[1]); });
+      if (x[3]) sh.hideColumns(x[2], x[3]);
+      if (sh.getLastRow() >= 2) satirSabitle_(sh, 2, sh.getLastRow() - 1);
+    } catch (e) {}
+  });
 }
 
 /** Biçimli metni (HTML) hücrelere böler; her zaman PARCA_SAYI hücre döner (kalanlar boş). */
@@ -508,6 +601,12 @@ function isoSaat_(s) {
 const AYAR_ANAHTAR = 'Gemini API anahtarı';
 const AYAR_KIMLER = 'Gemini dikte kullananlar';
 const AYAR_MODEL = 'Gemini modeli (isteğe bağlı)';
+
+function durumlariDoldur_(sh) {
+  setTexts_(sh.getRange(2, 1, 4, 2), [['🟠', 'Geldi, gelecek'], ['🟡', 'Gelmedi, kontrol edilecek, aranmalı'], ['🔵', 'Bu ay dahil olamayacak'], ['🔴', 'Katılmak istemiyor']]);
+  try { sh.setColumnWidth(2, 360); } catch (e) {}
+  return 4;
+}
 
 function ayarlariDoldur_(sh) {
   setTexts_(sh.getRange(2, 1, 3, 3), [
@@ -733,6 +832,7 @@ function addFail_() {
 /** Bir kez elle çalıştırabilirsiniz (Çalıştır ▸ kurulum); adresi tarayıcıda açmak da aynı işi yapar. */
 function kurulum() {
   ensureSheets_();
+  gorunumDuzenle_();
 }
 
 function ensureSheets_() {
@@ -751,8 +851,9 @@ function ensureSheets_() {
     [S_CRASH, ['Tarih-saat', 'Cihaz', 'Giriş no', 'Ad', 'Sürüm', 'Model', 'Rapor'], null, false, null],
     [S_GUNLUK, ['Giriş no', 'Ad Soyad', 'Tarih', 'Günlük', 'Kelime', 'Son değişiklik', 'Biçimli metin (uygulama kullanır) →'], null, true, null],
     [S_ENOT, ['Giriş no', 'Ad Soyad', 'Eğitim', 'Eğitim tarihi', 'Saat', 'Not', 'Son değişiklik', 'Anahtar (uygulama)', 'Bilgi (uygulama)', 'Biçimli metin (uygulama kullanır) →'], null, true, null],
-    [S_BALIK, ['Giriş no', 'Ad Soyad', 'Balık adı', 'Balık soyadı', 'Telefon', 'Balık', 'Eklendi', 'Not sayısı', 'Son not', 'Kimlik (uygulama)'], null, true, null],
-    [S_BNOT, ['Giriş no', 'Ad Soyad', 'Balık', 'Tarih-saat', 'Not', 'Balık kimliği (uygulama)', 'Not kimliği (uygulama)'], null, true, null],
+    [S_BALIK, ['Giriş no', 'Ad Soyad', 'Balık adı', 'Balık soyadı', 'Telefon', 'Balık', 'Eklendi', 'Not sayısı', 'Son not', 'Kimlik (uygulama)', 'Durum', 'Eğitim sayısı', 'Son eğitim'], null, true, null],
+    [S_BNOT, ['Giriş no', 'Ad Soyad', 'Balık', 'Tarih-saat', 'Not', 'Balık kimliği (uygulama)', 'Not kimliği (uygulama)', 'Tür (Not / Eğitim)'], null, true, null],
+    [S_DURUM, ['Renk', 'Anlamı (raporun altında yazar)'], null, false, durumlariDoldur_],
     [S_AYAR, ['Ayar', 'Değer', 'Açıklama'], null, false, ayarlariDoldur_],
   ];
   defs.forEach(function (d) {

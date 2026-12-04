@@ -401,6 +401,14 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun checkUpdate(id: String) { io.execute { cevap(id, Updater.denetle()) } }
         @JavascriptInterface fun installUpdate(url: String) { ui.post { Updater.indir(this@MainActivity, io, url) } }
         @JavascriptInterface fun exitApp() { ui.post { finish() } }
+        @JavascriptInterface fun shareText(t: String) {
+            ui.post {
+                try {
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Raporu paylaş"))
+                } catch (_: Throwable) {
+                }
+            }
+        }
         @JavascriptInterface fun copy(t: String) {
             ui.post { (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Yaşam Ağacı", t)) }
         }

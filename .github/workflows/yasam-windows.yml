@@ -34,6 +34,8 @@ jobs:
         run: python3 test/fleurs.py 14 test/fleurs
       - name: Yaziya cevir ve hata oranini olc
         run: node test/kalite.js test/fleurs
+      - name: Model ikinci acilista yeniden inmiyor mu
+        run: node test/onbellek.js
 
   build:
     runs-on: windows-latest
@@ -94,6 +96,17 @@ jobs:
             gh release create "$tag" dist/YasamAgaci-Kurulum.exe --title "Yasam Agaci Windows (son surum)" --notes "Otomatik derleme" --target "${GITHUB_SHA}" --latest=false
           fi
           gh release edit "$tag" --draft=false --notes "Otomatik derleme: ${GITHUB_SHA}" --latest=false
+          # Küçük arayüz paketi: kurulu uygulamalar bunu indirip yeniden açılınca kullanır
+          node -e "
+            const fs=require('fs'),path=require('path');
+            const kopru=JSON.parse(fs.readFileSync('kopru.json','utf8')).kopru;
+            const d={}; for (const f of fs.readdirSync('web')) if (fs.statSync(path.join('web',f)).isFile()) d[f]=fs.readFileSync(path.join('web',f),'utf8');
+            const kod=Number(process.env.GITHUB_RUN_NUMBER);
+            fs.writeFileSync('web-paket.json', JSON.stringify({kod,kopru,dosyalar:d}));
+            fs.writeFileSync('web-surum.json', JSON.stringify({kod,kopru}));
+            console.log('arayüz paketi', Object.keys(d).length, 'dosya', fs.statSync('web-paket.json').size, 'bayt');"
+          gh release upload "$tag" web-paket.json --clobber
+          gh release upload "$tag" web-surum.json --clobber
           printf '{"code":%d,"name":"2.%s","exe":"https://github.com/%s/releases/download/yasam-windows/YasamAgaci-Kurulum.exe"}\n' \
             "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" "$GITHUB_REPOSITORY" > version.json
           cat version.json

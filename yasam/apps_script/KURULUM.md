@@ -33,3 +33,12 @@ Biçimli metin (renk, vurgu) sağdaki "Biçimli metin" sütunlarında durur; o s
 - **Gemini modeli** — boş bırakın (en uygun Flash model kendiliğinden seçilir).
 
 Listede olmayanlar bilgisayardaki modeli kullanır (ilk seferde ~800 MB iner).
+
+## Balıklar
+- **Balık Durumları** — A: renk (🟠 🟡 🔵 🔴), B: anlamı. Raporun altındaki açıklama buradan gelir; yeni renk için satır ekleyin.
+- **Kişiler C (Grup)** — aynı grubu yazanlar birbirinin balıklarını "Grubum"da görür ve grup raporu alır.
+  Rapor başlığı grup adıdır (ör. `İstanbul. Takım 2. GRUP 2`).
+
+## Görünüm
+Kod güncellendikten sonra **kurulum**'u bir kez çalıştırın: kişilerin yazdığı sayfalarda uzun yazılar satırı
+büyütmez (hücre kırpılır, tam metin hücreye tıklayınca görünür) ve uygulamanın iç sütunları gizlenir.

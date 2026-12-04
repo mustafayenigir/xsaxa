@@ -239,3 +239,17 @@ input[type="range"] { width: 100%; accent-color: var(--ana); }
 .ara-satir { display: flex; gap: 8px; align-items: center; }
 .ara-satir .girdi { flex: 1; }
 .cevrimdisi { text-align: center; font-size: .8rem; color: var(--soluk); margin: -4px 0 10px; }
+.cipler { display: flex; gap: 8px; overflow-x: auto; margin: 12px 0 0; padding-bottom: 2px; scrollbar-width: none; }
+.cipler::-webkit-scrollbar { display: none; }
+.cip-d { flex: none; border: 1.5px solid var(--cizgi); background: var(--yuzey); border-radius: 99px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
+.cip-d.secili { border-color: var(--ana); background: var(--ana-acik); color: var(--ana); }
+.balik-oge .emoji { position: relative; }
+.durum-nokta { position: absolute; right: -4px; bottom: -4px; font-size: 1rem; line-height: 1; }
+.uye-baslik { font-weight: 800; margin: 18px 4px 8px; font-size: 1.02rem; }
+.rapor-kutu { white-space: pre-wrap; word-wrap: break-word; background: var(--arka); border: 1px solid var(--cizgi); border-radius: 12px; padding: 12px; max-height: 50vh; overflow: auto; font-family: inherit; font-size: .9rem; margin: 10px 0 0; }
+.durum-sec { display: flex; flex-direction: column; gap: 8px; }
+.durum-sec button { display: flex; align-items: center; gap: 10px; text-align: left; border: 1.5px solid var(--cizgi); background: var(--yuzey); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.durum-sec button .e { font-size: 1.3rem; }
+.durum-sec button.secili { border-color: var(--ana); background: var(--ana-acik); font-weight: 700; }
+.seviye { margin: 12px auto 4px; max-width: 280px; }
+.seviye small { display: block; margin-top: 4px; }
