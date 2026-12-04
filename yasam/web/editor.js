@@ -44,8 +44,8 @@ var Editor = (function () {
   /** Excel'e gönderim durumu: açık düzenleyicide gösterilir. */
   function esitlemeDurumu(anahtar, d) {
     if (!acikDurum || acikDurum.anahtar !== anahtar) return;
-    acikDurum.yaz(d === 'tamam' ? '☁️ Excel\'e kaydedildi' : d === 'hata' ? '📴 İnternet yok; bağlanınca Excel\'e gönderilecek' :
-      d === 'eski' ? '⚠️ Excel kodu güncel değil; düzelince gönderilecek' : '✓ Kaydedildi');
+    acikDurum.yaz(d === 'tamam' ? '☁️ Kaydedildi' : d === 'hata' ? '📴 İnternet yok; bağlanınca kaydedilecek' :
+      d === 'eski' ? '⚠️ Şu an gönderilemiyor; düzelince kaydedilecek' : '✓ Kaydedildi');
   }
   function duzMetin(html, uzunluk) {
     var d = el('div');
@@ -335,16 +335,6 @@ var Editor = (function () {
         UI.pencere('🎙 Dikte', ic, [
           { metin: 'Mikrofon', tik: function () { dikteBaslat('mikrofon'); } },
           { metin: 'Bilgisayar sesi (Zoom)', sinif: 'ana', tik: function () { dikteBaslat('sistem'); } },
-        ]);
-        return;
-      }
-      if (P.tur === 'android') {
-        var ia = el('div');
-        ia.appendChild(el('p', '', 'Mikrofon: telefonun duyduğunu yazar (Zoom başka cihazda açıkken).'));
-        ia.appendChild(el('p', 'soluk', 'Telefonun sesi (deneme): Zoom bu telefondayken, kulaklıkta duyulan sesi 15 saniyede bir yakalamayı dener ve ses gelip gelmediğini söyler. Henüz yazıya çevirmez.'));
-        UI.pencere('🎙 Dikte', ia, [
-          { metin: 'Telefonun sesi (deneme)', tik: function () { dikteBaslat('sistem'); } },
-          { metin: 'Mikrofon', sinif: 'ana', tik: function () { dikteBaslat('mikrofon'); } },
         ]);
         return;
       }

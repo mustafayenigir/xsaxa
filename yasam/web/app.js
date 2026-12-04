@@ -201,7 +201,7 @@
   $('k-parmak').addEventListener('click', parmakIleGir);
   $('k-alt').addEventListener('click', function () {
     if (adim === 'gir') {
-      UI.onay('Bu cihazdan çıkış yapılsın mı? Başka giriş numarasıyla girebilirsiniz. (Günlük, notlar ve balıklarınız Excel\'de saklı; aynı numarayla girince geri gelir.)', 'Çıkış yap').then(function (e) {
+      UI.onay('Bu cihazdan çıkış yapılsın mı? Başka giriş numarasıyla girebilirsiniz. (Günlük, notlar ve balıklarınız hesabınızda saklı; aynı numarayla girince geri gelir.)', 'Çıkış yap').then(function (e) {
         if (!e) return;
         sifirla(); adimGoster('kod');
       });
@@ -381,7 +381,7 @@
           if (x.sil) delete o[ad]; else o[ad] = 1;
           self.onayYaz(o);
           Editor.esitlemeDurumu(ad, q2[ad] ? 'bekliyor' : 'tamam');
-          if (elle && !Object.keys(q2).length) { tost('Excel\'e gönderildi ✓'); yenidenCiz(); }
+          if (elle && !Object.keys(q2).length) { tost('Gönderildi ✓'); yenidenCiz(); }
           self.planla(100);
           return;
         }
@@ -394,7 +394,7 @@
             } else if (s && s.error === 'bad_request') {
               self.eskiSunucuOldu();
               Editor.esitlemeDurumu(ad, 'eski');
-              if (elle) tost('Excel kodu güncel değil; yönetim "Yeni sürüm" dağıtmalı.', 4000);
+              if (elle) tost('Şu an gönderilemiyor; yazdıklarınız kaybolmaz.', 4000);
               self.planla(120000);
             } else self.planla(30000);
           });
@@ -473,8 +473,8 @@
     if (!Esitle.eskiSunucu) return;
     var af = el('div', 'afis');
     af.appendChild(el('span', '', '⚠️'));
-    af.appendChild(el('div', 'metin', 'Günlük, notlar ve balıklar şu an Excel\'e yazılamıyor: Excel\'in Apps Script kodu güncel değil. ' +
-      'Yönetim: Apps Script\'te Dağıt → Dağıtımları yönet → Düzenle → Sürüm: Yeni sürüm → Dağıt. Yazdıklarınız kaybolmaz; düzelince kendiliğinden gönderilir.'));
+    af.appendChild(el('div', 'metin', 'Günlük, notlar ve balıklar şu an kaydedilemiyor; yazdıklarınız kaybolmaz, düzelince kendiliğinden gönderilir. ' +
+      '(Yönetim için: Apps Script\'te Dağıt → Dağıtımları yönet → Düzenle → Yeni sürüm → Dağıt.)'));
     k.appendChild(af);
   }
 
@@ -1191,15 +1191,15 @@
       var g4 = grup(k, 'Notlarım');
       g4.appendChild(satir('📝', 'Eğitim notlarım', egitimNotlari().length + ' not', UI.dugme('Aç', 'kucuk', function () { git('notlar'); })));
       var bek = Object.keys(Esitle.kuyruk()).length;
-      g4.appendChild(satir('☁️', 'Excel', Esitle.eskiSunucu ? bek + ' kayıt bekliyor: Excel kodu güncel değil (yönetim "Yeni sürüm" dağıtmalı)' :
-        bek ? bek + ' kayıt gönderilmeyi bekliyor (internet gelince gider)' : 'Günlük, notlar ve balıklar Excel\'e kaydediliyor ✓',
-        bek ? UI.dugme('Şimdi gönder', 'kucuk', function () { Esitle.gonder(true); }) : null));
+      // Yalnızca gönderilmeyi bekleyen kayıt varsa görünür
+      if (bek) g4.appendChild(satir('⏳', 'Gönderilmeyi bekleyen', bek + ' kayıt (internet gelince kendiliğinden gider)',
+        UI.dugme('Şimdi gönder', 'kucuk', function () { Esitle.gonder(true); })));
 
       var g5 = grup(k, 'Uygulama');
       var gu = UI.dugme('Denetle', 'kucuk', function () { guncellemeyeBak(true); });
       g5.appendChild(satir('⬆️', 'Güncellemeleri denetle', 'Sürüm ' + P.surum(), gu));
       var cik = UI.dugme('Başka giriş numarasıyla gir', 'tehlike genis', function () {
-        UI.onay('Bu cihazdan çıkış yapılsın mı? (Günlük, notlar ve balıklarınız Excel\'de saklı; aynı numarayla girince geri gelir.)', 'Çıkış yap', 'Vazgeç', true).then(function (e) {
+        UI.onay('Bu cihazdan çıkış yapılsın mı? (Günlük, notlar ve balıklarınız hesabınızda saklı; aynı numarayla girince geri gelir.)', 'Çıkış yap', 'Vazgeç', true).then(function (e) {
           if (!e) return; sifirla(); kilitli = true; adimGoster('kod');
         });
       });
