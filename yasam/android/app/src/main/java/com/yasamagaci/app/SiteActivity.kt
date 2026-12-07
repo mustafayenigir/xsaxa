@@ -6,9 +6,12 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -17,7 +20,8 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import android.widget.PopupMenu
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -148,6 +152,8 @@ class SiteActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
+                    siyahMod -> siyahKapat()
+                    ::panel.isInitialized && panel.visibility == View.VISIBLE -> panelKapat()
                     tamEkranView != null -> web.webChromeClient?.onHideCustomView()
                     web.canGoBack() -> web.goBack()
                     else -> finish()
@@ -159,34 +165,118 @@ class SiteActivity : AppCompatActivity() {
         if (!googleModu) AudioKeepAliveService.baslat(this)
     }
 
-    /** Sürüklenebilir yarı saydam düğme: Geri, Yenile, Kapat. */
+    /** iPhone AssistiveTouch gibi yüzen düğme: dokununca küçük panel, çift dokununca siyah ekran. */
+    private lateinit var dugme: AssistiveTouchView
+    private lateinit var panel: LinearLayout
+    private lateinit var perde: View
+    private lateinit var siyah: View
+    private var siyahMod = false
+
     private fun yuzenDugme() {
-        val d = (52 * resources.displayMetrics.density).toInt()
-        val b = AssistiveTouchView(this).apply {
-            setImageResource(R.drawable.ic_yuzen)
-            setBackgroundResource(R.drawable.bg_yuzen)
-            val p = (12 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
+        val dp = resources.displayMetrics.density
+        val ayar = getSharedPreferences("yuzen", MODE_PRIVATE)
+
+        perde = View(this).apply { visibility = View.GONE; isClickable = true; setOnClickListener { panelKapat() } }
+        kok.addView(perde, FrameLayout.LayoutParams(-1, -1))
+
+        panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_panel)
+            elevation = 8 * dp
+            val p = (6 * dp).toInt(); setPadding(p, p, p, p)
+            visibility = View.GONE
+        }
+        fun oge(ikon: Int, yazi: String, is_: () -> Unit) {
+            val t = TextView(this).apply {
+                text = yazi
+                setTextColor(Color.WHITE)
+                textSize = 16f
+                gravity = Gravity.CENTER_VERTICAL
+                val y = (12 * dp).toInt(); val x = (14 * dp).toInt()
+                setPadding(x, y, (22 * dp).toInt(), y)
+                compoundDrawablePadding = (14 * dp).toInt()
+                if (ikon != 0) setCompoundDrawablesRelativeWithIntrinsicBounds(ikon, 0, 0, 0)
+                val tv = android.util.TypedValue()
+                theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+                setBackgroundResource(tv.resourceId)
+                setOnClickListener { panelKapat(); is_() }
+            }
+            panel.addView(t, LinearLayout.LayoutParams(-2, -2))
+        }
+        oge(R.drawable.ic_settings_light, "Ana Sayfa (uygulamaya dön)") { finish() }
+        oge(0, "◀   Geri") { onBackPressedDispatcher.onBackPressed() }
+        oge(0, "⟳   Yenile") { web.reload() }
+        oge(R.drawable.ic_power, "Siyah ekran") { siyahAc() }
+        kok.addView(panel, FrameLayout.LayoutParams(-2, -2))
+
+        val d = (56 * dp).toInt()
+        dugme = AssistiveTouchView(this).apply {
+            setImageResource(R.drawable.ic_assistive)
+            scaleType = android.widget.ImageView.ScaleType.FIT_XY
             contentDescription = "Menü"
         }
-        kok.addView(b, FrameLayout.LayoutParams(d, d))
-        b.post { b.restore(1, 0.75f) }
-        b.onSingleTap = {
-            val m = PopupMenu(this, b)
-            m.menu.add(0, 1, 0, "◀  Geri")
-            m.menu.add(0, 2, 1, "⟳  Yenile")
-            m.menu.add(0, 3, 2, "✕  Kapat (uygulamaya dön)")
-            m.setOnMenuItemClickListener {
-                when (it.itemId) {
-                    1 -> onBackPressedDispatcher.onBackPressed()
-                    2 -> web.reload()
-                    3 -> finish()
-                }
-                true
-            }
-            m.show()
+        kok.addView(dugme, FrameLayout.LayoutParams(d, d, Gravity.TOP or Gravity.START))
+        dugme.post { dugme.restore(ayar.getInt("taraf", 1), ayar.getFloat("y", 0.7f)) }
+        dugme.onSingleTap = { if (panel.visibility == View.VISIBLE) panelKapat() else panelAc() }
+        dugme.onDoubleTap = { panelKapat(); siyahAc() }
+        dugme.onDragStart = { panelKapat() }
+        dugme.onPositionChanged = { taraf, y -> ayar.edit().putInt("taraf", taraf).putFloat("y", y).apply() }
+        kok.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
+            if ((r - l) != (or_ - ol) || (b - t) != (ob - ot)) { dugme.applyPosition(); panelKapat() }
         }
-        b.onDoubleTap = { finish() }
+
+        // Siyah ekran: ses sürer, ekran kararır; çift dokununca geri gelir
+        siyah = View(this).apply { setBackgroundColor(Color.BLACK); visibility = View.GONE; isClickable = true; isFocusable = true }
+        val algila = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean = true
+            override fun onDoubleTap(e: MotionEvent): Boolean { siyahKapat(); return true }
+        })
+        siyah.setOnTouchListener { _, ev -> algila.onTouchEvent(ev); true }
+        kok.addView(siyah, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun panelAc() {
+        val dp = resources.displayMetrics.density
+        val bosluk = 8 * dp
+        panel.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val pw = panel.measuredWidth.toFloat(); val ph = panel.measuredHeight.toFloat()
+        var px = if (dugme.side == 1) dugme.x - pw - bosluk else dugme.x + dugme.width + bosluk
+        var py = dugme.y + dugme.height / 2f - ph / 2f
+        px = px.coerceIn(bosluk, (kok.width - pw - bosluk).coerceAtLeast(bosluk))
+        py = py.coerceIn(bosluk, (kok.height - ph - bosluk).coerceAtLeast(bosluk))
+        panel.x = px; panel.y = py
+        perde.visibility = View.VISIBLE
+        panel.visibility = View.VISIBLE
+        panel.bringToFront(); dugme.bringToFront()
+    }
+
+    private fun panelKapat() {
+        if (!::panel.isInitialized) return
+        panel.visibility = View.GONE
+        perde.visibility = View.GONE
+    }
+
+    private fun siyahAc() {
+        if (siyahMod) return
+        siyahMod = true
+        siyah.visibility = View.VISIBLE
+        siyah.bringToFront()
+        dugme.visibility = View.GONE
+        window.attributes = window.attributes.also { it.screenBrightness = 0f }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowInsetsControllerCompat(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
+        Toast.makeText(this, "Siyah ekran: ses sürer. Geri gelmek için iki kez dokunun.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun siyahKapat() {
+        if (!siyahMod) return
+        siyahMod = false
+        siyah.visibility = View.GONE
+        dugme.visibility = View.VISIBLE
+        dugme.post { dugme.applyPosition() }
+        window.attributes = window.attributes.also { it.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (googleModu) WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
     }
 
     private fun disariAc(u: Uri) {
