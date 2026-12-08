@@ -1,5 +1,5 @@
 /**
- * EZBER ATÖLYESİ — Google Apps Script sunucu kodu
+ * EZBER SİTESİ — Google Apps Script sunucu kodu
  * ------------------------------------------------------------------------------------
  * Blogger teması (ezber/blogger-tema.xml) bu betikle konuşur. Kurulum: ezber/KURULUM.md
  *
@@ -8,27 +8,35 @@
  *  SİZİN DOLDURDUKLARINIZ (1. satır başlıktır, bilgiler 2. satırdan başlar)
  *  1. "Kullanıcılar"  A: Kullanıcı adı | B: Şifre | C: Ad Soyad (isteğe bağlı) | D: Durum (boş/Aktif = girer, Pasif = giremez)
  *  2. "Yöneticiler"   A: Yönetici kullanıcı adı | B: Yönetici şifre | C: Ad Soyad (isteğe bağlı)
- *  3. "Metinler"      A: Başlık | B: Metin (ham metin ya da soru) | C: Boşluklar ya da cevap | D: Puan
- *                     E: Tür (Boşluk / Soru) | F: Konumlar | G: Kimlik | H: Eklenme   (E–H'yi site yazar)
- *       - Boşluk doldurma: C'deki boşluklar " | " ile ayrılır → "Ankara | 1923 | Cumhuriyet".
- *         D = boşluk başına puan.
- *       - Soru: B soru, C cevap. Birden fazla cevap kabul edilecekse " | " ile ayırın (ilki asıl cevap).
- *         D = sorunun puanı.
- *       - Satırı elle de ekleyebilirsiniz: A, B, C, D yeterli. E boşsa tür kendiliğinden anlaşılır
- *         (C'deki her parça B'de geçiyorsa boşluk doldurma, geçmiyorsa soru).
+ *  3. "Metinler"      A: Tarih | B: Günün başlığı | C: Bölüm başlığı | D: Metin / Soru / Paragraf
+ *                     E: Boşluklar / Cevap / Paragrafın başlığı | F: Puan
+ *                     G: Tür (Boşluk / Soru / Başlıklandırma) | H: Konumlar | I: Kimlik | J: Eklenme  (G–J'yi site yazar)
+ *       - Tarih (A): içeriğin günü, ör. 08.12.2026. Site içerikleri günlere ayırır; o güne girince
+ *         bölümler sırayla görünür. Aynı güne ait alt alta satırlarda A boş kalabilir: üstteki tarih geçerlidir.
+ *       - Günün başlığı (B): o tarihin başlığı. Günün herhangi bir satırına bir kez yazmanız yeter.
+ *       - Bölüm başlığı (C): günün içindeki başlıklar, ör. "1. Boşluk Doldurma", "2. Başlıklandırma".
+ *         Baştaki sayı sırayı belirler. Boşsa aynı gündeki üst satırın bölümü geçerlidir.
+ *       - Boşluk doldurma: D metin; E'deki boşluklar " | " ile ayrılır → "Ankara | 1923". F = boşluk başına puan.
+ *       - Soru: D soru, E cevap (birden fazla kabul edilecekse " | " ile ayırın; ilki asıl cevap). F = soru puanı.
+ *       - Başlıklandırma: D paragraf, E o paragrafın başlığı (alternatifler " | " ile). F = puan.
+ *       - Satırı elle de ekleyebilirsiniz: A–F yeterli. G boşsa tür kendiliğinden anlaşılır: bölüm adında
+ *         "başlık" geçiyorsa başlıklandırma; E'deki her parça D'de geçiyorsa boşluk doldurma; değilse soru.
+ *       - Eski düzendeki sayfa (A: Başlık, B: Metin, C: Boşluklar, D: Puan) ilk açılışta kendiliğinden
+ *         yeni düzene geçer: başa "Tarih" ve "Günün Başlığı" sütunları eklenir, eski başlıklar bölüm olur.
  *
  *  SİTENİN DOLDURDUKLARI (okuyabilirsiniz; elle değiştirmeyin)
  *  4. "Puanlar"   A: Kullanıcı | B: Ad | C: Toplam puan | D: Çözüm | E: Doğru | F: Yanlış | G: Seri
  *                 H: En iyi seri | I: Son etkinlik | J: İlerleme (otomatik)
- *  5. "Kayıtlar"  A: Tarih | B: Kullanıcı | C: Ad | D: Metin | E: Kimlik | F: Mod | G: Doğru | H: Toplam
- *                 I: Başarı % | J: Kazanılan puan | K: Çarpan | L: Süre (sn) | M: Toplam puan | N: Cevaplar
+ *  5. "Kayıtlar"  A: Tarih | B: Kullanıcı | C: Ad | D: İçerik (gün · bölüm · metnin başı) | E: Kimlik | F: Mod
+ *                 G: Doğru | H: Toplam | I: Başarı % | J: Kazanılan puan | K: Çarpan | L: Süre (sn)
+ *                 M: Toplam puan | N: Cevaplar
  *
  * Şifreler açık yazılır (siz verirsiniz, siz değiştirirsiniz). Şifre değişince eski oturumlar kapanır.
  * Başında 0 olan şifreleri (ör. 0123) hücreye '0123 diye, başına kesme işaretiyle yazın.
  */
 
 // ======================= AYARLAR (isterseniz değiştirin) =======================
-const SURUM = '1.0.0';
+const SURUM = '1.1.0';
 
 // Betik E-Tablonun içinden (Uzantılar ▸ Apps Script) açıldıysa boş bırakın.
 // Ayrı bir betikse E-Tablonun adresindeki /d/ ile /edit arasındaki kimliği yazın.
@@ -75,9 +83,10 @@ const TANIMLAR = {
     basliklar: ['Yönetici Kullanıcı Adı', 'Yönetici Şifre', 'Ad Soyad (isteğe bağlı)']
   },
   metin: {
-    ad: SAYFA_METIN, sira: 2, metinSutunlari: 'A:G',
+    ad: SAYFA_METIN, sira: 2, metinSutunlari: ['A:E', 'G:I'],
     takma: ['metinler', 'metin', 'sorular', 'icerikler', 'paragraflar', 'texts'],
-    basliklar: ['Başlık', 'Metin / Soru', 'Boşluklar / Cevap', 'Puan (boşluk ya da soru başına)', 'Tür (Boşluk / Soru)', 'Konumlar (otomatik)', 'Kimlik (otomatik)', 'Eklenme']
+    basliklar: ['Tarih', 'Günün Başlığı', 'Bölüm Başlığı', 'Metin / Soru / Paragraf', 'Boşluklar / Cevap / Paragrafın Başlığı',
+      'Puan (boşluk ya da soru başına)', 'Tür (Boşluk / Soru / Başlıklandırma)', 'Konumlar (otomatik)', 'Kimlik (otomatik)', 'Eklenme']
   },
   puan: {
     ad: SAYFA_PUAN,
@@ -87,11 +96,18 @@ const TANIMLAR = {
   kayit: {
     ad: SAYFA_KAYIT,
     takma: ['kayitlar', 'kayit', 'gecmis', 'loglar'],
-    basliklar: ['Tarih', 'Kullanıcı', 'Ad', 'Metin', 'Kimlik', 'Mod', 'Doğru', 'Toplam', 'Başarı %', 'Kazanılan Puan', 'Çarpan', 'Süre (sn)', 'Toplam Puan', 'Cevaplar']
+    basliklar: ['Tarih', 'Kullanıcı', 'Ad', 'İçerik', 'Kimlik', 'Mod', 'Doğru', 'Toplam', 'Başarı %', 'Kazanılan Puan', 'Çarpan', 'Süre (sn)', 'Toplam Puan', 'Cevaplar']
   }
 };
 
 const MOD_ADI = { yazma: 'Yazarak', surukle: 'Sürükle-Bırak' };
+const TUR_ADI = { bosluk: 'Boşluk', soru: 'Soru', baslik: 'Başlıklandırma' };
+// Bölüm başlığı (C) boşsa: baştaki sayı, gün sayfasındaki sırayı belirler
+const VARSAYILAN_BOLUM = { bosluk: '1. Boşluk Doldurma', soru: '1. Soru-Cevap', baslik: '2. Başlıklandırma' };
+const METIN_SUTUN = 10; // A–J
+
+let KILIT_BENDE = false;              // bu çalıştırma yazma kilidini tutuyor mu
+let METIN_DUZENI_DENETLENDI = false;  // eski sütun düzeni bu çalıştırmada denetlendi mi
 
 // ------------------------------------------------------------------ giriş noktaları
 
@@ -124,12 +140,13 @@ function doPost(e) {
   const kilit = SADECE_OKUMA[islem] ? null : LockService.getScriptLock();
   let kilitli = false;
   try {
-    if (kilit) { kilit.waitLock(25000); kilitli = true; }
+    if (kilit) { kilit.waitLock(25000); kilitli = true; KILIT_BENDE = true; }
     return json_(yonlendir_(islem, b));
   } catch (err) {
     if (err && err.ezber) return json_(err.ezber);
     return json_(hata_('sunucu', hataMetni_(err)));
   } finally {
+    KILIT_BENDE = false;
     if (kilitli) kilit.releaseLock();
   }
 }
@@ -283,30 +300,74 @@ function istemciAyarlari_() {
   };
 }
 
-/** Cevapları denetler, puanı hesaplar, "Puanlar" ve "Kayıtlar" sayfalarına yazar. */
+/**
+ * Cevapları denetler, puanı hesaplar, "Puanlar" ve "Kayıtlar" sayfalarına yazar.
+ * Tek içerik: { id, mod, cevaplar, ipuclari, sure }. Günün tamamı: { parcalar: [ {id, mod, cevaplar, …}, … ] }.
+ */
 function kontrol_(b) {
   const o = oturum_(b);
-  const m = metinleriOku_().filter(function (x) { return x.id === String(b.id || ''); })[0];
-  if (!m || !kullanilabilirMi_(m)) return hata_('bulunamadi', 'Bu metin artık yok. Liste yenileniyor.');
-  const mod = b.mod === 'surukle' ? 'surukle' : 'yazma';
-  const verilen = (Array.isArray(b.cevaplar) ? b.cevaplar : []).slice(0, 2000).map(function (x) {
-    return String(x === null || x === undefined ? '' : x).slice(0, 1000);
+  const tekli = !Array.isArray(b.parcalar);
+  const istekler = tekli ? [b] : b.parcalar.slice(0, 300);
+  if (!istekler.length) return hata_('eksik', 'Kontrol edilecek cevap yok.');
+  const sozluk = {};
+  metinleriOku_().forEach(function (m) { sozluk[m.id] = m; });
+
+  const durum = { o: o, simdi: Date.now(), p: null, kayitlar: [] };
+  let t = null, sira = -1;
+  if (o.rol === 'katilimci') {
+    t = puanTablosu_();
+    sira = profilSirasi_(t.satirlar, o.kullanici);
+    durum.p = sira >= 0 ? profilOku_(t.satirlar[sira]) : bosProfil_(o);
+    durum.p.ad = o.kisi.ad || '';
+  }
+  const yanitlar = istekler.map(function (x) {
+    x = x && typeof x === 'object' ? x : {};
+    const m = sozluk[String(x.id || '')];
+    if (!m || !kullanilabilirMi_(m)) {
+      return { ok: false, id: String(x.id || ''), hata: 'bulunamadi', mesaj: 'Bu içerik artık yok. Liste yenileniyor.' };
+    }
+    return tekKontrol_(m, x, durum);
+  });
+  if (durum.p && durum.kayitlar.length) {
+    profilYaz_(t.sh, sira >= 0 ? sira + 2 : 0, o.kullanici, durum.p);
+    const sh = sayfa_('kayit');
+    sh.getRange(sh.getLastRow() + 1, 1, durum.kayitlar.length, durum.kayitlar[0].length).setValues(durum.kayitlar);
+  }
+  const profil = durum.p ? profilOzet_(durum.p, false) : null;
+  if (tekli) {
+    const y = yanitlar[0];
+    if (!y.ok) return hata_(y.hata, y.mesaj);
+    if (profil) y.profil = profil;
+    return y;
+  }
+  return {
+    ok: true, parcalar: yanitlar, profil: profil, kaydedildi: !!durum.p,
+    kazanilan: yanitlar.reduce(function (s, y) { return s + (y.ok ? Number(y.kazanilan) || 0 : 0); }, 0)
+  };
+}
+
+function tekKontrol_(m, x, durum) {
+  const o = durum.o;
+  const mod = x.mod === 'surukle' ? 'surukle' : 'yazma';
+  const verilen = (Array.isArray(x.cevaplar) ? x.cevaplar : []).slice(0, 2000).map(function (v) {
+    return String(v === null || v === undefined ? '' : v).slice(0, 1000);
   });
   const ipuclari = {};
-  (Array.isArray(b.ipuclari) ? b.ipuclari : []).forEach(function (i) { ipuclari[Number(i)] = true; });
+  (Array.isArray(x.ipuclari) ? x.ipuclari : []).forEach(function (i) { ipuclari[Number(i)] = true; });
 
   const d = degerlendir_(m, mod, verilen, ipuclari);
   const tam = d.toplam > 0 && d.dogru === d.toplam;
   const yuzde = d.toplam ? Math.round(d.dogru * 100 / d.toplam) : 0;
   const modCarpani = MOD_CARPANI[mod] || 1;
   const etkin = d.hamPuan * modCarpani;
-  const sure = Math.max(0, Math.min(86400, Math.round(Number(b.sure) || 0)));
+  const sure = Math.max(0, Math.min(86400, Math.round(Number(x.sure) || 0)));
   const yanit = {
-    ok: true, sonuclar: d.sonuclar, dogruCevaplar: d.dogruCevaplar, dogru: d.dogru, toplam: d.toplam,
+    ok: true, id: m.id, sonuclar: d.sonuclar, dogruCevaplar: d.dogruCevaplar, dogru: d.dogru, toplam: d.toplam,
     yuzde: yuzde, tam: tam, hamPuan: yuvarla_(d.hamPuan), enFazla: yuvarla_(d.enFazla), modCarpani: modCarpani
   };
 
-  if (o.rol !== 'katilimci') {
+  const p = durum.p;
+  if (!p) {
     yanit.kaydedildi = false;
     yanit.kazanilan = Math.round(etkin);
     yanit.seriCarpani = 1;
@@ -314,11 +375,7 @@ function kontrol_(b) {
     return yanit;
   }
 
-  const simdi = Date.now();
-  const t = puanTablosu_();
-  const sira = profilSirasi_(t.satirlar, o.kullanici);
-  const p = sira >= 0 ? profilOku_(t.satirlar[sira]) : bosProfil_(o);
-  p.ad = o.kisi.ad || '';
+  const simdi = durum.simdi;
   const il = p.ilerleme[m.id] || { e: 0, n: 0 };
   const ayniPencere = il.w && (simdi - il.w) < TEKRAR_PUAN_ARALIGI_SAAT * 3600000;
   const oncekiEnIyi = ayniPencere ? (Number(il.b) || 0) : 0;
@@ -348,14 +405,13 @@ function kontrol_(b) {
     il.tm = tam ? 1 : 0;
   }
   p.ilerleme[m.id] = il;
-  profilYaz_(t.sh, sira >= 0 ? sira + 2 : 0, o.kullanici, p);
 
   const ozet = d.sonuclar.map(function (ok, i) {
     const v = verilen[i] === undefined ? '' : verilen[i];
     return (ok ? '✓ ' : '✗ ') + (v || '(boş)') + (ok ? '' : ' → ' + d.dogruCevaplar[i]);
   }).join(' | ').slice(0, 5000);
-  sayfa_('kayit').appendRow([
-    new Date(simdi), yazi_(o.kullanici), yazi_(o.kisi.ad || ''), yazi_(m.baslik), yazi_(m.id), MOD_ADI[mod],
+  durum.kayitlar.push([
+    new Date(simdi), yazi_(o.kullanici), yazi_(o.kisi.ad || ''), yazi_(etiket_(m)), yazi_(m.id), MOD_ADI[mod],
     d.dogru, d.toplam, yuzde, kazanilan, '×' + yuvarla_(modCarpani * seriCarpani), sure, p.toplam, yazi_(ozet)
   ]);
 
@@ -363,10 +419,9 @@ function kontrol_(b) {
   yanit.kazanilan = kazanilan;
   yanit.seriCarpani = seriCarpani;
   if (ayniPencere && kazanilan < Math.round(etkin * seriCarpani)) {
-    yanit.bilgi = 'Bu metinden son ' + TEKRAR_PUAN_ARALIGI_SAAT + ' saatte zaten puan aldınız; ' +
+    yanit.bilgi = 'Bundan son ' + TEKRAR_PUAN_ARALIGI_SAAT + ' saatte zaten puan aldınız; ' +
       'yalnızca önceki en iyi sonucunuzu geçtiğiniz kısım puanlandı. Tekrar etmeye devam edin!';
   }
-  yanit.profil = profilOzet_(p, false);
   yanit.ilerleme = il;
   return yanit;
 }
@@ -382,7 +437,8 @@ function degerlendir_(m, mod, verilen, ipuclari) {
       enFazla += m.puan;
       if (ok) { dogru++; ham += m.puan * (ipuclari[i] ? IPUCU_CARPANI : 1); }
     });
-  } else if (mod === 'surukle') {
+  } else if (mod === 'surukle' && m.tur === 'soru') {
+    // Soru cevabı sürüklemede kelime kelime dizilir
     dogruCevaplar = kelimeler_(m.cevap);
     const n = dogruCevaplar.length || 1;
     dogruCevaplar.forEach(function (c, i) {
@@ -392,6 +448,7 @@ function degerlendir_(m, mod, verilen, ipuclari) {
     });
     enFazla = m.puan;
   } else {
+    // Soru (yazarak) ve başlıklandırma: tek cevap, alternatifler kabul edilir
     dogruCevaplar = [m.cevap];
     const ok = m.kabul.some(function (k) { return esitCevap_(verilen[0], k); });
     sonuclar.push(ok);
@@ -437,17 +494,28 @@ function yonetimVeri_(b) {
   };
 }
 
+/** Ortak alanlar: tarih, günün başlığı, bölüm başlığı, puan. */
+function kayitAlanlari_(g, tur) {
+  const gun = tarihCoz_(g.tarih);
+  let puan = Number(String(g.puan).replace(',', '.'));
+  if (!(puan > 0)) puan = VARSAYILAN_PUAN;
+  return {
+    gun: gun,
+    tarih: gun ? gun.yazi : '',
+    gunBasligi: tekSatir_(g.gunBasligi).slice(0, 300),
+    bolum: tekSatir_(g.bolum || g.baslik).slice(0, 300) || VARSAYILAN_BOLUM[tur],
+    puan: Math.min(yuvarla_(puan), 10000)
+  };
+}
+
 function metinKaydet_(b) {
   oturum_(b, 'yonetici');
   const g = b.metin || {};
-  const tur = g.tur === 'soru' ? 'soru' : 'bosluk';
-  const baslik = String(g.baslik || '').replace(/\s+/g, ' ').trim().slice(0, 300) || 'Başlıksız';
+  const tur = TUR_ADI[g.tur] ? g.tur : 'bosluk';
+  const a = kayitAlanlari_(g, tur);
   const metin = String(g.metin || '').replace(/\r\n?/g, '\n');
-  if (!metin.trim()) return hata_('eksik', tur === 'soru' ? 'Soru boş olamaz.' : 'Metin boş olamaz.');
+  if (!metin.trim()) return hata_('eksik', { bosluk: 'Metin boş olamaz.', soru: 'Soru boş olamaz.', baslik: 'Paragraf boş olamaz.' }[tur]);
   if (metin.length > 45000) return hata_('gecersiz', 'Metin çok uzun (en fazla 45.000 karakter).');
-  let puan = Number(String(g.puan).replace(',', '.'));
-  if (!(puan > 0)) puan = VARSAYILAN_PUAN;
-  puan = Math.min(yuvarla_(puan), 10000);
 
   let cevapHucresi, konumHucresi = '';
   if (tur === 'bosluk') {
@@ -456,49 +524,64 @@ function metinKaydet_(b) {
     cevapHucresi = k.map(function (x) { return metin.slice(x[0], x[1]); }).join(' | ');
     konumHucresi = JSON.stringify(k);
   } else {
-    cevapHucresi = String(g.cevap || '').replace(/\s+/g, ' ').trim();
-    if (!cevapHucresi) return hata_('eksik', 'Cevap boş olamaz.');
+    cevapHucresi = tekSatir_(g.cevap).slice(0, 5000);
+    if (!cevapHucresi) return hata_('eksik', tur === 'baslik' ? 'Paragrafın başlığı boş olamaz.' : 'Cevap boş olamaz.');
   }
 
   const sh = sayfa_('metin');
-  const turAdi = tur === 'soru' ? 'Soru' : 'Boşluk';
-  let id;
+  let id, eklenme = new Date(), satirNo = 0;
   if (g.id) {
     const mevcut = metinleriOku_().filter(function (x) { return x.id === String(g.id); })[0];
-    if (!mevcut) return hata_('bulunamadi', 'Düzenlenen metin E-Tabloda bulunamadı (silinmiş olabilir).');
+    if (!mevcut) return hata_('bulunamadi', 'Düzenlenen içerik E-Tabloda bulunamadı (silinmiş olabilir).');
     id = mevcut.id;
-    const eklenme = sh.getRange(mevcut.satir, 8).getValue() || new Date();
-    sh.getRange(mevcut.satir, 1, 1, 8).setValues([[
-      yazi_(baslik), yazi_(metin), yazi_(cevapHucresi), puan, turAdi, yazi_(konumHucresi), yazi_(id), eklenme
-    ]]);
+    satirNo = mevcut.satir;
+    eklenme = sh.getRange(satirNo, METIN_SUTUN).getValue() || eklenme;
   } else {
     id = yeniKimlik_();
-    sh.appendRow([yazi_(baslik), yazi_(metin), yazi_(cevapHucresi), puan, turAdi, yazi_(konumHucresi), yazi_(id), new Date()]);
   }
+  const satir = [
+    yazi_(a.tarih), yazi_(a.gunBasligi), yazi_(a.bolum), yazi_(metin), yazi_(cevapHucresi), a.puan,
+    TUR_ADI[tur], yazi_(konumHucresi), yazi_(id), eklenme
+  ];
+  if (satirNo) sh.getRange(satirNo, 1, 1, METIN_SUTUN).setValues([satir]);
+  else sh.appendRow(satir);
+  gunBasligiYay_(sh, a.gun ? a.gun.anahtar : '', a.gunBasligi);
   const kayitli = metinleriOku_().filter(function (x) { return x.id === id; })[0];
   return { ok: true, metin: kayitli };
 }
 
 function topluKaydet_(b) {
   oturum_(b, 'yonetici');
-  const baslik = String(b.baslik || '').replace(/\s+/g, ' ').trim().slice(0, 300) || 'Sorular';
-  let puan = Number(String(b.puan).replace(',', '.'));
-  if (!(puan > 0)) puan = VARSAYILAN_PUAN;
-  puan = Math.min(yuvarla_(puan), 10000);
+  const a = kayitAlanlari_(b, 'soru');
   const sorular = (Array.isArray(b.sorular) ? b.sorular : []).slice(0, 500).map(function (s) {
     return {
       soru: String((s && s.soru) || '').trim().slice(0, 45000),
-      cevap: String((s && s.cevap) || '').replace(/\s+/g, ' ').trim().slice(0, 5000)
+      cevap: tekSatir_(s && s.cevap).slice(0, 5000)
     };
   }).filter(function (s) { return s.soru && s.cevap; });
   if (!sorular.length) return hata_('eksik', 'Eklenecek soru bulunamadı. Her satıra "Soru = Cevap" yazın.');
   const simdi = new Date();
   const satirlar = sorular.map(function (s) {
-    return [yazi_(baslik), yazi_(s.soru), yazi_(s.cevap), puan, 'Soru', '', yazi_(yeniKimlik_()), simdi];
+    return [yazi_(a.tarih), yazi_(a.gunBasligi), yazi_(a.bolum), yazi_(s.soru), yazi_(s.cevap), a.puan, TUR_ADI.soru, '', yazi_(yeniKimlik_()), simdi];
   });
   const sh = sayfa_('metin');
-  sh.getRange(sh.getLastRow() + 1, 1, satirlar.length, 8).setValues(satirlar);
+  sh.getRange(sh.getLastRow() + 1, 1, satirlar.length, METIN_SUTUN).setValues(satirlar);
+  gunBasligiYay_(sh, a.gun ? a.gun.anahtar : '', a.gunBasligi);
   return { ok: true, eklenen: satirlar.length };
+}
+
+/** Günün başlığı değiştiyse aynı tarihli diğer satırlardaki başlığı da günceller. */
+function gunBasligiYay_(sh, anahtar, baslik) {
+  if (!baslik) return;
+  const son = sh.getLastRow();
+  if (son < 2) return;
+  let gun = null;
+  sh.getRange(2, 1, son - 1, 2).getValues().forEach(function (r, i) {
+    const g = tarihCoz_(r[0]);
+    if (g) gun = g;
+    const eski = tekSatir_(r[1]);
+    if ((gun ? gun.anahtar : '') === anahtar && eski && eski !== baslik) sh.getRange(i + 2, 2).setValue(yazi_(baslik));
+  });
 }
 
 function metinSil_(b) {
@@ -511,14 +594,26 @@ function metinSil_(b) {
 
 // ------------------------------------------------------------------ metinler
 
+/**
+ * "Metinler" sayfasını okur. Boş bırakılan tarih ve bölüm üst satırdan alınır;
+ * günün başlığı o tarihli satırlardan ilk dolu olanıdır.
+ */
 function metinleriOku_() {
   const sh = sayfa_('metin');
   const son = sh.getLastRow();
   if (son < 2) return [];
-  const gorulen = {};
-  const liste = [];
-  sh.getRange(2, 1, son - 1, 8).getValues().forEach(function (r, i) {
-    const m = metinCoz_(r, i + 2);
+  const gorulen = {}, liste = [], gunBasliklari = {};
+  let gun = null, bolum = '', bolumGunu = null;
+  sh.getRange(2, 1, son - 1, METIN_SUTUN).getValues().forEach(function (r, i) {
+    const g = tarihCoz_(r[0]);
+    if (g) gun = g;
+    const anahtar = gun ? gun.anahtar : '';
+    const gb = tekSatir_(hucre_(r[1]));
+    if (gb && !gunBasliklari[anahtar]) gunBasliklari[anahtar] = gb;
+    const bolumHam = tekSatir_(hucre_(r[2]));
+    if (bolumHam) { bolum = bolumHam; bolumGunu = anahtar; }
+    else if (bolumGunu !== anahtar) bolum = '';
+    const m = metinCoz_(r, i + 2, { gun: gun, bolum: bolum, bolumHam: bolumHam });
     if (!m) return;
     if (gorulen[m.id]) {
       let k = 2;
@@ -528,29 +623,34 @@ function metinleriOku_() {
     gorulen[m.id] = true;
     liste.push(m);
   });
+  liste.forEach(function (m) { m.gunBasligi = gunBasliklari[m.gun] || ''; });
   return liste;
 }
 
-function metinCoz_(r, satir) {
-  const metin = hucre_(r[1]).replace(/\r\n?/g, '\n');
+function metinCoz_(r, satir, bag) {
+  const metin = hucre_(r[3]).replace(/\r\n?/g, '\n');
   if (!metin.trim()) return null;
-  const baslik = hucre_(r[0]).replace(/\s+/g, ' ').trim() || 'Başlıksız';
-  let puan = Number(String(r[3]).replace(',', '.'));
+  let puan = Number(String(r[5]).replace(',', '.'));
   if (!(puan > 0)) puan = VARSAYILAN_PUAN;
-  const turHam = sade_(hucre_(r[4]));
-  const id = hucre_(r[6]).trim() || ('s' + ozet_(baslik + '\u0001' + metin));
-  const eklenme = r[7] instanceof Date ? r[7].getTime() : (Date.parse(String(r[7] || '')) || 0);
-  const parcalar = hucre_(r[2]).split('|').map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+  const turHam = sade_(hucre_(r[6]));
+  const id = hucre_(r[8]).trim() || ('s' + ozet_((bag.bolumHam || 'Başlıksız') + '\u0001' + metin));
+  const eklenme = r[9] instanceof Date ? r[9].getTime() : (Date.parse(String(r[9] || '')) || 0);
+  const parcalar = hucre_(r[4]).split('|').map(tekSatir_).filter(Boolean);
 
-  let tur = turHam.indexOf('soru') === 0 ? 'soru' : (turHam.indexOf('bosluk') === 0 ? 'bosluk' : '');
+  let tur = turHam.indexOf('soru') === 0 ? 'soru' : turHam.indexOf('bosluk') === 0 ? 'bosluk' :
+    turHam.indexOf('baslik') === 0 ? 'baslik' : '';
+  if (!tur && /basli[kg]/.test(sade_(bag.bolum))) tur = 'baslik';
   let k = null;
-  if (tur !== 'soru' && parcalar.length) {
-    k = konumlariBul_(metin, parcalar, hucre_(r[5]));
+  if (tur !== 'soru' && tur !== 'baslik' && parcalar.length) {
+    k = konumlariBul_(metin, parcalar, hucre_(r[7]));
     if (!tur) tur = k.bulunamayan.length === 0 ? 'bosluk' : 'soru';
   }
   if (!tur) tur = 'soru';
 
-  const m = { id: id, satir: satir, baslik: baslik, tur: tur, metin: metin, puan: yuvarla_(puan), eklenme: eklenme, uyarilar: [] };
+  const m = {
+    id: id, satir: satir, gun: bag.gun ? bag.gun.anahtar : '', gunYazi: bag.gun ? bag.gun.yazi : '', gunBasligi: '',
+    bolum: bag.bolum || VARSAYILAN_BOLUM[tur], tur: tur, metin: metin, puan: yuvarla_(puan), eklenme: eklenme, uyarilar: []
+  };
   if (tur === 'bosluk') {
     m.konumlar = k ? k.konumlar : [];
     m.cevaplar = m.konumlar.map(function (x) { return metin.slice(x[0], x[1]); });
@@ -561,7 +661,7 @@ function metinCoz_(r, satir) {
     m.kabul = parcalar;
     m.cevap = parcalar[0] || '';
     m.enFazla = m.puan;
-    if (!m.cevap) m.uyarilar.push('Cevap (C sütunu) boş; katılımcılara gösterilmez.');
+    if (!m.cevap) m.uyarilar.push((tur === 'baslik' ? 'Paragrafın başlığı' : 'Cevap') + ' (E sütunu) boş; katılımcılara gösterilmez.');
   }
   return m;
 }
@@ -571,13 +671,16 @@ function kullanilabilirMi_(m) {
 }
 
 function istemciIcin_(m) {
-  const x = { id: m.id, baslik: m.baslik, tur: m.tur, metin: m.metin, puan: m.puan, enFazla: m.enFazla, eklenme: m.eklenme };
+  const x = {
+    id: m.id, gun: m.gun, gunYazi: m.gunYazi, gunBasligi: m.gunBasligi, bolum: m.bolum,
+    tur: m.tur, metin: m.metin, puan: m.puan, enFazla: m.enFazla, eklenme: m.eklenme
+  };
   if (m.tur === 'bosluk') { x.konumlar = m.konumlar; x.cevaplar = m.cevaplar; }
   else { x.cevap = m.cevap; x.kabul = m.kabul; }
   return x;
 }
 
-/** F sütunundaki konumlar geçerliyse onları, değilse C'deki parçaları metinde sırayla arar. */
+/** H sütunundaki konumlar geçerliyse onları, değilse E'deki parçaları metinde sırayla arar. */
 function konumlariBul_(metin, parcalar, konumHam) {
   let k = null;
   try { k = JSON.parse(konumHam); } catch (err) { k = null; }
@@ -746,6 +849,15 @@ function tablo_() {
  * en son sırasıyla (1., 2., 3. sayfa) bulur. Hiçbiri yoksa başlıklarıyla oluşturur.
  */
 function sayfa_(anahtar) {
+  const sh = sayfaBul_(anahtar);
+  if (anahtar === 'metin' && !METIN_DUZENI_DENETLENDI) {
+    METIN_DUZENI_DENETLENDI = true;
+    metinDuzeniniGuncelle_(sh);
+  }
+  return sh;
+}
+
+function sayfaBul_(anahtar) {
   const t = TANIMLAR[anahtar];
   const ss = tablo_();
   let sh = ss.getSheetByName(t.ad);
@@ -774,7 +886,33 @@ function sayfa_(anahtar) {
 function basliklariYaz_(sh, t) {
   sh.getRange(1, 1, 1, t.basliklar.length).setValues([t.basliklar]).setFontWeight('bold');
   sh.setFrozenRows(1);
-  if (t.metinSutunlari) sh.getRange(t.metinSutunlari).setNumberFormat('@');
+  // Metin sütunları düz metin olsun: E-Tablo "08.12.2026"yı ya da "0123"ü kendi biçimine çevirmesin
+  (t.metinSutunlari || []).forEach(function (a1) { sh.getRange(a1).setNumberFormat('@'); });
+}
+
+/**
+ * "Metinler" sayfası eski düzendeyse (A: Başlık, B: Metin, C: Boşluklar, D: Puan …) başa
+ * "Tarih" ve "Günün Başlığı" sütunlarını ekler. Veriler kaybolmaz; eski başlıklar "Bölüm Başlığı" olur.
+ */
+function metinDuzeniniGuncelle_(sh) {
+  if (sh.getLastRow() === 0) { basliklariYaz_(sh, TANIMLAR.metin); return; }
+  if (!eskiDuzenMi_(sh)) return;
+  let kilit = null;
+  if (!KILIT_BENDE) { kilit = LockService.getScriptLock(); kilit.waitLock(25000); }
+  try {
+    if (!eskiDuzenMi_(sh)) return; // beklerken başka bir istek geçirmiş olabilir
+    sh.insertColumnsBefore(1, 2);
+    basliklariYaz_(sh, TANIMLAR.metin);
+  } finally {
+    if (kilit) kilit.releaseLock();
+  }
+}
+
+function eskiDuzenMi_(sh) {
+  const b = sh.getRange(1, 1, 1, 5).getValues()[0].map(function (x) { return sade_(hucre_(x)); });
+  if (b[0].indexOf('tarih') === 0) return false;
+  return b[0].indexOf('baslik') === 0 || b[0].indexOf('paragraf') === 0 || b[1].indexOf('metin') === 0 ||
+    b[3].indexOf('puan') === 0 || b[4].indexOf('tur') === 0;
 }
 
 // ------------------------------------------------------------------ yardımcılar
@@ -809,6 +947,49 @@ function hucre_(v) {
 function yazi_(s) {
   s = String(s === null || s === undefined ? '' : s);
   return s === '' ? '' : "'" + s;
+}
+
+function tekSatir_(s) {
+  return String(s === null || s === undefined ? '' : s).replace(/\s+/g, ' ').trim();
+}
+
+function iki_(n) { return (n < 10 ? '0' : '') + n; }
+
+/**
+ * Tarih hücresini çözer: E-Tablo tarihi, "08.12.2026", "8/12/2026", "2026-12-08" olur.
+ * Tarih olmayan bir yazı (ör. "1. Hafta") da gün adı olarak kullanılabilir. Boşsa null.
+ * → { anahtar: '2026-12-08', yazi: '08.12.2026' }
+ */
+function tarihCoz_(v) {
+  if (v === null || v === undefined || v === '') return null;
+  let y, a, g;
+  if (v instanceof Date) {
+    if (isNaN(v.getTime())) return null;
+    const p = Utilities.formatDate(v, SAAT_DILIMI, 'yyyy-MM-dd').split('-');
+    y = Number(p[0]); a = Number(p[1]); g = Number(p[2]);
+  } else {
+    const s = tekSatir_(v);
+    if (!s) return null;
+    let x = s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})(?!\d)/);
+    if (x) { g = Number(x[1]); a = Number(x[2]); y = Number(x[3]); }
+    else if ((x = s.match(/^(\d{4})[.\/-](\d{1,2})[.\/-](\d{1,2})(?!\d)/))) { y = Number(x[1]); a = Number(x[2]); g = Number(x[3]); }
+    const gecerli = x && y >= 1900 && y <= 2200 && a >= 1 && a <= 12 && g >= 1 &&
+      new Date(Date.UTC(y, a - 1, g)).getUTCDate() === g;
+    if (!gecerli) return { anahtar: 'e' + ozet_(sade_(s)).slice(0, 10), yazi: s.slice(0, 80) };
+  }
+  return { anahtar: y + '-' + iki_(a) + '-' + iki_(g), yazi: iki_(g) + '.' + iki_(a) + '.' + y };
+}
+
+/** "1. Boşluk Doldurma" → "Boşluk Doldurma" */
+function bolumAdi_(s) {
+  s = tekSatir_(s);
+  return s.replace(/^\d{1,3}\s*[.):-]\s*/, '') || s;
+}
+
+/** "Kayıtlar" sayfasında içeriği tanıtan kısa yazı: gün · bölüm · metnin başı */
+function etiket_(m) {
+  const metin = tekSatir_(m.metin);
+  return [m.gunYazi, bolumAdi_(m.bolum), metin.length > 40 ? metin.slice(0, 39) + '…' : metin].filter(Boolean).join(' · ');
 }
 
 function yeniKimlik_() {

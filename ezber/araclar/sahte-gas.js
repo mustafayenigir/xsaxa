@@ -77,6 +77,16 @@
       return this;
     };
     Sayfa.prototype.deleteRow = function (n) { this.veri.splice(n - 1, 1); return this; };
+    Sayfa.prototype.insertColumnsBefore = function (sutun, adet) {
+      this.veri.forEach(function (s) {
+        if (!s) return;
+        while (s.length < sutun - 1) s.push('');
+        var bos = [];
+        for (var i = 0; i < adet; i++) bos.push('');
+        Array.prototype.splice.apply(s, [sutun - 1, 0].concat(bos));
+      });
+      return this;
+    };
     Sayfa.prototype.setFrozenRows = function () { return this; };
 
     var tablo = {

@@ -3,7 +3,7 @@
 <html b:css='false' b:defaultwidgetversion='2' b:layoutsVersion='3' b:responsive='true' expr:dir='data:blog.languageDirection' lang='tr' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
 <head>
   <!--
-    EZBER ATÖLYESİ — Blogger teması
+    EZBER SİTESİ — Blogger teması (site adı, Blogger'daki blog başlığından gelir: Ayarlar ▸ Temel ▸ Başlık)
     Kurulum: Blogger ▸ Tema ▸ (Özelleştir yanındaki ▾) ▸ HTML'yi düzenle ▸ hepsini silip bu dosyanın tamamını yapıştırın ▸ Kaydet.
     Google Apps Script adresini değiştirmek için aşağıda "AYARLAR" bölümüne bakın.
     Bu dosya ezber/kaynak/ klasöründen üretilir (node ezber/araclar/derle.js).
@@ -19,7 +19,7 @@
   <script>//<![CDATA[
 /*@@TEMA@@*/
 //]]></script>
-  <b:skin><![CDATA[/* Ezber Atölyesi: asıl görünüm aşağıdaki <style> etiketindedir. */
+  <b:skin><![CDATA[/* Ezber sitesi: asıl görünüm aşağıdaki <style> etiketindedir. */
 body { margin: 0; }
 ]]></b:skin>
   <style>/*<![CDATA[*/
@@ -27,7 +27,7 @@ body { margin: 0; }
 /*]]>*/</style>
 </head>
 <body>
-  <div id='ezber-uygulama'><div style='padding:80px 16px;text-align:center;font-family:system-ui,sans-serif;opacity:.6'>Yükleniyor…</div></div>
+  <div expr:data-site-adi='data:blog.title' id='ezber-uygulama'><div style='padding:80px 16px;text-align:center;font-family:system-ui,sans-serif;opacity:.6'>Yükleniyor…</div></div>
   <noscript><p style='text-align:center;padding:20px'>Bu site JavaScript ile çalışır. Lütfen tarayıcınızda JavaScript'i açın.</p></noscript>
 
   <!-- Blogger her temada bir "Blog" bileşeni ister; bu sitede yazılar gösterilmez. -->
@@ -42,13 +42,14 @@ body { margin: 0; }
   <script>//<![CDATA[
 /* ============================== AYARLAR ==============================
    API_URL: Google Apps Script web uygulamanızın adresi (…/exec ile biter).
-   SITE_ADI / SLOGAN: Sitenin adı ve giriş ekranındaki kısa açıklama.
+   SITE_ADI: Boş bırakılırsa Blogger'daki blog başlığı kullanılır (Ayarlar ▸ Temel ▸ Başlık).
+   SLOGAN: Giriş ekranındaki kısa açıklama.
    CELDIRICI_SAYISI: Sürükle-bırak modunda doğru parçalara eklenecek yanıltıcı parça sayısı (0 = yok).
    ===================================================================== */
 window.EZBER_AYARLAR = {
   API_URL: '/*@@API_URL@@*/',
-  SITE_ADI: 'Ezber Atölyesi',
-  SLOGAN: 'Boşluk doldurarak ve soru çözerek kalıcı ezber',
+  SITE_ADI: '',
+  SLOGAN: 'Boşluk doldurma, başlıklandırma ve soru-cevapla kalıcı ezber',
   CELDIRICI_SAYISI: 2
 };
 //]]></script>
