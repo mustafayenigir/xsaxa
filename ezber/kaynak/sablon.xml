@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html b:css='false' b:defaultwidgetversion='2' b:layoutsVersion='3' b:responsive='true' expr:dir='data:blog.languageDirection' lang='tr' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
+<head>
+  <!--
+    EZBER ATÖLYESİ — Blogger teması
+    Kurulum: Blogger ▸ Tema ▸ (Özelleştir yanındaki ▾) ▸ HTML'yi düzenle ▸ hepsini silip bu dosyanın tamamını yapıştırın ▸ Kaydet.
+    Google Apps Script adresini değiştirmek için aşağıda "AYARLAR" bölümüne bakın.
+    Bu dosya ezber/kaynak/ klasöründen üretilir (node ezber/araclar/derle.js).
+  -->
+  <meta charset='UTF-8'/>
+  <meta content='width=device-width, initial-scale=1, viewport-fit=cover' name='viewport'/>
+  <title><data:blog.pageTitle/></title>
+  <b:include data='blog' name='all-head-content'/>
+  <meta content='#f4f5fb' name='theme-color'/>
+  <link href='https://fonts.googleapis.com' rel='preconnect'/>
+  <link crossorigin='anonymous' href='https://fonts.gstatic.com' rel='preconnect'/>
+  <link href='https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&amp;display=swap' rel='stylesheet'/>
+  <script>//<![CDATA[
+/*@@TEMA@@*/
+//]]></script>
+  <b:skin><![CDATA[/* Ezber Atölyesi: asıl görünüm aşağıdaki <style> etiketindedir. */
+body { margin: 0; }
+]]></b:skin>
+  <style>/*<![CDATA[*/
+/*@@CSS@@*/
+/*]]>*/</style>
+</head>
+<body>
+  <div id='ezber-uygulama'><div style='padding:80px 16px;text-align:center;font-family:system-ui,sans-serif;opacity:.6'>Yükleniyor…</div></div>
+  <noscript><p style='text-align:center;padding:20px'>Bu site JavaScript ile çalışır. Lütfen tarayıcınızda JavaScript'i açın.</p></noscript>
+
+  <!-- Blogger her temada bir "Blog" bileşeni ister; bu sitede yazılar gösterilmez. -->
+  <div class='blogger-gizli'>
+    <b:section class='main' id='main' maxwidgets='1' showaddelement='no'>
+      <b:widget id='Blog1' locked='true' title='Blog Yazıları' type='Blog' version='2' visible='true'>
+        <b:includable id='main'><div class='blog-yazilari'/></b:includable>
+      </b:widget>
+    </b:section>
+  </div>
+
+  <script>//<![CDATA[
+/* ============================== AYARLAR ==============================
+   API_URL: Google Apps Script web uygulamanızın adresi (…/exec ile biter).
+   SITE_ADI / SLOGAN: Sitenin adı ve giriş ekranındaki kısa açıklama.
+   CELDIRICI_SAYISI: Sürükle-bırak modunda doğru parçalara eklenecek yanıltıcı parça sayısı (0 = yok).
+   ===================================================================== */
+window.EZBER_AYARLAR = {
+  API_URL: '/*@@API_URL@@*/',
+  SITE_ADI: 'Ezber Atölyesi',
+  SLOGAN: 'Boşluk doldurarak ve soru çözerek kalıcı ezber',
+  CELDIRICI_SAYISI: 2
+};
+//]]></script>
+  <script>//<![CDATA[
+/*@@JS@@*/
+//]]></script>
+</body>
+</html>

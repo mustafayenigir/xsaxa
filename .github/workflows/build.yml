@@ -17,6 +17,7 @@ on:
       - '.github/workflows/v2-*.yml'
       - 'yasam/**'
       - '.github/workflows/yasam-*.yml'
+      - 'ezber/**'
   workflow_dispatch:
 
 permissions:
