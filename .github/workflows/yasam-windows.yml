@@ -76,7 +76,8 @@ jobs:
         env:
           G_ID: 606356602821-7uqhkm5v7igonqn8s40c591lvq852i43.apps.googleusercontent.com
           G_SIR: ${{ secrets.YASAM_GOOGLE_PC_SIR }}
-        run: node -e "require('fs').writeFileSync('google-istemci.json', JSON.stringify({id: process.env.G_ID || '', sir: process.env.G_SIR || ''}))"
+        run: |
+          node -e "require('fs').writeFileSync('google-istemci.json', JSON.stringify({id: process.env.G_ID || '', sir: process.env.G_SIR || ''}))"
 
       - name: Kurulum dosyasini derle
         run: npx electron-builder --win nsis --publish never
