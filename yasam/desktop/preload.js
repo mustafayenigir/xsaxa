@@ -206,6 +206,8 @@ contextBridge.exposeInMainWorld('YasamPC', {
   openZoom: (url) => ipcRenderer.send('openZoom', url),
   openExternal: (url) => ipcRenderer.send('openExternal', url),
   saveFile: (_id, ad, mime, b64) => ipcRenderer.invoke('saveFile', ad, mime, b64),
+  pdfKaydet: (_id, ad, html) => ipcRenderer.invoke('pdfKaydet', ad, html),
+  yazdir: (_id, ad, html) => ipcRenderer.invoke('yazdir', ad, html),
   openFile: (p) => ipcRenderer.send('openFile', p),
   shareFile: (p) => ipcRenderer.send('shareFile', p),
   biometricAvailable: () => false,

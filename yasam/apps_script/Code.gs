@@ -39,6 +39,7 @@
  *    Kimler hücrelerine bölge ya da takım adı da yazılabilir (ör. "İzmir" → İzmir bölgesindeki herkes).
  *  Kişiler M–P: Akvaryum, Son besleme, Toplam besleme, Besleme serisi (uygulama yazar).
  *  "Kişisel Eğitimler"  kişilerin kendi takvimlerine eklediği eğitimler (uygulama yazar).
+ *  "Yapılacaklar"  kişinin günlük yapılacaklar listesi: kişi + gün başına bir satır, her iş ayrı sütunda (✅ yapıldı, ⬜ yapılmadı).
  *  Eğitim Notları: kişi Google Drive'ını bağlayıp notu "Google Doküman" olarak kaydederse "Not" sütununa Doküman'ın linki yazılır.
  *  Uzun yazılar satırı büyütmez (hücre kırpılır); tam metni görmek için hücreye tıklayın.
  * Şifreler "Kişiler" D sütununda AÇIK yazar (şifremi unuttum yok; siz söylersiniz).
@@ -61,6 +62,7 @@ const S_BNOT = 'Balık Notları';
 const S_AYAR = 'Ayarlar';
 const S_DURUM = 'Balık Durumları';
 const S_KEGT = 'Kişisel Eğitimler';
+const S_YAP = 'Yapılacaklar';
 const SATIR_YUK = 21;          // uygulamanın yazdığı satırların yüksekliği (uzun yazılar satırı büyütmesin)
 const PARCA = 45000;          // bir hücreye en fazla bu kadar karakter yazılır (Google sınırı 50.000)
 const PARCA_SAYI = 10;        // biçimli metin en fazla 10 hücreye bölünür
@@ -71,7 +73,7 @@ const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6
 const C_BOLGE = 11, C_TAKIM = 12, C_AKV = 13;      // M–P: akvaryum, son besleme, toplam besleme, besleme serisi (uygulama yazar)
 const P_COLS = 16;
 
-const SURUM = 8;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
+const SURUM = 9;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
 const TZ = 'Europe/Istanbul';
 const MAX_SECONDS_PER_CALL = 7200;
 const FAIL_LIMIT = 100;
@@ -414,7 +416,8 @@ function kayitlar_(b) {
     try { bilgi = JSON.parse(x.v[8] || '{}'); } catch (e) {}
     const e = { anahtar: x.v[7], baslik: x.v[2], tarih: x.v[3], saat: x.v[4], alt: bilgi.alt || '', zoom: bilgi.zoom || '',
       html: parcaOku_(x.v, 9) || duzHtml_(x.v[5]), guncel: x.v[6] };
-    if (bilgi.doc && bilgi.doc.id) { e.doc = bilgi.doc; e.html = ''; }
+    const dl = bilgi.doclar || (bilgi.doc && bilgi.doc.id ? { bilgisayar: bilgi.doc } : null);
+    if (dl) { e.doclar = dl; e.html = ''; }
     return e;
   }).filter(function (x) { return x.anahtar; });
   const notlar = {}, egitimler = {};
@@ -437,7 +440,16 @@ function kayitlar_(b) {
     if (tarih) e.date = tarih; else e.days = weekdays_(x.v[2]);
     return e;
   }).filter(function (e) { return e.id && e.title && (e.date || e.days); });
-  return { ok: true, gunluk: gunluk, egitim: egitim, balik: balik, grup: grup_(a), durumlar: durumlar_(), kisisel: kisisel, akvaryum: a.akvaryum };
+  const yapSh = sheet_(S_YAP);
+  const yapilacak = satirlar_(S_YAP, a.code, Math.max(yapSh.getLastColumn(), 5)).map(function (x) {
+    const isler = x.v.slice(4).filter(function (t) { return String(t).trim(); }).map(function (t) {
+      t = String(t).trim();
+      const bitti = /^(✅|☑|✔|\[x\])/i.test(t);
+      return { metin: t.replace(/^(✅|⬜|☑|☐|✔|\[x\]|\[ \])\s*/i, ''), bitti: bitti };
+    });
+    return { tarih: x.v[3], isler: isler };
+  }).filter(function (y) { return /^\d{4}-\d{2}-\d{2}$/.test(y.tarih); });
+  return { ok: true, gunluk: gunluk, egitim: egitim, balik: balik, grup: grup_(a), durumlar: durumlar_(), kisisel: kisisel, akvaryum: a.akvaryum, yapilacak: yapilacak };
 }
 
 /** Balık durumları (renkler ve anlamları) — "Balık Durumları" sayfasından. */
@@ -504,6 +516,28 @@ function kayitYaz_(b) {
       String(v.zoom || '').slice(0, 500), kisalt_(String(v.desc || '')), id]);
     return { ok: true };
   }
+  if (b.tur === 'y') {                       // yapılacaklar: kişi + gün başına bir satır, her iş ayrı sütunda
+    const tarih = String(v.tarih || '');
+    const tm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tarih);
+    if (!tm) return { ok: false, error: 'bad_request' };
+    const sh = sheet_(S_YAP);
+    const row = bulSatir_(sh, a.code, 4, tarih);
+    const isler = (Array.isArray(v.isler) ? v.isler : []).slice(0, 60).map(function (x) {
+      return (x && x.bitti ? '✅ ' : '⬜ ') + String((x && x.metin) || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 500);
+    }).filter(function (t) { return t.length > 2; });
+    if (!isler.length) { if (row) sh.deleteRow(row); return { ok: true }; }
+    const r = row || Math.max(sh.getLastRow(), 1) + 1;
+    const eskiSon = sh.getLastColumn();
+    if (eskiSon > 4) sh.getRange(r, 5, 1, eskiSon - 4).clearContent();
+    const bitti = isler.filter(function (t) { return t.indexOf('✅') === 0; }).length;
+    setTexts_(sh.getRange(r, 1, 1, 4 + isler.length), [[a.code, a.name, tm[3] + '.' + tm[2] + '.' + tm[1] + '  (' + bitti + '/' + isler.length + ')', tarih].concat(isler)]);
+    for (let i = 0; i < isler.length; i++) {
+      const c = 5 + i;
+      if (!sh.getRange(1, c).getValue()) sh.getRange(1, c).setValue(i + 1 + '. iş').setFontWeight('bold').setBackground('#E8F5E9');
+    }
+    satirSabitle_(sh, r, 1);
+    return { ok: true };
+  }
   if (b.tur === 'a') {                       // akvaryum: seçilen çeşit ve besleme
     const tema = String(v.tema || '').slice(0, 60);
     a.sh.getRange(a.row, C_AKV, 1, 4).setNumberFormat('@').setValues([[tema, v.son ? yerelSaat_(v.son) : '', String(Number(v.toplam) || 0), String(Number(v.seri) || 0)]]);
@@ -526,11 +560,25 @@ function kayitYaz_(b) {
     const row = bulSatir_(sh, a.code, 8, anahtar);
     if (b.sil) { if (row) sh.deleteRow(row); return { ok: true }; }
     const b0 = { alt: String(v.alt || '').slice(0, 300), zoom: String(v.zoom || '').slice(0, 500) };
-    // Not kişinin Google Drive'ında Doküman olarak duruyorsa Excel'e metin yerine linki yazılır
-    const docLink = v.doc && /^https:\/\/docs\.google\.com\//.test(String(v.doc.link || '')) ? String(v.doc.link) : '';
-    if (docLink) b0.doc = { id: String(v.doc.id || '').slice(0, 200), link: docLink };
+    // Not kişinin Google Drive'ında Doküman olarak duruyorsa metin yerine linkler yazılır.
+    // Bilgisayar ve telefon ayrı Doküman yazar; gelen cihazınki eklenir, öbürü korunur.
+    const gelen = v.doclar || (v.doc ? { bilgisayar: v.doc } : null);
+    let doclar = null;
+    if (gelen) {
+      let eski = {};
+      if (row) { try { const ob = JSON.parse(sh.getRange(row, 9).getValue() || '{}'); eski = ob.doclar || (ob.doc ? { bilgisayar: ob.doc } : {}); } catch (e) {} }
+      doclar = {};
+      ['bilgisayar', 'telefon'].forEach(function (c) {
+        const d = gelen[c] || eski[c];
+        if (d && /^https:\/\/docs\.google\.com\//.test(String(d.link || ''))) doclar[c] = { id: String(d.id || '').slice(0, 200), link: String(d.link) };
+      });
+      if (!Object.keys(doclar).length) doclar = null;
+    }
+    if (doclar) b0.doclar = doclar;
+    const AD = { bilgisayar: 'Bilgisayar', telefon: 'Telefon' };
+    const linkler = doclar ? Object.keys(doclar).map(function (c) { return AD[c] + ': ' + doclar[c].link; }).join('\n') : '';
     yazSatir_(sh, row, [a.code, a.name, String(v.baslik || '').slice(0, 300), String(v.tarih || ''), String(v.saat || ''),
-      docLink || kisalt_(String(v.metin || '')), simdi, anahtar, JSON.stringify(b0)].concat(parcala_(docLink ? '' : v.html)));
+      linkler || kisalt_(String(v.metin || '')), simdi, anahtar, JSON.stringify(b0)].concat(parcala_(linkler ? '' : v.html)));
     return { ok: true };
   }
   if (b.tur === 'b') {
@@ -622,6 +670,7 @@ function gorunumDuzenle_() {
     [S_BNOT, [[5, 420]], 6, 2],
     [S_EDU, [[6, 420]], 0, 0],
     [S_KEGT, [[6, 220], [8, 360]], 9, 1],
+    [S_YAP, [[3, 150], [5, 220], [6, 220], [7, 220], [8, 220], [9, 220]], 4, 1],
   ];
   ayar.forEach(function (x) {
     const sh = findSheet_(x[0]);
@@ -918,6 +967,7 @@ function ensureSheets_() {
     [S_BNOT, ['Giriş no', 'Ad Soyad', 'Balık', 'Tarih-saat', 'Not', 'Balık kimliği (uygulama)', 'Not kimliği (uygulama)', 'Tür (Not / Eğitim)'], null, true, null],
     [S_DURUM, ['Renk', 'Anlamı (raporun altında yazar)'], null, false, durumlariDoldur_],
     [S_KEGT, ['Giriş no', 'Ad Soyad', 'Tarih ya da gün', 'Başlangıç', 'Bitiş', 'Eğitim adı', 'Link', 'Açıklama', 'Kimlik (uygulama)'], null, true, null],
+    [S_YAP, ['Giriş no', 'Ad Soyad', 'Tarih (yapılan/toplam)', 'Gün (uygulama)', '1. iş', '2. iş', '3. iş', '4. iş', '5. iş'], null, true, null],
     [S_AYAR, ['Ayar', 'Değer', 'Açıklama'], null, false, ayarlariDoldur_],
   ];
   defs.forEach(function (d) {

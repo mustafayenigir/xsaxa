@@ -341,8 +341,9 @@
       if (!kayit) return { tur: 'e', veri: { anahtar: ad } };
       var v = { anahtar: ad, baslik: kayit.baslik || '', alt: kayit.alt || '', tarih: kayit.tarih || '', saat: kayit.saat || '', zoom: kayit.zoom || '' };
       if (kayit.hedef === 'doc') {
-        if (!kayit.doc) return null;                         // önce Google Doküman açılsın, sonra Excel'e linki gider
-        v.html = ''; v.metin = kayit.doc.link; v.doc = { id: kayit.doc.id, link: kayit.doc.link };
+        if (!kayit.doc) return null;                         // önce Google Doküman açılsın, sonra buluta linki gider
+        v.html = ''; v.metin = kayit.doc.link;
+        v.doclar = {}; v.doclar[CIHAZ] = { id: kayit.doc.id, link: kayit.doc.link };
       } else { v.html = kayit.html; v.metin = Editor.satirliMetin(kayit.html); }
       return { tur: 'e', veri: v };
     }
@@ -350,10 +351,11 @@
       eklendi: kayit.eklendi || '', notlar: kayit.notlar || [], durum: kayit.durum || '', egitimler: kayit.egitimler || [] } : { id: ad } };
     if (tur === 'k') return { tur: 'k', veri: kayit ? { id: ad, tarih: kayit.date || '', gunler: kayit.days || [], start: kayit.start || '', end: kayit.end || '',
       title: kayit.title || '', zoom: kayit.zoom || '', desc: kayit.desc || '' } : { id: ad } };
+    if (tur === 'y') return { tur: 'y', veri: { tarih: ad, isler: kayit ? (kayit.isler || []).map(function (x) { return { metin: x.metin, bitti: !!x.bitti }; }) : [] } };
     if (tur === 'a' && kayit) return { tur: 'a', veri: { tema: kayit.tema || '', son: kayit.son || '', toplam: kayit.toplam || 0, seri: kayit.seri || 0 } };
     return null;
   }
-  var GEREKEN_SURUM = { k: 7, a: 7 };     // bu kayıt türlerini tanıyan en eski Excel kodu
+  var GEREKEN_SURUM = { k: 7, a: 7, y: 9 };     // bu kayıt türlerini tanıyan en eski Excel kodu
   var Esitle = {
     zaman: 0, gidiyor: false, eskiSunucu: false,
     kuyruk: function () { return (hesap && P.al(K('kuyruk'))) || {}; },
@@ -430,6 +432,16 @@
   };
 
   // ================================================================ GOOGLE DOKÜMAN (Drive) — notu kişinin kendi Drive'ına yazar
+  var CIHAZ = P.tur === 'android' ? 'telefon' : 'bilgisayar';
+  var CIHAZ_AD = { bilgisayar: '💻 Bilgisayar', telefon: '📱 Telefon' };
+  /** Doküman'lı not: her cihaz kendi Doküman'ını yazar (bilgisayar ve telefon ayrı dosya). Eski tek dosyalı kayıtları çevirir. */
+  function docDuzelt(k) {
+    if (!k || k.doclar || !k.doc) return k;
+    k.doclar = { bilgisayar: { id: k.doc.id, link: k.doc.link } };
+    if (CIHAZ !== 'bilgisayar') { k.doc = null; k.html = ''; }
+    return k;
+  }
+  function docVar(k) { return !!(k && (k.doc || (k.doclar && Object.keys(k.doclar).length))); }
   Drive.kur({
     ayarAl: function () { return hesap ? P.al(K('drive')) : null; },
     ayarYaz: function (a) { if (hesap) P.yaz(K('drive'), a); },
@@ -452,18 +464,19 @@
       if (this.gidiyor || !hesap) return;
       var q = this.kuyruk(), anahtar = Object.keys(q)[0], self = this;
       if (!anahtar) return;
-      var k = P.al(anahtar);
+      var k = docDuzelt(P.al(anahtar));
       function bitir() { var q2 = self.kuyruk(); delete q2[anahtar]; P.yaz(K('dockuyruk'), q2); self.planla(200); }
       if (!k || k.hedef !== 'doc') { bitir(); return; }
       if (!driveBagli()) { Editor.esitlemeDurumu(anahtar, 'doc-bagli-degil'); return; }
       this.gidiyor = true;
       var giden = k.html;
-      Drive.notYaz({ docId: k.doc && k.doc.id, baslik: k.baslik, tarih: k.tarih || bugun(), html: k.html }).then(function (r) {
+      Drive.notYaz({ docId: k.doc && k.doc.id, baslik: k.baslik, ek: CIHAZ === 'telefon' ? 'Telefon' : 'Bilgisayar', tarih: k.tarih || bugun(), html: k.html }).then(function (r) {
         self.gidiyor = false;
-        var k2 = P.al(anahtar);
+        var k2 = docDuzelt(P.al(anahtar));
         if (!k2) { bitir(); return; }
         var eski = k2.doc || {};
         k2.doc = { id: r.id, link: r.link, ad: r.ad, zaman: r.zaman };
+        k2.doclar = k2.doclar || {}; k2.doclar[CIHAZ] = { id: r.id, link: r.link };
         P.yaz(anahtar, k2);
         if (eski.id !== r.id || eski.link !== r.link || !eski.excelde) { k2.doc.excelde = 1; P.yaz(anahtar, k2); Esitle.ekle(anahtar, k2); }
         if (k2.html === giden) bitir(); else self.planla(1500);
@@ -515,10 +528,12 @@
       });
       (r.egitim || []).forEach(function (e) {
         var s2 = { tur: 'egitim', baslik: e.baslik, alt: e.alt, tarih: e.tarih, saat: e.saat, zoom: e.zoom, html: e.html, guncel: e.guncel };
-        if (e.doc && e.doc.id) {
-          var yer = P.al(K('e:' + e.anahtar));
-          s2.hedef = 'doc'; s2.html = ''; s2.doc = { id: e.doc.id, link: e.doc.link, excelde: 1 };
-          if (yer && yer.doc && yer.doc.id === e.doc.id) { s2.html = yer.html || ''; s2.doc = yer.doc; }
+        var dl = e.doclar || (e.doc && e.doc.id ? { bilgisayar: e.doc } : null);
+        if (dl) {
+          var yer = docDuzelt(P.al(K('e:' + e.anahtar)));
+          var kendi = dl[CIHAZ];
+          s2.hedef = 'doc'; s2.html = ''; s2.doclar = dl; s2.doc = kendi ? { id: kendi.id, link: kendi.link, excelde: 1 } : null;
+          if (yer && yer.doc && (!kendi || yer.doc.id === kendi.id)) { s2.html = yer.html || ''; s2.doc = yer.doc; s2.doclar[CIHAZ] = { id: yer.doc.id, link: yer.doc.link }; }
         } else {
           var yer2 = P.al(K('e:' + e.anahtar));            // Excel kodu eskiyse Doküman bilgisi gelmez: cihazdakini koru
           if (yer2 && yer2.doc && yer2.doc.link && String(e.html || '').indexOf(yer2.doc.link) >= 0) s2 = yer2;
@@ -533,11 +548,18 @@
         sunucu[K('k:' + e.id)] = { id: e.id, date: e.date, days: e.days, start: e.start, end: e.end, title: e.title, zoom: e.zoom, desc: e.desc };
       });
       if (r.akvaryum) akvaryumSunucudan(r.akvaryum);
+      (r.yapilacak || []).forEach(function (y) {
+        var yer3 = P.al(K('y:' + y.tarih));
+        sunucu[K('y:' + y.tarih)] = { tarih: y.tarih, isler: y.isler.map(function (x, i) {
+          var eski = yer3 && yer3.isler && yer3.isler[i];
+          return { id: eski && eski.metin === x.metin ? eski.id : y.tarih + '-' + i, metin: x.metin, bitti: !!x.bitti };
+        }) };
+      });
       if (r.grup) P.yaz(K('grup'), r.grup);
       if (r.durumlar && r.durumlar.length) P.yaz(K('durumlar'), r.durumlar);
       var dq = DocEsitle.kuyruk();
       var mesgul = function (a) { return q[a] || dq[a] || a === acikNot || a === Editor.Dikte.hedef; };
-      ['g:', 'e:', 'b:'].concat(Array.isArray(r.kisisel) ? ['k:'] : []).forEach(function (on) {
+      ['g:', 'e:', 'b:'].concat(Array.isArray(r.kisisel) ? ['k:'] : []).concat(Array.isArray(r.yapilacak) ? ['y:'] : []).forEach(function (on) {
         var yerel = hepsi(on);
         Object.keys(yerel).forEach(function (a) {
           if (sunucu[a] || mesgul(a)) return;
@@ -591,7 +613,7 @@
   function egitimNotVarsayilan(o) {
     return { tur: 'egitim', baslik: o.title, alt: uzunTarih(o.tarih) + ' · ' + saatAraligi(o), tarih: o.tarih, saat: o.start || '', zoom: o.zoom || '' };
   }
-  function notVar(o) { var k = P.al(egitimNotAnahtari(o)); return k && (!Editor.bosMu(k.html) || !!k.doc); }
+  function notVar(o) { var k = P.al(egitimNotAnahtari(o)); return k && (!Editor.bosMu(k.html) || docVar(k)); }
 
   function egitimOgesi(o, tarihGoster) {
     var b = el('button', 'oge' + (o.kisisel ? ' ozel' : ''));
@@ -657,6 +679,7 @@
       bb.addEventListener('click', function () { sekme('baliklar'); });
       hz.appendChild(gb); hz.appendChild(bb);
       k.appendChild(hz);
+      yapilacakKarti(k, bugun(), true);
 
       var b0 = bugun(), b1 = iso(gunEkle(new Date(), 1));
       [[b0, 'Bugünkü eğitimler'], [b1, 'Yarınki eğitimler']].forEach(function (x) {
@@ -695,7 +718,7 @@
 
   function egitimNotlari() {
     var h = hepsi('e:'), l = [];
-    Object.keys(h).forEach(function (a) { var r = h[a]; if (!Editor.bosMu(r.html) || r.doc) { r.anahtar = a; l.push(r); } });
+    Object.keys(h).forEach(function (a) { var r = h[a]; if (!Editor.bosMu(r.html) || docVar(r)) { r.anahtar = a; l.push(r); } });
     l.sort(function (a, b) { return ((b.tarih || '') + (b.saat || '')).localeCompare((a.tarih || '') + (a.saat || '')); });
     return l;
   }
@@ -749,7 +772,7 @@
       var nk = el('div', 'kart not-kutu');
       nk.appendChild(el('b', '', '📝 Notum'));
       var kay = P.al(egitimNotAnahtari(o));
-      var dolu = kay && (!Editor.bosMu(kay.html) || !!kay.doc);
+      var dolu = kay && (!Editor.bosMu(kay.html) || docVar(kay));
       nk.appendChild(el('div', 'not-onizleme', dolu ? (Editor.duzMetin(kay.html, 300) || '📄 Not Google Doküman\'da') : 'Bu eğitim için henüz not almadınız. Eğitim sırasında yazabilirsiniz' + (P.tur === 'android' ? '.' : '; "Dikte" ile konuşmacıyı yazıya da döktürebilirsiniz.')));
       var ds = el('div', 'eylemler'); ds.style.justifyContent = 'flex-start';
       ds.appendChild(UI.dugme(dolu ? 'Notu aç' : 'Not al', 'ana', function () { egitimNotuAc(o); }));
@@ -757,7 +780,11 @@
         var r = P.al(egitimNotAnahtari(o));
         Editor.wordeAktar('Eğitim notu - ' + o.title + ' - ' + kisaTarih(o.tarih), { baslik: r.baslik, bolumler: [{ baslik: r.baslik, alt: r.alt, html: r.html }] });
       }));
-      if (kay && kay.doc && kay.doc.link) ds.appendChild(UI.dugme('📄 Google Docs\'ta aç', 'cizgi', function () { P.disAc(kay.doc.link); }));
+      docDuzelt(kay);
+      if (kay && kay.doclar) Object.keys(CIHAZ_AD).forEach(function (c) {
+        var d = kay.doclar[c];
+        if (d && d.link) ds.appendChild(UI.dugme('📄 ' + CIHAZ_AD[c] + ' notu', 'cizgi', function () { P.disAc(d.link); }));
+      });
       nk.appendChild(ds);
       k.appendChild(nk);
 
@@ -790,6 +817,7 @@
       }
       var egitimNotu = v.tur !== 'gunluk';
       var mevcut = P.al(p.anahtar);
+      if (mevcut && mevcut.doc && !mevcut.doclar) { mevcut = docDuzelt(mevcut); P.yaz(p.anahtar, mevcut); }
       // Not Google Doküman'daysa: Docs'ta elle değiştirilmiş olabilir, önce oradan al
       if (egitimNotu && mevcut && mevcut.doc && mevcut.doc.id && !p.docBakildi) {
         p.docBakildi = true;
@@ -826,13 +854,36 @@
         return;
       }
       if (egitimNotu && Drive.destek()) bas.appendChild(kayitYeriSecici(p.anahtar, v));
+      if (egitimNotu && mevcut && mevcut.doclar) {
+        var oteki = Object.keys(mevcut.doclar).filter(function (c) { return c !== CIHAZ && mevcut.doclar[c] && mevcut.doclar[c].link; });
+        if (oteki.length) {
+          var ob = el('div', 'oteki-not');
+          oteki.forEach(function (c) {
+            var d = mevcut.doclar[c];
+            ob.appendChild(el('span', 'soluk', CIHAZ_AD[c] + '\'da ayrı bir notunuz var:'));
+            ob.appendChild(UI.dugme('Görüntüle', 'kucuk', function () { otekiNotuGoster(c, d); }));
+            ob.appendChild(UI.dugme('Docs\'ta aç', 'kucuk', function () { P.disAc(d.link); }));
+          });
+          bas.appendChild(ob);
+        }
+      }
       acikNot = p.anahtar;
       aktifEditor = Editor.ac(k, {
         anahtar: p.anahtar, varsayilan: v, bas: bas, dikte: P.tur !== 'android',
         ipucu: v.tur === 'gunluk' ? 'Bugün neler yaptınız? Yazmaya başlayın…' : 'Eğitim notlarınızı buraya yazın…',
         wordAdi: v.tur === 'gunluk' ? 'Günlük ' + kisaTarih(v.tarih) + ' ' + tarihten(v.tarih).getFullYear() : 'Eğitim notu - ' + (v.baslik || '') + ' - ' + kisaTarih(v.tarih || bugun()),
       });
-      ustDugme(sag, IKON.word, 'Word\'e kaydet', function () { aktifEditor && aktifEditor.word(); });
+      ustDugme(sag, IKON.word, 'Word, PDF, yazdır', function () {
+        if (!aktifEditor) return;
+        var l = el('div', 'secim-listesi');
+        var kapat;
+        function sec(yazi, tik) { var b = el('button', '', yazi); b.type = 'button'; b.addEventListener('click', function () { kapat(); tik(); }); l.appendChild(b); }
+        sec('📝 Word dosyası (.docx)', function () { aktifEditor.word(); });
+        if (P.tur === 'android') sec('🖨 Yazdır ya da PDF olarak kaydet', function () { aktifEditor.yazdir(false); });
+        else { sec('📄 PDF olarak kaydet', function () { aktifEditor.yazdir(true); }); sec('🖨 Yazdır', function () { aktifEditor.yazdir(false); }); }
+        sec('📃 Sayfa görünümü: aç / kapat', function () { var a = aktifEditor.sayfa(); tost(a ? 'Sayfa görünümü açık 📃' : 'Sayfa görünümü kapalı'); });
+        kapat = UI.pencere('Dışa aktar', l, [{ metin: 'Vazgeç' }]);
+      });
       var docDug = null;
       function docDugmesi() {
         var m = P.al(p.anahtar);
@@ -872,7 +923,7 @@
     function ciz2() {
       sec.textContent = '';
       var h = hedef();
-      [['excel', '📊 Excel'], ['doc', '📄 Google Doküman']].forEach(function (x) {
+      [['excel', '☁️ Bulut'], ['doc', '📄 Google Doküman']].forEach(function (x) {
         var b = el('button', h === x[0] ? 'secili' : '', x[1]); b.type = 'button';
         b.addEventListener('click', function () { degistir(x[0]); });
         sec.appendChild(b);
@@ -893,17 +944,26 @@
       if (yeni === 'excel' && m.doc) m.doc.excelde = 0;
       if (Editor.bosMu(m.html) && !m.doc) {                    // henüz yazılmamış not: yalnızca tercihi hatırla
         P.yaz(anahtar, m); ciz2();
-        tost(yeni === 'doc' ? 'Yazdıklarınız Google Doküman olarak kaydedilecek 📄' : 'Yazdıklarınız Excel\'e kaydedilecek 📊');
+        tost(yeni === 'doc' ? 'Yazdıklarınız Google Doküman olarak kaydedilecek 📄' : 'Yazdıklarınız buluta kaydedilecek ☁️');
         return;
       }
       P.yaz(anahtar, m);
       Editor.onKayit(anahtar, m);
       ciz2();
-      tost(yeni === 'doc' ? 'Not Google Doküman\'a aktarılıyor 📄' : 'Not bundan sonra Excel\'e kaydedilecek 📊');
+      tost(yeni === 'doc' ? 'Not Google Doküman\'a aktarılıyor 📄' : 'Not bundan sonra buluta kaydedilecek ☁️');
     }
     ciz2();
     kutu.appendChild(sec);
     return kutu;
+  }
+  /** Öbür cihazda yazılmış notu (ayrı Doküman) uygulamada okunur hâlde gösterir. */
+  function otekiNotuGoster(c, d) {
+    var ic = el('div', 'oteki-icerik ed-alan');
+    ic.textContent = 'Açılıyor…';
+    UI.pencere('📄 ' + CIHAZ_AD[c] + '\'daki not', ic, [{ metin: 'Docs\'ta aç', tik: function () { P.disAc(d.link); } }, { metin: 'Kapat', sinif: 'ana' }]);
+    if (!driveBagli()) { ic.textContent = 'Uygulamada görmek için Profilim\'den Google Drive\'ı bağlayın ya da "Docs\'ta aç"a basın.'; return; }
+    Drive.notOku(d.id).then(function (html) { ic.innerHTML = Editor.temizle ? Editor.temizle(html) : html; },
+      function () { ic.textContent = 'Açılamadı. İnternetinizi kontrol edin ya da "Docs\'ta aç"a basın.'; });
   }
   function driveBaglan() {
     tost('Google hesabınız açılıyor…');
@@ -1005,6 +1065,11 @@
         h.appendChild(el('span', 'no', d.getDate()));
         var gunun = olaylar.filter(function (o) { return o.tarih === s; });
         gunun.slice(0, 2).forEach(function (o) { h.appendChild(el('span', 'cip' + (notVar(o) ? ' notlu' : '') + (o.kisisel ? ' ozel' : ''), (o.start ? o.start + ' ' : '') + o.title)); });
+        var yg = yapilacakGun(iso(d));
+        if (yg.isler.length) {
+          var bitenler = yg.isler.filter(function (x) { return x.bitti; }).length;
+          h.appendChild(el('span', 'cip cip-is' + (bitenler === yg.isler.length ? ' tamam' : ''), '☑ ' + bitenler + '/' + yg.isler.length));
+        }
         if (gunun.length > 2) h.appendChild(el('span', 'fazla', '+' + (gunun.length - 2)));
         h.addEventListener('click', function () { takvimOdak = d; ayar.takvimMod = 'gun'; ayarYaz(); yenidenCiz(); });
         grid.appendChild(h);
@@ -1013,6 +1078,7 @@
     kap.appendChild(grid);
   }
   function zamanCiz(kap, baslik, gunSayi) {
+    if (gunSayi === 1) yapilacakKarti(kap, iso(takvimOdak), false);
     var bas = gunSayi === 7 ? gunEkle(takvimOdak, -(gunNo(takvimOdak) - 1)) : new Date(takvimOdak.getTime());
     var son = gunEkle(bas, gunSayi - 1);
     if (gunSayi === 7) baslik.textContent = bas.getDate() + (bas.getMonth() !== son.getMonth() ? ' ' + AYLAR[bas.getMonth()].slice(0, 3) : '') + ' – ' + son.getDate() + ' ' + AYLAR[son.getMonth()] + ' ' + son.getFullYear();
@@ -1095,6 +1161,166 @@
       window.scrollTo(0, Math.max(0, y));
     }, 0);
   }
+
+  // ================================================================ YAPILACAKLAR (buluttaki "Yapılacaklar" sayfası: kişi + gün başına bir satır)
+  function yapilacakGun(tarih) { return (hesap && P.al(K('y:' + tarih))) || { tarih: tarih, isler: [] }; }
+  function yapilacakYaz(g) {
+    var a = K('y:' + g.tarih);
+    if (!g.isler.length) { P.sil(a); Esitle.ekle(a, null); return; }
+    P.yaz(a, g); Esitle.ekle(a, g);
+  }
+  /** Geçmiş günlerden (son 30 gün) bitmemiş işler. */
+  function kalanIsler() {
+    var h = hepsi('y:'), out = [], b = bugun(), sinir = iso(gunEkle(new Date(), -30));
+    Object.keys(h).forEach(function (a) {
+      var g = h[a];
+      if (!g || g.tarih >= b || g.tarih < sinir) return;
+      (g.isler || []).forEach(function (x) { if (!x.bitti) out.push({ tarih: g.tarih, is: x }); });
+    });
+    return out.sort(function (x, y) { return x.tarih < y.tarih ? -1 : 1; });
+  }
+  function isTasi(tarih, id, yeniTarih) {
+    if (tarih === yeniTarih) return;
+    var g = yapilacakGun(tarih), i = g.isler.map(function (x) { return x.id; }).indexOf(id);
+    if (i < 0) return;
+    var is = g.isler.splice(i, 1)[0];
+    yapilacakYaz(g);
+    var g2 = yapilacakGun(yeniTarih);
+    g2.isler.push({ id: yeniKimlik(), metin: is.metin, bitti: false });
+    yapilacakYaz(g2);
+  }
+  /** Bir günün yapılacaklar kartı (ana sayfada bugün, takvimin gün görünümünde o gün). */
+  function yapilacakKarti(k, tarih, anaSayfa) {
+    var bas = el('div', 'bolum-baslik');
+    bas.appendChild(el('h3', '', bugunMu(tarih) ? '✅ Bugün yapılacaklar' : '✅ Yapılacaklar'));
+    var tum = el('button', 'baglanti', 'Tümü ›'); tum.type = 'button';
+    tum.addEventListener('click', function () { git('yapilacaklar', { tarih: tarih }); });
+    bas.appendChild(tum);
+    k.appendChild(bas);
+    var kart = el('div', 'kart yapilacak');
+    k.appendChild(kart);
+    yapilacakListesi(kart, tarih, { kisa: anaSayfa });
+    if (anaSayfa) {
+      var kalan = kalanIsler();
+      if (kalan.length) {
+        var kl = el('button', 'kalan-uyari'); kl.type = 'button';
+        kl.textContent = '⏳ Önceki günlerden ' + kalan.length + ' iş kaldı · Bugüne al';
+        kl.addEventListener('click', function () { git('yapilacaklar', { tarih: bugun() }); });
+        kart.appendChild(kl);
+      }
+    }
+  }
+  function yapilacakListesi(kart, tarih, o) {
+    o = o || {};
+    function ciz2() {
+      kart.querySelectorAll('.is, .is-ekle, .bos-is').forEach(function (n) { n.remove(); });
+      var g = yapilacakGun(tarih);
+      var ilk = kart.firstChild;
+      if (!g.isler.length) kart.insertBefore(el('div', 'bos-is', 'Henüz iş yok. Aşağıya yazıp ekleyin.'), ilk);
+      g.isler.forEach(function (x) {
+        var sat = el('div', 'is' + (x.bitti ? ' bitti' : ''));
+        var kutu = el('button', 'is-kutu', x.bitti ? '✓' : ''); kutu.type = 'button';
+        kutu.setAttribute('aria-label', x.bitti ? 'Yapılmadı olarak işaretle' : 'Yapıldı olarak işaretle');
+        kutu.addEventListener('click', function () {
+          var g2 = yapilacakGun(tarih);
+          g2.isler.forEach(function (y) { if (y.id === x.id) y.bitti = !y.bitti; });
+          yapilacakYaz(g2); ciz2();
+          if (!x.bitti && g2.isler.every(function (y) { return y.bitti; })) tost('Harika! Bugünün işleri tamam 🎉');
+        });
+        sat.appendChild(kutu);
+        var m = el('span', 'is-metin', x.metin);
+        m.addEventListener('click', function () { isMenusu(x); });
+        sat.appendChild(m);
+        var men = el('button', 'is-men', '⋯'); men.type = 'button'; men.setAttribute('aria-label', 'İş seçenekleri');
+        men.addEventListener('click', function () { isMenusu(x); });
+        sat.appendChild(men);
+        kart.insertBefore(sat, ilk);
+      });
+      var ek = el('form', 'is-ekle');
+      var g3 = UI.girdi('text', '+ Yeni iş yazın…');
+      g3.setAttribute('enterkeyhint', 'done');
+      ek.appendChild(g3);
+      var eb = el('button', 'dugme ana kucuk', 'Ekle'); eb.type = 'submit';
+      ek.appendChild(eb);
+      ek.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var t = g3.value.trim(); if (!t) return;
+        var g4 = yapilacakGun(tarih);
+        g4.isler.push({ id: yeniKimlik(), metin: t.slice(0, 500), bitti: false });
+        yapilacakYaz(g4); ciz2();
+        var yeni = kart.querySelector('.is-ekle input'); if (yeni) yeni.focus();
+      });
+      kart.insertBefore(ek, ilk);
+    }
+    function isMenusu(x) {
+      var l = el('div', 'secim-listesi');
+      var kapat;
+      function sec(yazi, tik) { var b = el('button', '', yazi); b.type = 'button'; b.addEventListener('click', function () { kapat(); tik(); }); l.appendChild(b); }
+      sec('✏️ Düzenle', function () {
+        var g = UI.girdi('text', '', x.metin);
+        UI.pencere('İşi düzenle', g, [{ metin: 'Vazgeç' }, { metin: 'Kaydet', sinif: 'ana', tik: function () {
+          var t = g.value.trim(); if (!t) return false;
+          var g2 = yapilacakGun(tarih); g2.isler.forEach(function (y) { if (y.id === x.id) y.metin = t.slice(0, 500); }); yapilacakYaz(g2); ciz2();
+        } }]);
+      });
+      sec('📅 Yarına taşı', function () { isTasi(tarih, x.id, iso(gunEkle(tarihten(tarih), 1))); tost('Yarına taşındı'); ciz2(); });
+      sec('🗓 Başka bir güne taşı', function () {
+        var t = UI.girdi('date'); t.value = iso(gunEkle(tarihten(tarih), 1));
+        UI.pencere('Hangi güne?', UI.etiketli('Tarih', t), [{ metin: 'Vazgeç' }, { metin: 'Taşı', sinif: 'ana', tik: function () {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(t.value)) return false;
+          isTasi(tarih, x.id, t.value); tost(kisaTarih(t.value) + ' gününe taşındı'); ciz2();
+        } }]);
+      });
+      sec('🗑 Sil', function () {
+        var g2 = yapilacakGun(tarih); g2.isler = g2.isler.filter(function (y) { return y.id !== x.id; }); yapilacakYaz(g2); ciz2();
+      });
+      kapat = UI.pencere(x.metin.length > 40 ? x.metin.slice(0, 39) + '…' : x.metin, l, [{ metin: 'Vazgeç' }]);
+    }
+    ciz2();
+  }
+  SAYFALAR.yapilacaklar = {
+    baslik: 'Yapılacaklar',
+    ciz: function (k, p) {
+      p = p || {};
+      var tarih = p.tarih || bugun();
+      var gez = el('div', 'gun-gez');
+      var on = el('button', '', '‹'); on.type = 'button'; on.setAttribute('aria-label', 'Önceki gün');
+      var so = el('button', '', '›'); so.type = 'button'; so.setAttribute('aria-label', 'Sonraki gün');
+      var bs = el('div', 'gun-ad');
+      bs.appendChild(el('b', '', bugunMu(tarih) ? 'Bugün' : tarih === iso(gunEkle(new Date(), 1)) ? 'Yarın' : GUNLER[gunNo(tarihten(tarih)) - 1]));
+      bs.appendChild(el('span', '', uzunTarih(tarih)));
+      on.addEventListener('click', function () { p.tarih = iso(gunEkle(tarihten(tarih), -1)); yenidenCiz(); });
+      so.addEventListener('click', function () { p.tarih = iso(gunEkle(tarihten(tarih), 1)); yenidenCiz(); });
+      gez.appendChild(on); gez.appendChild(bs); gez.appendChild(so);
+      k.appendChild(gez);
+      var kart = el('div', 'kart yapilacak');
+      k.appendChild(kart);
+      yapilacakListesi(kart, tarih);
+      if (!bugunMu(tarih)) {
+        var bd = el('div', 'eylemler'); bd.style.justifyContent = 'center';
+        bd.appendChild(UI.dugme('Bugüne dön', 'cizgi', function () { p.tarih = bugun(); yenidenCiz(); }));
+        k.appendChild(bd);
+      }
+      var kalan = bugunMu(tarih) ? kalanIsler() : [];
+      if (kalan.length) {
+        var kb = el('div', 'bolum-baslik'); kb.appendChild(el('h3', '', '⏳ Önceki günlerden kalanlar'));
+        var hepsiDug = el('button', 'baglanti', 'Hepsini bugüne al'); hepsiDug.type = 'button';
+        hepsiDug.addEventListener('click', function () { kalan.forEach(function (x) { isTasi(x.tarih, x.is.id, bugun()); }); tost(kalan.length + ' iş bugüne alındı'); yenidenCiz(); });
+        kb.appendChild(hepsiDug);
+        k.appendChild(kb);
+        var kk = el('div', 'kart');
+        kalan.forEach(function (x) {
+          var sat = el('div', 'is');
+          sat.appendChild(el('span', 'is-tarih', kisaTarih(x.tarih)));
+          sat.appendChild(el('span', 'is-metin', x.is.metin));
+          sat.appendChild(UI.dugme('Bugüne al', 'kucuk', function () { isTasi(x.tarih, x.is.id, bugun()); yenidenCiz(); }));
+          kk.appendChild(sat);
+        });
+        k.appendChild(kk);
+      }
+      k.appendChild(el('p', 'kisa-not', 'İşaretlediğiniz işler buluttaki "Yapılacaklar" sayfasına kaydedilir. İşin üstüne dokunarak düzenleyebilir ya da başka bir güne taşıyabilirsiniz.'));
+    },
+  };
 
   // ================================================================ KİŞİYE ÖZEL EĞİTİM (yalnızca kişinin kendi takviminde)
   function kisiselFormu(anahtar, varsayilanTarih) {
@@ -1820,7 +2046,7 @@
         var gd = grup(k, 'Google Drive (eğitim notları)');
         var da = Drive.ayar();
         if (!da.bagli) {
-          gd.appendChild(satir('📄', 'Notları Google Doküman olarak sakla', 'Eğitim notlarınız kendi Google Drive\'ınızda, ay ve gün klasörlerinde Doküman olarak durur. Excel\'e de linki yazılır. İsteğe bağlıdır.',
+          gd.appendChild(satir('📄', 'Notları Google Doküman olarak sakla', 'Eğitim notlarınız kendi Google Drive\'ınızda, ay ve gün klasörlerinde Doküman olarak durur. Buluttaki kaydınıza da linki yazılır. İsteğe bağlıdır.',
             UI.dugme('Bağla', 'kucuk ana', function () { driveBaglan().then(function () { yenidenCiz(); }); })));
         } else {
           gd.appendChild(satir('✅', 'Bağlı', da.email || '', UI.dugme('Kaldır', 'kucuk', function () {
@@ -1837,8 +2063,19 @@
               Drive.kokAdiDegistir(g.value).then(function () { tost('Klasörün adı değişti'); yenidenCiz(); }, function () { tost('Değiştirilemedi; internetinizi kontrol edin.'); });
             } }]);
           })));
+          gd.appendChild(satir('📍', 'Klasörün yeri', 'Klasörü Drive\'da istediğiniz yere taşıyabilirsiniz; uygulama yeni yerinde de bulur.', UI.dugme('Değiştir', 'kucuk', function () {
+            var ic = el('div', 'alanlar');
+            ic.appendChild(el('p', '', 'Google, uygulamaların Drive\'ınızdaki diğer klasörleri görmesine izin vermiyor; bu yüzden klasörü Drive\'da siz taşıyorsunuz. Uygulama klasörü adından değil kimliğinden tanır; taşıdıktan sonra notlar yine oraya gider.'));
+            var ol = el('ol', 'adimlar');
+            [P.tur === 'android' ? 'Aşağıdaki düğmeyle Google Drive\'ı açın.' : 'Aşağıdaki düğmeyle Google Drive\'ı açın.',
+             '"' + Drive.ayar().kokAd + '" klasörünü bulun.',
+             P.tur === 'android' ? 'Klasörün yanındaki ⋮ düğmesine, sonra "Taşı"ya dokunun.' : 'Klasöre sağ tıklayın, "Düzenle" → "Taşı"yı seçin.',
+             'Yeni yeri seçip "Taşı"ya basın.'].forEach(function (t) { ol.appendChild(el('li', '', t)); });
+            ic.appendChild(ol);
+            UI.pencere('📍 Klasörün yerini değiştir', ic, [{ metin: 'Kapat' }, { metin: 'Drive\'ı aç', sinif: 'ana', tik: function () { P.disAc('https://drive.google.com/drive/my-drive'); } }]);
+          })));
           var vs = el('div', 'secenek kucuk-secenek');
-          [['excel', '📊 Excel'], ['doc', '📄 Google Doküman']].forEach(function (x) {
+          [['excel', '☁️ Bulut'], ['doc', '📄 Google Doküman']].forEach(function (x) {
             var b = el('button', (Drive.ayar().varsayilan || 'excel') === x[0] ? 'secili' : '', x[1]); b.type = 'button';
             b.addEventListener('click', function () { var a2 = Drive.ayar(); a2.varsayilan = x[0]; P.yaz(K('drive'), a2); yenidenCiz(); });
             vs.appendChild(b);

@@ -63,6 +63,8 @@ var P = (function () {
       zoomAc: function (url) { dene(function () { N.openZoom(url); }); },
       disAc: function (url) { dene(function () { N.openExternal(url); }); },
       dosyaKaydet: function (ad, mime, b64) { return bekle(function (id) { return N.saveFile(id, ad, mime, b64); }); },
+      pdfKaydet: typeof N.pdfKaydet === 'function' ? function (ad, html) { return bekle(function (id) { return N.pdfKaydet(id, ad, html); }); } : null,
+      yazdir: typeof N.yazdir === 'function' ? function (ad, html) { return bekle(function (id) { return N.yazdir(id, ad, html); }); } : null,
       dosyaAc: function (yer) { dene(function () { N.openFile(yer); }); },
       dosyaPaylas: function (yer, mime) { dene(function () { N.shareFile(yer, mime); }); },
       parmakVar: function () { return !!dene(function () { return N.biometricAvailable(); }, false); },

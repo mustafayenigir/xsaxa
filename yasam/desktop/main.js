@@ -319,6 +319,40 @@ ipcMain.handle('saveFile', async (_e, ad, mime, b64) => {
     return { ok: true, yer: r.filePath, yol: r.filePath };
   } catch (_) { return { ok: false, mesaj: 'Dosya yazılamadı.' }; }
 });
+// Notu PDF yap ya da yazdır: gizli pencerede A4 sayfası olarak açılır
+async function belgePenceresi(html) {
+  const gecici = path.join(app.getPath('temp'), 'yasam-yazdir-' + Date.now() + '.html');
+  fs.writeFileSync(gecici, html, 'utf8');
+  const w = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
+  await w.loadFile(gecici);
+  setTimeout(() => { try { fs.rmSync(gecici, { force: true }); } catch (_) {} }, 120000);
+  return w;
+}
+ipcMain.handle('pdfKaydet', async (_e, ad, html) => {
+  const klasor = path.join(app.getPath('documents'), 'Yaşam Ağacı');
+  try { fs.mkdirSync(klasor, { recursive: true }); } catch (_) {}
+  const r = await dialog.showSaveDialog(win, { title: 'PDF olarak kaydet', defaultPath: path.join(klasor, String(ad || 'Not.pdf')), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (r.canceled || !r.filePath) return { ok: false, iptal: true };
+  let w = null;
+  try {
+    w = await belgePenceresi(String(html || ''));
+    const pdf = await w.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, pageSize: 'A4' });
+    fs.writeFileSync(r.filePath, pdf);
+    return { ok: true, yer: r.filePath, yol: r.filePath };
+  } catch (_) { return { ok: false, mesaj: 'PDF hazırlanamadı.' }; }
+  finally { if (w && !w.isDestroyed()) w.destroy(); }
+});
+ipcMain.handle('yazdir', async (_e, _ad, html) => {
+  let w = null;
+  try {
+    w = await belgePenceresi(String(html || ''));
+    const pencere = w;
+    return await new Promise((coz) => pencere.webContents.print({ silent: false, printBackground: true }, (ok, neden) => {
+      if (!pencere.isDestroyed()) pencere.destroy();
+      coz({ ok: !!ok, iptal: !ok && /cancel/i.test(String(neden || '')) });
+    }));
+  } catch (_) { if (w && !w.isDestroyed()) w.destroy(); return { ok: false, mesaj: 'Yazdırılamadı.' }; }
+});
 ipcMain.on('openFile', (_e, p) => { shell.openPath(p).then((h) => { if (h) dialog.showErrorBox('Açılamadı', 'Bu dosyayı açacak program yok (ör. Microsoft Word).'); }); });
 ipcMain.on('shareFile', (_e, p) => shell.showItemInFolder(p));
 ipcMain.on('copy', (_e, t) => clipboard.writeText(String(t)));

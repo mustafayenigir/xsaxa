@@ -90,12 +90,23 @@ var Drive = (function () {
       return sonraki();
     });
   }
+  /** Google Docs'a gidecek HTML: fotoğraf genişlikleri sayfaya göre piksel olur, hizalama korunur. */
   function belge(html) {
-    return '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' + (html || '') + '</body></html>';
+    var d = new DOMParser().parseFromString('<body>' + (html || '') + '</body>', 'text/html');
+    d.body.querySelectorAll('img').forEach(function (im) {
+      var yuzde = parseFloat(im.style.width) || 100;
+      var gw = Number(im.getAttribute('data-w')) || 0, gh = Number(im.getAttribute('data-h')) || 0;
+      var w = Math.round(624 * Math.min(100, yuzde) / 100);
+      im.setAttribute('width', w); im.style.width = w + 'px';
+      if (gw && gh) { var h = Math.round(w * gh / gw); im.setAttribute('height', h); im.style.height = h + 'px'; }
+      var hz = im.getAttribute('data-hiza'), ust = im.parentNode;
+      if (ust && ust !== d.body && ust.childNodes.length === 1 && hz) ust.style.textAlign = hz === 'sag' ? 'right' : hz === 'sol' ? 'left' : 'center';
+    });
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' + d.body.innerHTML + '</body></html>';
   }
-  function dosyaAdi(baslik, tarih) {
+  function dosyaAdi(baslik, tarih, ek) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(tarih) || [];
-    return (m[3] + '.' + m[2] + '.' + m[1]) + ' - ' + String(baslik || 'Not').replace(/[\\/]/g, '-').slice(0, 150);
+    return (m[3] + '.' + m[2] + '.' + m[1]) + ' - ' + String(baslik || 'Not').replace(/[\\/]/g, '-').slice(0, 150) + (ek ? ' - ' + ek : '');
   }
 
   /**
@@ -103,7 +114,7 @@ var Drive = (function () {
    * Döner: { id, link, ad, zaman }
    */
   function notYaz(o) {
-    var ad = dosyaAdi(o.baslik, o.tarih);
+    var ad = dosyaAdi(o.baslik, o.tarih, o.ek);
     function yeni() {
       return gunKlasoru(o.tarih).then(function (klasorId) {
         var sinir = 'yasam' + Date.now().toString(36);
@@ -137,10 +148,12 @@ var Drive = (function () {
     var stiller = {};
     var css = (/<style[^>]*>([\s\S]*?)<\/style>/i.exec(html) || [])[1] || '';
     css.replace(/\.([\w-]+)\s*\{([^}]*)\}/g, function (_, ad, govde) { stiller[ad] = (stiller[ad] || '') + govde + ';'; return ''; });
-    var IZINLI = /^(font-weight|font-style|text-decoration|color|background-color|font-size)$/;
+    var IZINLI = /^(font-weight|font-style|text-decoration|color|background-color|font-size|font-family|text-align)$/;
     var doc = new DOMParser().parseFromString(html, 'text/html');
     var kok2 = doc.body;
+    kok2.querySelectorAll('script,style,iframe,object,embed,link,meta').forEach(function (n) { n.remove(); });
     kok2.querySelectorAll('*').forEach(function (n) {
+      [].slice.call(n.attributes).forEach(function (at) { if (/^on/i.test(at.name) || (/^(href|src)$/i.test(at.name) && /^\s*javascript:/i.test(at.value))) n.removeAttribute(at.name); });
       var stil = [];
       (n.getAttribute('class') || '').split(/\s+/).forEach(function (s) { if (stiller[s]) stil.push(stiller[s]); });
       if (n.getAttribute('style')) stil.push(n.getAttribute('style'));
@@ -154,9 +167,19 @@ var Drive = (function () {
         if (ad === 'text-decoration' && !/underline|line-through/.test(deger)) return;
         if ((ad === 'color' && /^#0{6}$|^#000$|rgb\(0, ?0, ?0\)/i.test(deger)) || (ad === 'background-color' && /transparent|#fff(fff)?$/i.test(deger))) return;
         if (ad === 'font-size' && /^1[01](\.\d+)?pt$/.test(deger)) return;     // olağan boyut
+        if (ad === 'font-family' && /^"?Arial"?$/i.test(deger)) return;        // Docs'un varsayılanı
+        if (ad === 'text-align' && /left|start/.test(deger)) return;
         kalan.push(ad + ':' + deger);
       });
       n.removeAttribute('class'); n.removeAttribute('id');
+      if (n.tagName === 'IMG') {                         // fotoğraf: boyutu sayfaya oranla geri al
+        var gp = parseFloat((stil.join(';').match(/(?:^|;)\s*width:\s*([\d.]+)px/) || [])[1]) || Number(n.getAttribute('width')) || 0;
+        var yp = parseFloat((stil.join(';').match(/(?:^|;)\s*height:\s*([\d.]+)px/) || [])[1]) || Number(n.getAttribute('height')) || 0;
+        n.removeAttribute('width'); n.removeAttribute('height');
+        if (gp) { n.setAttribute('data-w', Math.round(gp)); if (yp) n.setAttribute('data-h', Math.round(yp)); kalan = ['width:' + Math.min(100, Math.round(gp / 624 * 100)) + '%']; }
+        else kalan = [];
+        n.setAttribute('data-hiza', 'orta');
+      }
       if (kalan.length) n.setAttribute('style', kalan.join(';')); else n.removeAttribute('style');
     });
     kok2.querySelectorAll('a[href^="https://www.google.com/url?q="]').forEach(function (a) {

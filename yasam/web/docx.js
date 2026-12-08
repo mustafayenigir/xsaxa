@@ -111,10 +111,16 @@ var Docx = (function () {
       if (st.color) f.renk = hex(st.color) || f.renk;
       if (st.backgroundColor) { var bg = hex(st.backgroundColor); if (bg) f.zemin = bg; }
       if (st.fontSize) { var z = boyut(st.fontSize); if (z) f.sz = z; }
+      if (st.fontFamily) f.font = st.fontFamily.split(',')[0].replace(/["']/g, '').trim();
     }
+    if (t === 'font' && el.getAttribute('face')) f.font = el.getAttribute('face').split(',')[0].replace(/["']/g, '').trim();
     return f;
   }
 
+  function hizaAl(n) {
+    var h = (n.style && n.style.textAlign) || n.getAttribute('align') || '';
+    return { left: 'left', center: 'center', right: 'right', justify: 'both' }[h] || '';
+  }
   function paragraflar(html) {
     var kap = document.createElement('div');
     kap.innerHTML = html || '';
@@ -132,10 +138,24 @@ var Docx = (function () {
         var tag = n.tagName.toLowerCase();
         if (tag === 'br') { if (!cur) yeni(); cur = null; continue; }
         if (tag === 'style' || tag === 'script') continue;
+        if (tag === 'img') {
+          var src = n.getAttribute('src') || '';
+          var m = /^data:image\/(png|jpe?g);base64,(.+)$/.exec(src);
+          if (m) {
+            var gw = Number(n.getAttribute('data-w')) || 800, gh = Number(n.getAttribute('data-h')) || 600;
+            var yuzde = parseFloat(n.style.width) || 100;
+            var en = Math.min(6.3, 6.3 * yuzde / 100);          // inç (A4 yazı alanı ≈ 6,3")
+            var hz = n.getAttribute('data-hiza');
+            yeni({ hiza: hz === 'sag' ? 'right' : hz === 'sol' ? 'left' : 'center' });
+            cur.parca.push({ resim: { tur: m[1] === 'png' ? 'png' : 'jpeg', veri: m[2], cx: Math.round(en * 914400), cy: Math.round(en * 914400 * gh / gw) } });
+            cur = null;
+          }
+          continue;
+        }
         var g = bicim(n, f);
         if (tag === 'ul' || tag === 'ol') { cur = null; gez(n, g, { tur: tag, no: 0 }); cur = null; continue; }
         if (BLOK[tag]) {
-          yeni({ baslik: !!BASLIK[tag] });
+          yeni({ baslik: !!BASLIK[tag], hiza: hizaAl(n) });
           if (tag === 'li' && liste) { liste.no++; yaz(liste.tur === 'ol' ? liste.no + '. ' : '•  ', g); cur.oz.madde = true; }
           gez(n, g, null);
           cur = null;
@@ -147,18 +167,31 @@ var Docx = (function () {
     gez(kap, {}, null);
     return out.filter(function (p, i) {
       // art arda boş satırları teke indir
-      var bos = !p.parca.some(function (x) { return x.t.trim(); });
+      var bos = !p.parca.some(function (x) { return x.resim || x.t.trim(); });
       if (!bos) return true;
       var onceki = out[i - 1];
-      return !(onceki && !onceki.parca.some(function (x) { return x.t.trim(); }));
+      return !(onceki && !onceki.parca.some(function (x) { return x.resim || x.t.trim(); }));
     });
   }
 
   // ---------------------------------------------------------------- Word XML
   function x(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
+  var resimler = [];
+  function resimXml(r) {
+    resimler.push(r);
+    var no = resimler.length, rid = 'rIdResim' + no;
+    r.ad = 'resim' + no + '.' + (r.tur === 'png' ? 'png' : 'jpeg'); r.rid = rid;
+    return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + r.cx + '" cy="' + r.cy + '"/>' +
+      '<wp:docPr id="' + no + '" name="Resim ' + no + '"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
+      '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      '<pic:nvPicPr><pic:cNvPr id="' + no + '" name="' + r.ad + '"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+      '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + r.cx + '" cy="' + r.cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+  }
   function kosu(t, f) {
+    if (t && t.resim) return resimXml(t.resim);
     f = f || {};
     var p = '';
+    if (f.font) p += '<w:rFonts w:ascii="' + x(f.font) + '" w:hAnsi="' + x(f.font) + '" w:cs="' + x(f.font) + '"/>';
     if (f.b) p += '<w:b/><w:bCs/>';
     if (f.i) p += '<w:i/><w:iCs/>';
     if (f.s) p += '<w:strike/>';
@@ -174,7 +207,8 @@ var Docx = (function () {
     if (oz.madde) pPr += '<w:ind w:left="360"/>';
     if (oz.sonra !== undefined) pPr += '<w:spacing w:after="' + oz.sonra + '"/>';
     if (oz.sayfaSonu) pPr = '<w:pageBreakBefore/>' + pPr;
-    return '<w:p>' + (pPr ? '<w:pPr>' + pPr + '</w:pPr>' : '') + parcalar.map(function (k) { return kosu(k.t, k.f); }).join('') + '</w:p>';
+    if (oz.hiza) pPr += '<w:jc w:val="' + oz.hiza + '"/>';
+    return '<w:p>' + (pPr ? '<w:pPr>' + pPr + '</w:pPr>' : '') + parcalar.map(function (k) { return k.resim ? resimXml(k.resim) : kosu(k.t, k.f); }).join('') + '</w:p>';
   }
 
   /**
@@ -182,6 +216,7 @@ var Docx = (function () {
    * Birden çok bölüm varsa her biri yeni sayfada başlar.
    */
   function olustur(belge) {
+    resimler = [];
     var govde = '';
     var tekBolum = belge.bolumler.length === 1;
     if (!tekBolum && belge.baslik) {
@@ -194,7 +229,8 @@ var Docx = (function () {
       paragraflar(b.html).forEach(function (p) { govde += paragrafXml(p.parca, p.oz); });
     });
     var belgeXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + govde +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+      'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>' + govde +
       '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>' +
       '</w:body></w:document>';
     var stiller = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -210,6 +246,7 @@ var Docx = (function () {
     var turler = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+      '<Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>' +
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>';
@@ -219,15 +256,22 @@ var Docx = (function () {
       '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>';
     var belgeIliski = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
-    return base64(zip([
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      resimler.map(function (r) { return '<Relationship Id="' + r.rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/' + r.ad + '"/>'; }).join('') +
+      '</Relationships>';
+    var medya = resimler.map(function (r) {
+      var b = atob(r.veri), u = new Uint8Array(b.length);
+      for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+      return { ad: 'word/media/' + r.ad, veri: u };
+    });
+    return base64(zip(medya.concat([
       { ad: '[Content_Types].xml', veri: utf8(turler) },
       { ad: '_rels/.rels', veri: utf8(kok) },
       { ad: 'docProps/core.xml', veri: utf8(cekirdek) },
       { ad: 'word/document.xml', veri: utf8(belgeXml) },
       { ad: 'word/_rels/document.xml.rels', veri: utf8(belgeIliski) },
       { ad: 'word/styles.xml', veri: utf8(stiller) },
-    ]));
+    ])));
   }
 
   /** Dosya adı için güvenli metin. */

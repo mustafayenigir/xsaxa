@@ -63,6 +63,7 @@ class MainActivity : AppCompatActivity() {
     // ---- Google Drive izni (Android'in kendi hesap seçme / izin ekranı) ----
     private var bekleyenDrive: String? = null
     private var sonDriveAnahtari: String? = null
+    private var yazdirmaGorunumu: WebView? = null   // yazdırma bitene kadar silinmesin
     private val driveIzinEkrani = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         val id = bekleyenDrive ?: return@registerForActivityResult
         bekleyenDrive = null
@@ -339,6 +340,26 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun openSite(url: String, ad: String) { ui.post { if (url.startsWith("https://")) SiteActivity.ac(this@MainActivity, url, ad) } }
         @JavascriptInterface fun openZoom(url: String) { ui.post { ZoomOpen.open(this@MainActivity, url) } }
         @JavascriptInterface fun openExternal(url: String) { ui.post { disariAc(url) } }
+
+        /** Notu yazdır: Android'in yazdırma ekranı açılır; oradan yazıcı ya da "PDF olarak kaydet" seçilir. */
+        @JavascriptInterface fun yazdir(id: String, ad: String, html: String) {
+            ui.post {
+                try {
+                    val w = WebView(this@MainActivity)
+                    w.settings.javaScriptEnabled = false
+                    yazdirmaGorunumu = w
+                    w.webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            val pm = getSystemService(Context.PRINT_SERVICE) as android.print.PrintManager
+                            val ozellik = android.print.PrintAttributes.Builder().setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build()
+                            pm.print(ad, view.createPrintDocumentAdapter(ad), ozellik)
+                            cevap(id, JSONObject().put("ok", true))
+                        }
+                    }
+                    w.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                } catch (e: Exception) { cevap(id, JSONObject().put("ok", false).put("mesaj", "Yazdırılamadı.")) }
+            }
+        }
 
         @JavascriptInterface fun saveFile(id: String, ad: String, mime: String, b64: String) {
             val veri = try { Base64.decode(b64, Base64.DEFAULT) } catch (_: Throwable) { null }
