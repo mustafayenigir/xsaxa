@@ -298,3 +298,9 @@ input[type="range"] { width: 100%; accent-color: var(--ana); }
 .tema-sec button.secili { border-color: var(--vurgu); }
 .tema-sec b { display: block; font-size: .98rem; }
 .tema-sec small { display: block; opacity: .95; margin-top: 4px; font-size: .78rem; }
+
+/* not kayıt yeri (Excel / Google Doküman) */
+.kayit-yeri { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.kucuk-secenek { margin: 0 !important; box-shadow: none !important; background: var(--arka) !important; padding: 3px !important; }
+.kucuk-secenek button { padding: 6px 10px !important; font-size: .85rem !important; }
+.ayar-satir .kucuk-secenek { flex-shrink: 0; }

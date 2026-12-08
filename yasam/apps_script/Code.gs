@@ -39,6 +39,7 @@
  *    Kimler hücrelerine bölge ya da takım adı da yazılabilir (ör. "İzmir" → İzmir bölgesindeki herkes).
  *  Kişiler M–P: Akvaryum, Son besleme, Toplam besleme, Besleme serisi (uygulama yazar).
  *  "Kişisel Eğitimler"  kişilerin kendi takvimlerine eklediği eğitimler (uygulama yazar).
+ *  Eğitim Notları: kişi Google Drive'ını bağlayıp notu "Google Doküman" olarak kaydederse "Not" sütununa Doküman'ın linki yazılır.
  *  Uzun yazılar satırı büyütmez (hücre kırpılır); tam metni görmek için hücreye tıklayın.
  * Şifreler "Kişiler" D sütununda AÇIK yazar (şifremi unuttum yok; siz söylersiniz).
  * "Cihaz" hücresini silerseniz kişi giriş no + şifresiyle yeni cihazda yeniden girer.
@@ -70,7 +71,7 @@ const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6
 const C_BOLGE = 11, C_TAKIM = 12, C_AKV = 13;      // M–P: akvaryum, son besleme, toplam besleme, besleme serisi (uygulama yazar)
 const P_COLS = 16;
 
-const SURUM = 7;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
+const SURUM = 8;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
 const TZ = 'Europe/Istanbul';
 const MAX_SECONDS_PER_CALL = 7200;
 const FAIL_LIMIT = 100;
@@ -411,8 +412,10 @@ function kayitlar_(b) {
   const egitim = satirlar_(S_ENOT, a.code, 9 + PARCA_SAYI).map(function (x) {
     let bilgi = {};
     try { bilgi = JSON.parse(x.v[8] || '{}'); } catch (e) {}
-    return { anahtar: x.v[7], baslik: x.v[2], tarih: x.v[3], saat: x.v[4], alt: bilgi.alt || '', zoom: bilgi.zoom || '',
+    const e = { anahtar: x.v[7], baslik: x.v[2], tarih: x.v[3], saat: x.v[4], alt: bilgi.alt || '', zoom: bilgi.zoom || '',
       html: parcaOku_(x.v, 9) || duzHtml_(x.v[5]), guncel: x.v[6] };
+    if (bilgi.doc && bilgi.doc.id) { e.doc = bilgi.doc; e.html = ''; }
+    return e;
   }).filter(function (x) { return x.anahtar; });
   const notlar = {}, egitimler = {};
   satirlar_(S_BNOT, a.code, 8).forEach(function (x) {
@@ -522,9 +525,12 @@ function kayitYaz_(b) {
     const sh = sheet_(S_ENOT);
     const row = bulSatir_(sh, a.code, 8, anahtar);
     if (b.sil) { if (row) sh.deleteRow(row); return { ok: true }; }
-    const bilgi = JSON.stringify({ alt: String(v.alt || '').slice(0, 300), zoom: String(v.zoom || '').slice(0, 500) });
+    const b0 = { alt: String(v.alt || '').slice(0, 300), zoom: String(v.zoom || '').slice(0, 500) };
+    // Not kişinin Google Drive'ında Doküman olarak duruyorsa Excel'e metin yerine linki yazılır
+    const docLink = v.doc && /^https:\/\/docs\.google\.com\//.test(String(v.doc.link || '')) ? String(v.doc.link) : '';
+    if (docLink) b0.doc = { id: String(v.doc.id || '').slice(0, 200), link: docLink };
     yazSatir_(sh, row, [a.code, a.name, String(v.baslik || '').slice(0, 300), String(v.tarih || ''), String(v.saat || ''),
-      kisalt_(String(v.metin || '')), simdi, anahtar, bilgi].concat(parcala_(v.html)));
+      docLink || kisalt_(String(v.metin || '')), simdi, anahtar, JSON.stringify(b0)].concat(parcala_(docLink ? '' : v.html)));
     return { ok: true };
   }
   if (b.tur === 'b') {

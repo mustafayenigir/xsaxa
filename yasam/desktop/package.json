@@ -32,6 +32,7 @@
       "stt.js",
       "adblock.js",
       "kopru.json",
+      "google-istemci.json",
       "web/**",
       "build/icon.png",
       "!node_modules/onnxruntime-web/**",

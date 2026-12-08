@@ -36,6 +36,11 @@ var P = (function () {
     });
   }
   function dene(f, yedek) { try { return f(); } catch (e) { return yedek; } }
+  function fetchIstek(o) {
+    return fetch(o.url, { method: o.method, headers: o.headers || {}, body: o.body || undefined })
+      .then(function (r) { return r.text().then(function (t) { return { status: r.status, body: t }; }); })
+      .catch(function () { return { status: 0, body: '' }; });
+  }
 
   if (window.YasamPC && window.YasamPC.onDikte) {
     // Windows: dikte olayları köprüden gelir
@@ -69,6 +74,14 @@ var P = (function () {
       googleAc: function () { dene(function () { N.googleOpen(); }); },
       googleDurum: function () { return bekle(function (id) { return N.googleStatus(id); }); },
       googleCikis: function () { return bekle(function (id) { return N.googleSignOut(id); }); },
+      // Google Drive (eğitim notları Google Doküman olarak)
+      driveVar: function () { return typeof N.driveToken === 'function' || (window.Android && 'driveToken' in N); },
+      driveToken: function (etk) { return bekle(function (id) { return N.driveToken(id, !!etk); }); },
+      driveCikis: function () { return bekle(function (id) { return N.driveSignOut(id); }); },
+      driveIstek: function (o) {
+        if (window.Android) return fetchIstek(o);              // telefonda doğrudan (Google API'leri buna izin verir)
+        return bekle(function (id) { return N.driveIstek(id, JSON.stringify(o)); });
+      },
       surum: function () { return String(dene(function () { return N.version(); }, '')); },
       model: function () { return String(dene(function () { return N.model(); }, '')); },
       guncellemeDenetle: function () { return bekle(function (id) { return N.checkUpdate(id); }); },
@@ -109,6 +122,10 @@ var P = (function () {
     dikteDurdur: function () {}, dikteBekleyen: function () { return []; }, dikteAcik: function () { return false; },
     googleAc: function () {}, googleDurum: function () { return Promise.resolve({ bagli: false }); },
     googleCikis: function () { return Promise.resolve({ ok: true }); },
+    driveVar: function () { return !!window.__sahteDrive; },
+    driveToken: function (etk) { return Promise.resolve(window.__sahteDrive ? window.__sahteDrive.token(etk) : { ok: false }); },
+    driveCikis: function () { return Promise.resolve({ ok: true }); },
+    driveIstek: function (o) { return Promise.resolve(window.__sahteDrive ? window.__sahteDrive.istek(o) : { status: 0, body: '' }); },
     surum: function () { return 'deneme'; }, model: function () { return navigator.userAgent.slice(0, 60); },
     guncellemeDenetle: function () { return Promise.resolve({ ok: true, yeni: false }); },
     guncelle: function () {}, cik: function () {}, kopyala: function (t) { window.__kopya = t; }, paylasMetin: function (t) { window.__kopya = t; },

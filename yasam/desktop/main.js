@@ -1,6 +1,8 @@
 // Yaşam Ağacı — Windows uygulaması (Electron). Arayüz telefonla ortak: web/ klasörü.
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, dialog, session, desktopCapturer, clipboard, utilityProcess, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, session, desktopCapturer, clipboard, utilityProcess, Menu, safeStorage } = require('electron');
+const http = require('http');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -206,6 +208,101 @@ ipcMain.on('openExternal', (_e, url) => disariAc(url));
 ipcMain.on('googleOpen', () => icerikPenceresi(GOOGLE_GIRIS, 'Google hesabı', true));
 ipcMain.handle('googleStatus', async () => ({ bagli: await googleBagli() }));
 ipcMain.handle('googleSignOut', async () => { try { await icerikOturumu().clearStorageData(); } catch (_) {} return { ok: true }; });
+
+// ---------------------------------------------------------------- Google Drive (eğitim notları Google Doküman olarak)
+// Yalnızca "drive.file" izni: uygulama kişinin Drive'ında yalnızca kendi açtığı klasör ve dosyaları görür.
+// İzin kişinin tarayıcısında verilir (Google, uygulama içi pencerede izin vermeye izin vermez).
+// İstemci bilgileri kodda durmaz: derleme sırasında GitHub'daki gizli ayardan google-istemci.json yazılır.
+const G_ISTEMCI = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'google-istemci.json'), 'utf8')); } catch (_) { return null; } })();
+const G_KAPSAM = 'https://www.googleapis.com/auth/drive.file';
+const G_DOSYA = path.join(app.getPath('userData'), 'google-drive.json');
+let gErisim = null;   // { token, bitis }
+function gOku() {
+  try {
+    const j = JSON.parse(fs.readFileSync(G_DOSYA, 'utf8'));
+    if (j.sifreli && safeStorage.isEncryptionAvailable()) return safeStorage.decryptString(Buffer.from(j.sifreli, 'base64'));
+    return j.yenileme || null;
+  } catch (_) { return null; }
+}
+function gYaz(yenileme) {
+  try {
+    if (!yenileme) { fs.rmSync(G_DOSYA, { force: true }); return; }
+    const j = safeStorage.isEncryptionAvailable() ? { sifreli: safeStorage.encryptString(yenileme).toString('base64') } : { yenileme };
+    fs.writeFileSync(G_DOSYA, JSON.stringify(j));
+  } catch (_) {}
+}
+async function gJeton(govde) {
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(Object.assign({ client_id: G_ISTEMCI.id, client_secret: G_ISTEMCI.sir }, govde)).toString(),
+    signal: AbortSignal.timeout(30000),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) { const e = new Error(j.error || ('jeton ' + r.status)); e.kod = j.error; throw e; }
+  gErisim = { token: j.access_token, bitis: Date.now() + (Number(j.expires_in) || 3600) * 1000 };
+  if (j.refresh_token) gYaz(j.refresh_token);
+  return j;
+}
+function gTarayicidaIzin() {
+  return new Promise((coz, reddet) => {
+    const dogrulayici = crypto.randomBytes(48).toString('base64url');
+    const meydan = crypto.createHash('sha256').update(dogrulayici).digest('base64url');
+    const durum = crypto.randomBytes(16).toString('hex');
+    let bitti = false, zaman = 0;
+    const sunucu = http.createServer((istek, yanit) => {
+      const u = new URL(istek.url, 'http://127.0.0.1');
+      if (u.pathname !== '/') { yanit.writeHead(404); yanit.end(); return; }
+      const kod = u.searchParams.get('code'), hata = u.searchParams.get('error');
+      const tamam = !!kod && u.searchParams.get('state') === durum;
+      yanit.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      yanit.end('<!DOCTYPE html><meta charset="utf-8"><title>Yaşam Ağacı</title><body style="font-family:Segoe UI,sans-serif;text-align:center;padding:60px;color:#1b2b20">' +
+        (tamam ? '<h1>🌳 Google Drive bağlandı</h1><p>Bu sekmeyi kapatıp Yaşam Ağacı\'na dönebilirsiniz.</p>' : '<h1>Bağlanamadı</h1><p>Yaşam Ağacı\'na dönüp yeniden deneyin.</p>') + '</body>');
+      if (bitti) return;
+      bitti = true; clearTimeout(zaman);
+      const port = sunucu.address().port;
+      sunucu.close();
+      if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); }
+      if (!tamam) { const e = new Error(hata || 'iptal'); e.kod = hata === 'access_denied' ? 'iptal' : 'izin'; reddet(e); return; }
+      gJeton({ grant_type: 'authorization_code', code: kod, code_verifier: dogrulayici, redirect_uri: 'http://127.0.0.1:' + port }).then(coz, reddet);
+    });
+    zaman = setTimeout(() => { if (bitti) return; bitti = true; sunucu.close(); const e = new Error('zaman'); e.kod = 'iptal'; reddet(e); }, 5 * 60000);
+    sunucu.listen(0, '127.0.0.1', () => {
+      const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+        client_id: G_ISTEMCI.id, redirect_uri: 'http://127.0.0.1:' + sunucu.address().port, response_type: 'code', scope: G_KAPSAM, state: durum,
+        code_challenge: meydan, code_challenge_method: 'S256', access_type: 'offline', prompt: 'consent',
+      }).toString();
+      shell.openExternal(url).catch(() => {});
+    });
+  });
+}
+ipcMain.handle('driveToken', async (_e, etkilesimli) => {
+  if (!G_ISTEMCI || !G_ISTEMCI.id || !G_ISTEMCI.sir) return { ok: false, hata: 'ayar_yok' };
+  try {
+    if (gErisim && Date.now() < gErisim.bitis - 120000) return { ok: true, token: gErisim.token, sure: Math.floor((gErisim.bitis - Date.now()) / 1000) };
+    const yenileme = gOku();
+    if (yenileme) {
+      try { await gJeton({ grant_type: 'refresh_token', refresh_token: yenileme }); return { ok: true, token: gErisim.token, sure: 3300 }; }
+      catch (e) { if (e.kod === 'invalid_grant') gYaz(null); else if (!etkilesimli) return { ok: false, hata: 'ag' }; }
+    }
+    if (!etkilesimli) return { ok: false, hata: 'izin_gerek' };
+    await gTarayicidaIzin();
+    return { ok: true, token: gErisim.token, sure: 3300 };
+  } catch (e) { return { ok: false, hata: e.kod || e.message || 'hata' }; }
+});
+ipcMain.handle('driveSignOut', async () => {
+  const yenileme = gOku();
+  gErisim = null; gYaz(null);
+  if (yenileme) { try { await fetch('https://oauth2.googleapis.com/revoke?token=' + encodeURIComponent(yenileme), { method: 'POST', signal: AbortSignal.timeout(15000) }); } catch (_) {} }
+  return { ok: true };
+});
+ipcMain.handle('driveIstek', async (_e, json) => {
+  try {
+    const o = JSON.parse(json);
+    if (!/^https:\/\/www\.googleapis\.com\/(upload\/)?drive\/v3\//.test(o.url || '')) return { status: 400, body: '' };
+    const r = await fetch(o.url, { method: o.method || 'GET', headers: o.headers || {}, body: o.body || undefined, signal: AbortSignal.timeout(60000) });
+    return { status: r.status, body: await r.text() };
+  } catch (_) { return { status: 0, body: '' }; }
+});
 
 // ---------------------------------------------------------------- dosya (Word, yedek)
 ipcMain.handle('saveFile', async (_e, ad, mime, b64) => {

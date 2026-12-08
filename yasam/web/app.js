@@ -223,6 +223,7 @@
     yenile(true);
     kayitlariGetir();
     Esitle.gonder();
+    DocEsitle.planla(3000);
     if (sunucuyaBildir) api('login').then(function (r) { if (r && r.error === 'auth') oturumReddedildi(); });
     Editor.Dikte.bekleyenleriAl();
     guncellemeyeBak(false);
@@ -303,6 +304,7 @@
     yenile: 'M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
     word: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1.2 16h-1.5l-1.3-4.9L8.7 18H7.2L5.4 11h1.5l1.1 4.9 1.3-4.9h1.4l1.3 4.9 1.1-4.9h1.5l-1.8 7zM13 9V3.5L18.5 9H13z',
     sil: 'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
+    doc: 'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-2 14H7v-2h10v2zm0-4H7v-2h10v2zm0-4H7V7h10v2z',
     duzenle: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
     takvim: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10z',
   };
@@ -335,8 +337,15 @@
     var k = yerel.slice(K('').length), tur = k.charAt(0), ad = k.slice(2);
     if (k.charAt(1) !== ':') return null;
     if (tur === 'g') return { tur: 'g', veri: kayit ? { tarih: ad, html: kayit.html, metin: Editor.satirliMetin(kayit.html) } : { tarih: ad } };
-    if (tur === 'e') return { tur: 'e', veri: kayit ? { anahtar: ad, baslik: kayit.baslik || '', alt: kayit.alt || '', tarih: kayit.tarih || '', saat: kayit.saat || '',
-      zoom: kayit.zoom || '', html: kayit.html, metin: Editor.satirliMetin(kayit.html) } : { anahtar: ad } };
+    if (tur === 'e') {
+      if (!kayit) return { tur: 'e', veri: { anahtar: ad } };
+      var v = { anahtar: ad, baslik: kayit.baslik || '', alt: kayit.alt || '', tarih: kayit.tarih || '', saat: kayit.saat || '', zoom: kayit.zoom || '' };
+      if (kayit.hedef === 'doc') {
+        if (!kayit.doc) return null;                         // önce Google Doküman açılsın, sonra Excel'e linki gider
+        v.html = ''; v.metin = kayit.doc.link; v.doc = { id: kayit.doc.id, link: kayit.doc.link };
+      } else { v.html = kayit.html; v.metin = Editor.satirliMetin(kayit.html); }
+      return { tur: 'e', veri: v };
+    }
     if (tur === 'b') return { tur: 'b', veri: kayit ? { id: ad, ad: kayit.ad || '', soyad: kayit.soyad || '', tel: kayit.tel || '', emoji: kayit.emoji || '🐟',
       eklendi: kayit.eklendi || '', notlar: kayit.notlar || [], durum: kayit.durum || '', egitimler: kayit.egitimler || [] } : { id: ad } };
     if (tur === 'k') return { tur: 'k', veri: kayit ? { id: ad, tarih: kayit.date || '', gunler: kayit.days || [], start: kayit.start || '', end: kayit.end || '',
@@ -415,7 +424,59 @@
     eskiSunucuOldu: function () { if (!this.eskiSunucu) { this.eskiSunucu = true; yenidenCiz(); } },
     eskiSunucuDegil: function () { if (this.eskiSunucu) { this.eskiSunucu = false; yenidenCiz(); } },
   };
-  Editor.onKayit = function (anahtar, kayit) { Esitle.ekle(anahtar, kayit); };
+  Editor.onKayit = function (anahtar, kayit) {
+    if (kayit && kayit.hedef === 'doc') { DocEsitle.ekle(anahtar); return; }
+    Esitle.ekle(anahtar, kayit);
+  };
+
+  // ================================================================ GOOGLE DOKÜMAN (Drive) — notu kişinin kendi Drive'ına yazar
+  Drive.kur({
+    ayarAl: function () { return hesap ? P.al(K('drive')) : null; },
+    ayarYaz: function (a) { if (hesap) P.yaz(K('drive'), a); },
+  });
+  function driveBagli() { return Drive.destek() && !!Drive.ayar().bagli; }
+  var DocEsitle = {
+    zaman: 0, gidiyor: false,
+    kuyruk: function () { return (hesap && P.al(K('dockuyruk'))) || {}; },
+    ekle: function (anahtar) {
+      var q = this.kuyruk(); q[anahtar] = 1; P.yaz(K('dockuyruk'), q);
+      Editor.esitlemeDurumu(anahtar, 'doc-bekliyor');
+      this.planla(4000);
+    },
+    planla: function (ms) {
+      clearTimeout(this.zaman);
+      var self = this;
+      this.zaman = setTimeout(function () { self.zaman = 0; self.gonder(); }, ms);
+    },
+    gonder: function () {
+      if (this.gidiyor || !hesap) return;
+      var q = this.kuyruk(), anahtar = Object.keys(q)[0], self = this;
+      if (!anahtar) return;
+      var k = P.al(anahtar);
+      function bitir() { var q2 = self.kuyruk(); delete q2[anahtar]; P.yaz(K('dockuyruk'), q2); self.planla(200); }
+      if (!k || k.hedef !== 'doc') { bitir(); return; }
+      if (!driveBagli()) { Editor.esitlemeDurumu(anahtar, 'doc-bagli-degil'); return; }
+      this.gidiyor = true;
+      var giden = k.html;
+      Drive.notYaz({ docId: k.doc && k.doc.id, baslik: k.baslik, tarih: k.tarih || bugun(), html: k.html }).then(function (r) {
+        self.gidiyor = false;
+        var k2 = P.al(anahtar);
+        if (!k2) { bitir(); return; }
+        var eski = k2.doc || {};
+        k2.doc = { id: r.id, link: r.link, ad: r.ad, zaman: r.zaman };
+        P.yaz(anahtar, k2);
+        if (eski.id !== r.id || eski.link !== r.link || !eski.excelde) { k2.doc.excelde = 1; P.yaz(anahtar, k2); Esitle.ekle(anahtar, k2); }
+        if (k2.html === giden) bitir(); else self.planla(1500);
+        Editor.esitlemeDurumu(anahtar, 'doc-tamam');
+        if (window.__docLinkGeldi) window.__docLinkGeldi(anahtar);
+      }, function (e) {
+        self.gidiyor = false;
+        if (e && (e.kod === 'izin' || e.kod === 'izin_gerek')) { Editor.esitlemeDurumu(anahtar, 'doc-izin'); return; }
+        Editor.esitlemeDurumu(anahtar, 'hata');
+        self.planla(e && e.kod === 'ag' ? 30000 : 60000);
+      });
+    },
+  };
   // Gemini ile dikte: Excel "Ayarlar"da izin verilen kişide bilgisayar uygulaması sesi Gemini'ye yazdırır
   Editor.dikteEk = function () {
     return veri && veri.bulutDikte && hesap ? { bulut: true, kimlik: { code: hesap.code, uuid: hesap.uuid, pwd: hesap.pwd } } : {};
@@ -453,7 +514,16 @@
         sunucu[K('g:' + g.tarih)] = { tur: 'gunluk', baslik: 'Günlük — ' + uzunTarih(g.tarih), tarih: g.tarih, html: g.html, guncel: g.guncel };
       });
       (r.egitim || []).forEach(function (e) {
-        sunucu[K('e:' + e.anahtar)] = { tur: 'egitim', baslik: e.baslik, alt: e.alt, tarih: e.tarih, saat: e.saat, zoom: e.zoom, html: e.html, guncel: e.guncel };
+        var s2 = { tur: 'egitim', baslik: e.baslik, alt: e.alt, tarih: e.tarih, saat: e.saat, zoom: e.zoom, html: e.html, guncel: e.guncel };
+        if (e.doc && e.doc.id) {
+          var yer = P.al(K('e:' + e.anahtar));
+          s2.hedef = 'doc'; s2.html = ''; s2.doc = { id: e.doc.id, link: e.doc.link, excelde: 1 };
+          if (yer && yer.doc && yer.doc.id === e.doc.id) { s2.html = yer.html || ''; s2.doc = yer.doc; }
+        } else {
+          var yer2 = P.al(K('e:' + e.anahtar));            // Excel kodu eskiyse Doküman bilgisi gelmez: cihazdakini koru
+          if (yer2 && yer2.doc && yer2.doc.link && String(e.html || '').indexOf(yer2.doc.link) >= 0) s2 = yer2;
+        }
+        sunucu[K('e:' + e.anahtar)] = s2;
       });
       (r.balik || []).forEach(function (b) {
         sunucu[K('b:' + b.id)] = { ad: b.ad, soyad: b.soyad, tel: b.tel, emoji: b.emoji, eklendi: b.eklendi || new Date().toISOString(), notlar: b.notlar || [],
@@ -465,7 +535,8 @@
       if (r.akvaryum) akvaryumSunucudan(r.akvaryum);
       if (r.grup) P.yaz(K('grup'), r.grup);
       if (r.durumlar && r.durumlar.length) P.yaz(K('durumlar'), r.durumlar);
-      var mesgul = function (a) { return q[a] || a === acikNot || a === Editor.Dikte.hedef; };
+      var dq = DocEsitle.kuyruk();
+      var mesgul = function (a) { return q[a] || dq[a] || a === acikNot || a === Editor.Dikte.hedef; };
       ['g:', 'e:', 'b:'].concat(Array.isArray(r.kisisel) ? ['k:'] : []).forEach(function (on) {
         var yerel = hepsi(on);
         Object.keys(yerel).forEach(function (a) {
@@ -520,7 +591,7 @@
   function egitimNotVarsayilan(o) {
     return { tur: 'egitim', baslik: o.title, alt: uzunTarih(o.tarih) + ' · ' + saatAraligi(o), tarih: o.tarih, saat: o.start || '', zoom: o.zoom || '' };
   }
-  function notVar(o) { var k = P.al(egitimNotAnahtari(o)); return k && !Editor.bosMu(k.html); }
+  function notVar(o) { var k = P.al(egitimNotAnahtari(o)); return k && (!Editor.bosMu(k.html) || !!k.doc); }
 
   function egitimOgesi(o, tarihGoster) {
     var b = el('button', 'oge' + (o.kisisel ? ' ozel' : ''));
@@ -624,7 +695,7 @@
 
   function egitimNotlari() {
     var h = hepsi('e:'), l = [];
-    Object.keys(h).forEach(function (a) { var r = h[a]; if (!Editor.bosMu(r.html)) { r.anahtar = a; l.push(r); } });
+    Object.keys(h).forEach(function (a) { var r = h[a]; if (!Editor.bosMu(r.html) || r.doc) { r.anahtar = a; l.push(r); } });
     l.sort(function (a, b) { return ((b.tarih || '') + (b.saat || '')).localeCompare((a.tarih || '') + (a.saat || '')); });
     return l;
   }
@@ -634,8 +705,8 @@
     s.appendChild(el('small', '', AYLAR[tarihten(n.tarih).getMonth()].slice(0, 3)));
     b.appendChild(s);
     var m = el('div', 'metin');
-    m.appendChild(el('div', 'ust-satir', n.baslik || 'Not'));
-    m.appendChild(el('div', 'alt-satir', Editor.duzMetin(n.html, 140)));
+    m.appendChild(el('div', 'ust-satir', (n.hedef === 'doc' ? '📄 ' : '') + (n.baslik || 'Not')));
+    m.appendChild(el('div', 'alt-satir', Editor.duzMetin(n.html, 140) || (n.hedef === 'doc' ? 'Google Doküman' : '')));
     b.appendChild(m);
     b.addEventListener('click', function () {
       git('duzenle', { anahtar: n.anahtar, varsayilan: { tur: n.tur, baslik: n.baslik, alt: n.alt, tarih: n.tarih, saat: n.saat, zoom: n.zoom }, baslik: 'Eğitim notu' });
@@ -678,14 +749,15 @@
       var nk = el('div', 'kart not-kutu');
       nk.appendChild(el('b', '', '📝 Notum'));
       var kay = P.al(egitimNotAnahtari(o));
-      var dolu = kay && !Editor.bosMu(kay.html);
-      nk.appendChild(el('div', 'not-onizleme', dolu ? Editor.duzMetin(kay.html, 300) : 'Bu eğitim için henüz not almadınız. Eğitim sırasında yazabilirsiniz' + (P.tur === 'android' ? '.' : '; "Dikte" ile konuşmacıyı yazıya da döktürebilirsiniz.')));
+      var dolu = kay && (!Editor.bosMu(kay.html) || !!kay.doc);
+      nk.appendChild(el('div', 'not-onizleme', dolu ? (Editor.duzMetin(kay.html, 300) || '📄 Not Google Doküman\'da') : 'Bu eğitim için henüz not almadınız. Eğitim sırasında yazabilirsiniz' + (P.tur === 'android' ? '.' : '; "Dikte" ile konuşmacıyı yazıya da döktürebilirsiniz.')));
       var ds = el('div', 'eylemler'); ds.style.justifyContent = 'flex-start';
       ds.appendChild(UI.dugme(dolu ? 'Notu aç' : 'Not al', 'ana', function () { egitimNotuAc(o); }));
       if (dolu) ds.appendChild(UI.dugme('Word\'e kaydet', 'cizgi', function () {
         var r = P.al(egitimNotAnahtari(o));
         Editor.wordeAktar('Eğitim notu - ' + o.title + ' - ' + kisaTarih(o.tarih), { baslik: r.baslik, bolumler: [{ baslik: r.baslik, alt: r.alt, html: r.html }] });
       }));
+      if (kay && kay.doc && kay.doc.link) ds.appendChild(UI.dugme('📄 Google Docs\'ta aç', 'cizgi', function () { P.disAc(kay.doc.link); }));
       nk.appendChild(ds);
       k.appendChild(nk);
 
@@ -716,6 +788,44 @@
         z.style.marginTop = '8px';
         bas.appendChild(z);
       }
+      var egitimNotu = v.tur !== 'gunluk';
+      var mevcut = P.al(p.anahtar);
+      // Not Google Doküman'daysa: Docs'ta elle değiştirilmiş olabilir, önce oradan al
+      if (egitimNotu && mevcut && mevcut.doc && mevcut.doc.id && !p.docBakildi) {
+        p.docBakildi = true;
+        if (driveBagli()) {
+          var bek = el('div', 'bos', '📄 Google Doküman açılıyor…');
+          k.appendChild(bek);
+          Drive.bilgi(mevcut.doc.id).then(function (b) {
+            var yerelZaman = Date.parse(mevcut.doc.zaman || 0) || 0, docZaman = Date.parse(b.modifiedTime || 0) || 0;
+            if (b.trashed) return null;
+            if (Editor.bosMu(mevcut.html) || docZaman > yerelZaman + 3000) return Drive.notOku(mevcut.doc.id).then(function (html) { return { html: html, zaman: b.modifiedTime }; });
+            return null;
+          }).then(function (yeni) {
+            if (yeni) {
+              var m2 = P.al(p.anahtar) || mevcut;
+              m2.html = yeni.html; m2.doc.zaman = yeni.zaman; P.yaz(p.anahtar, m2);
+            }
+          }, function () { p.docHata = true; }).then(function () {
+            if (yigin.length && yigin[yigin.length - 1].param === p) yenidenCiz();
+          });
+          return;
+        }
+        p.docHata = true;
+      }
+      if (egitimNotu && mevcut && mevcut.doc && Editor.bosMu(mevcut.html) && p.docHata) {
+        var bk = el('div', 'kart');
+        bk.style.marginTop = '12px';
+        bk.appendChild(el('p', '', driveBagli() ? '📴 Not Google Doküman\'da duruyor; şu an açılamadı. İnternet gelince yeniden deneyin.' :
+          '📄 Bu not Google Doküman\'da. Uygulamada açmak için Profilim\'den Google Drive\'ı bağlayın.'));
+        var bd = el('div', 'eylemler'); bd.style.justifyContent = 'flex-start';
+        bd.appendChild(UI.dugme('📄 Google Docs\'ta aç', 'ana', function () { P.disAc(mevcut.doc.link); }));
+        bd.appendChild(UI.dugme('Yeniden dene', 'cizgi', function () { p.docBakildi = false; p.docHata = false; yenidenCiz(); }));
+        bk.appendChild(bd);
+        k.appendChild(bk);
+        return;
+      }
+      if (egitimNotu && Drive.destek()) bas.appendChild(kayitYeriSecici(p.anahtar, v));
       acikNot = p.anahtar;
       aktifEditor = Editor.ac(k, {
         anahtar: p.anahtar, varsayilan: v, bas: bas, dikte: P.tur !== 'android',
@@ -723,6 +833,19 @@
         wordAdi: v.tur === 'gunluk' ? 'Günlük ' + kisaTarih(v.tarih) + ' ' + tarihten(v.tarih).getFullYear() : 'Eğitim notu - ' + (v.baslik || '') + ' - ' + kisaTarih(v.tarih || bugun()),
       });
       ustDugme(sag, IKON.word, 'Word\'e kaydet', function () { aktifEditor && aktifEditor.word(); });
+      var docDug = null;
+      function docDugmesi() {
+        var m = P.al(p.anahtar);
+        var link = m && m.hedef === 'doc' && m.doc && m.doc.link;
+        if (link && !docDug) docDug = ustDugme(sag, IKON.doc, 'Google Docs\'ta aç', function () {
+          if (aktifEditor) aktifEditor.kaydet();
+          var m2 = P.al(p.anahtar);
+          if (DocEsitle.kuyruk()[p.anahtar]) { DocEsitle.planla(0); tost('Son yazdıklarınız Doküman\'a gönderiliyor…'); }
+          P.disAc(m2.doc.link);
+        });
+      }
+      docDugmesi();
+      window.__docLinkGeldi = function (a) { if (a === p.anahtar) docDugmesi(); };
       ustDugme(sag, IKON.sil, 'Notu sil', function () {
         UI.onay('Bu not silinsin mi? Geri alınamaz.', 'Sil', 'Vazgeç', true).then(function (e) {
           if (!e) return;
@@ -735,6 +858,65 @@
       });
     },
   };
+
+  /** Notun nereye kaydedileceği: Excel (kısa notlar) ya da Google Doküman (kişinin Drive'ı). */
+  function kayitYeriSecici(anahtar, varsayilan) {
+    var kutu = el('div', 'kayit-yeri');
+    kutu.appendChild(el('span', 'soluk', 'Kayıt yeri:'));
+    var sec = el('div', 'secenek kucuk-secenek');
+    function hedef() {
+      var m = P.al(anahtar);
+      if (m && m.hedef) return m.hedef;
+      return (driveBagli() && Drive.ayar().varsayilan === 'doc') ? 'doc' : 'excel';
+    }
+    function ciz2() {
+      sec.textContent = '';
+      var h = hedef();
+      [['excel', '📊 Excel'], ['doc', '📄 Google Doküman']].forEach(function (x) {
+        var b = el('button', h === x[0] ? 'secili' : '', x[1]); b.type = 'button';
+        b.addEventListener('click', function () { degistir(x[0]); });
+        sec.appendChild(b);
+      });
+    }
+    function degistir(yeni) {
+      if (yeni === hedef() && P.al(anahtar)) return;
+      if (yeni === 'doc' && !driveBagli()) {
+        UI.onay('Notu Google Doküman olarak kaydetmek için Google Drive\'ınızı bağlamanız gerekiyor. Şimdi bağlansın mı?', 'Bağla', 'Vazgeç').then(function (e) {
+          if (!e) return;
+          driveBaglan().then(function (ok) { if (ok) degistir('doc'); else ciz2(); });
+        });
+        return;
+      }
+      if (aktifEditor) aktifEditor.kaydet();
+      var m = P.al(anahtar) || Object.assign({ html: '' }, varsayilan);
+      m.hedef = yeni;
+      if (yeni === 'excel' && m.doc) m.doc.excelde = 0;
+      if (Editor.bosMu(m.html) && !m.doc) {                    // henüz yazılmamış not: yalnızca tercihi hatırla
+        P.yaz(anahtar, m); ciz2();
+        tost(yeni === 'doc' ? 'Yazdıklarınız Google Doküman olarak kaydedilecek 📄' : 'Yazdıklarınız Excel\'e kaydedilecek 📊');
+        return;
+      }
+      P.yaz(anahtar, m);
+      Editor.onKayit(anahtar, m);
+      ciz2();
+      tost(yeni === 'doc' ? 'Not Google Doküman\'a aktarılıyor 📄' : 'Not bundan sonra Excel\'e kaydedilecek 📊');
+    }
+    ciz2();
+    kutu.appendChild(sec);
+    return kutu;
+  }
+  function driveBaglan() {
+    tost('Google hesabınız açılıyor…');
+    return Drive.baglan().then(function (a) {
+      tost('Google Drive bağlandı ✓ ' + (a.email || ''), 3000);
+      return true;
+    }, function (e) {
+      if (e && e.kod === 'iptal') tost('Bağlama iptal edildi.');
+      else if (e && e.kod === 'ayar_yok') tost('Bu sürümde Google bağlantısı henüz hazır değil; uygulamayı güncelleyin.', 4000);
+      else tost('Google Drive bağlanamadı. İnternetinizi kontrol edip yeniden deneyin.', 4000);
+      return false;
+    });
+  }
 
   // ================================================================ EĞİTİM NOTLARIM
   SAYFALAR.notlar = {
@@ -1633,6 +1815,40 @@
       googleGuncelle();
       window.__googleGuncelle = googleGuncelle;
 
+      // Google Drive: eğitim notlarını Google Doküman olarak saklama
+      if (Drive.destek()) {
+        var gd = grup(k, 'Google Drive (eğitim notları)');
+        var da = Drive.ayar();
+        if (!da.bagli) {
+          gd.appendChild(satir('📄', 'Notları Google Doküman olarak sakla', 'Eğitim notlarınız kendi Google Drive\'ınızda, ay ve gün klasörlerinde Doküman olarak durur. Excel\'e de linki yazılır. İsteğe bağlıdır.',
+            UI.dugme('Bağla', 'kucuk ana', function () { driveBaglan().then(function () { yenidenCiz(); }); })));
+        } else {
+          gd.appendChild(satir('✅', 'Bağlı', da.email || '', UI.dugme('Kaldır', 'kucuk', function () {
+            UI.onay('Google Drive bağlantısı kaldırılsın mı? Drive\'daki Dokümanlarınız silinmez.', 'Kaldır').then(function (e) {
+              if (e) Drive.kopar().then(function () { tost('Bağlantı kaldırıldı'); yenidenCiz(); });
+            });
+          })));
+          var ks = satir('📁', 'Notlarınızın klasörü', da.kokAd + ' / ' + new Date().getFullYear() + ' / ay / gün',
+            UI.dugme('Drive\'da aç', 'kucuk', function () { P.disAc(Drive.kokLinki()); }));
+          gd.appendChild(ks);
+          gd.appendChild(satir('✏️', 'Klasörün adı', 'Yıl, ay ve gün klasörleri kendiliğinden açılır.', UI.dugme('Değiştir', 'kucuk', function () {
+            var g = UI.girdi('text', Drive.VARSAYILAN_KOK, Drive.ayar().kokAd);
+            UI.pencere('📁 Klasörün adı', UI.etiketli('Google Drive\'daki ana klasör', g), [{ metin: 'Vazgeç' }, { metin: 'Kaydet', sinif: 'ana', tik: function () {
+              Drive.kokAdiDegistir(g.value).then(function () { tost('Klasörün adı değişti'); yenidenCiz(); }, function () { tost('Değiştirilemedi; internetinizi kontrol edin.'); });
+            } }]);
+          })));
+          var vs = el('div', 'secenek kucuk-secenek');
+          [['excel', '📊 Excel'], ['doc', '📄 Google Doküman']].forEach(function (x) {
+            var b = el('button', (Drive.ayar().varsayilan || 'excel') === x[0] ? 'secili' : '', x[1]); b.type = 'button';
+            b.addEventListener('click', function () { var a2 = Drive.ayar(); a2.varsayilan = x[0]; P.yaz(K('drive'), a2); yenidenCiz(); });
+            vs.appendChild(b);
+          });
+          var vsat = satir('⭐', 'Yeni notlar nereye kaydedilsin?', 'Her notta ayrıca seçebilirsiniz.');
+          vsat.style.flexWrap = 'wrap'; vs.style.marginLeft = 'auto'; vsat.appendChild(vs);
+          gd.appendChild(vsat);
+        }
+      }
+
       var g2 = grup(k, 'Görünüm');
       var ys = el('div', 'ayar-satir'); ys.style.display = 'block';
       ys.appendChild(el('div', '', '🔠 Yazı boyutu: '));
@@ -1724,7 +1940,7 @@
     if (iceride) { iceride = false; gizlenme = 0; }
     if (!kilitli && P.tur === 'android' && gizlenme && Date.now() - gizlenme > 3 * 60000) kilitle();
     else if (!kilitli && Date.now() - sonYenileme > 10 * 60000) { yenile(true); kayitlariGetir(); }
-    if (!kilitli) Esitle.gonder();
+    if (!kilitli) { Esitle.gonder(); DocEsitle.planla(1500); }
     gizlenme = 0;
   }
   window.yasamGorunur = gorunur;

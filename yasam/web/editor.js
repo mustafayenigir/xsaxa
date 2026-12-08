@@ -24,7 +24,7 @@ var Editor = (function () {
   }
   /** Cihazdaki önbelleğe yazar; Excel'e gönderme işini uygulama (Editor.onKayit) üstlenir. */
   function kayitYaz(anahtar, kayit) {
-    var bos = bosMu(kayit.html);
+    var bos = bosMu(kayit.html) && !kayit.doc;       // Google Doküman'daki not boşaltılsa da silinmez
     if (bos) {
       if (!P.al(anahtar)) return;
       P.sil(anahtar);
@@ -45,7 +45,10 @@ var Editor = (function () {
   function esitlemeDurumu(anahtar, d) {
     if (!acikDurum || acikDurum.anahtar !== anahtar) return;
     acikDurum.yaz(d === 'tamam' ? '☁️ Kaydedildi' : d === 'hata' ? '📴 İnternet yok; bağlanınca kaydedilecek' :
-      d === 'eski' ? '⚠️ Şu an gönderilemiyor; düzelince kaydedilecek' : '✓ Kaydedildi');
+      d === 'eski' ? '⚠️ Şu an gönderilemiyor; düzelince kaydedilecek' :
+      d === 'doc-bekliyor' ? '📄 Google Doküman\'a kaydediliyor…' : d === 'doc-tamam' ? '📄 Google Doküman\'a kaydedildi' :
+      d === 'doc-izin' ? '⚠️ Google izni gerekli: Profilim\'den Drive\'ı yeniden bağlayın' :
+      d === 'doc-bagli-degil' ? '⚠️ Google Drive bağlı değil; cihazda saklanıyor' : '✓ Kaydedildi');
   }
   function duzMetin(html, uzunluk) {
     var d = el('div');

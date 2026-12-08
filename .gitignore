@@ -2,6 +2,7 @@
 # Windows uygulaması
 desktop/node_modules/
 desktop/dist/
+desktop/google-istemci.json
 
 # Kılıf
 kilif/desktop/node_modules/

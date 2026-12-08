@@ -58,4 +58,6 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("androidx.biometric:biometric:1.1.0")
+    // Google Drive izni (yalnızca "drive.file"): eğitim notları Google Doküman olarak
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
 }

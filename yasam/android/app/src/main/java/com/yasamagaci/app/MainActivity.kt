@@ -27,12 +27,17 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
+import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -54,6 +59,41 @@ class MainActivity : AppCompatActivity() {
     private var bekleyenSistemSesi = false
     private var bekleyenProjeksiyon: String? = null
     private var bekleyenKayit: Triple<String, String, ByteArray>? = null   // id, mime, veri (Android 9 ve öncesi)
+
+    // ---- Google Drive izni (Android'in kendi hesap seçme / izin ekranı) ----
+    private var bekleyenDrive: String? = null
+    private var sonDriveAnahtari: String? = null
+    private val driveIzinEkrani = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        val id = bekleyenDrive ?: return@registerForActivityResult
+        bekleyenDrive = null
+        if (r.resultCode != RESULT_OK) { cevap(id, JSONObject().put("ok", false).put("hata", "iptal")); return@registerForActivityResult }
+        try {
+            val s = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(r.data)
+            sonDriveAnahtari = s.accessToken
+            cevap(id, JSONObject().put("ok", s.accessToken != null).put("token", s.accessToken ?: "").put("sure", 3300))
+        } catch (e: Exception) {
+            cevap(id, JSONObject().put("ok", false).put("hata", e.message ?: "hata"))
+        }
+    }
+    private fun driveYetki(id: String, etkilesimli: Boolean) {
+        val istek = AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive.file")))
+            .build()
+        Identity.getAuthorizationClient(this).authorize(istek)
+            .addOnSuccessListener { s ->
+                if (s.hasResolution()) {
+                    val pi = s.pendingIntent
+                    if (!etkilesimli || pi == null) { cevap(id, JSONObject().put("ok", false).put("hata", "izin_gerek")); return@addOnSuccessListener }
+                    bekleyenDrive = id
+                    try { driveIzinEkrani.launch(IntentSenderRequest.Builder(pi.intentSender).build()) }
+                    catch (e: Exception) { bekleyenDrive = null; cevap(id, JSONObject().put("ok", false).put("hata", e.message ?: "hata")) }
+                } else {
+                    sonDriveAnahtari = s.accessToken
+                    cevap(id, JSONObject().put("ok", s.accessToken != null).put("token", s.accessToken ?: "").put("sure", 3300))
+                }
+            }
+            .addOnFailureListener { e -> cevap(id, JSONObject().put("ok", false).put("hata", e.message ?: "hata")) }
+    }
 
     private val izinIste = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { sonuc ->
         val id = bekleyenDikte ?: return@registerForActivityResult
@@ -393,6 +433,16 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun googleSignOut(id: String) {
             ui.post {
                 android.webkit.CookieManager.getInstance().removeAllCookies { android.webkit.CookieManager.getInstance().flush(); cevap(id, JSONObject().put("ok", true)) }
+            }
+        }
+
+        @JavascriptInterface fun driveToken(id: String, etkilesimli: Boolean) { ui.post { driveYetki(id, etkilesimli) } }
+        @JavascriptInterface fun driveSignOut(id: String) {
+            val t = sonDriveAnahtari
+            sonDriveAnahtari = null
+            io.execute {
+                try { if (t != null) GoogleAuthUtil.clearToken(this@MainActivity, t) } catch (_: Exception) {}
+                cevap(id, JSONObject().put("ok", true))
             }
         }
 
