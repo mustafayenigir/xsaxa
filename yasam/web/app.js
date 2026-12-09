@@ -275,6 +275,7 @@
     if (aktifEditor) { aktifEditor.kapat(); aktifEditor = null; }
     acikNot = null;
     eskiAkv = aktifAkv; aktifAkv = null;
+    eskiVitrin = aktifVitrin; aktifVitrin = null;
     var s = yigin[yigin.length - 1];
     var t = SAYFALAR[s.sayfa];
     var kap = $('icerik');
@@ -288,6 +289,7 @@
     $('u-baslik').textContent = typeof t.baslik === 'function' ? t.baslik(s.param) : t.baslik;
     t.ciz(kap, s.param, sag);
     if (eskiAkv) { try { eskiAkv.nesne.yokEt(); } catch (e) {} eskiAkv = null; }
+    if (eskiVitrin) { try { eskiVitrin.nesne.yokEt(); } catch (e) {} eskiVitrin = null; }
     window.scrollTo(0, geriDonus ? (s.kaydirma || 0) : 0);
   }
   function yenidenCiz() { if (!kilitli && yigin.length) { var y = window.scrollY; ciz(); window.scrollTo(0, y); } }
@@ -1344,7 +1346,7 @@
   }
 
   /** Güncellemeden sonra bir kez: neler yeni? */
-  var YENILIK_SURUMU = 'aralik-2026-b';
+  var YENILIK_SURUMU = 'aralik-2026-c';
   function yeniliklerKarti(k) {
     if (!hesap || P.al(K('yenilik')) === YENILIK_SURUMU) return;
     var kart = el('div', 'kart yenilik');
@@ -1353,8 +1355,10 @@
     kart.appendChild(x);
     kart.appendChild(el('b', '', '✨ Yeni neler var?'));
     var ul = el('ul');
-    ['✅ Yapılacaklar: bugünün işlerini yazın, işaretleyin, başka güne taşıyın.',
-     '🐟 Balıklarım: yumurtadan okyanusa yaşam döngüsü, haftalık hedef ve rozetler.',
+    ['🐠 Akvaryumda gerçek 3 boyutlu canlılar: yüzgeçleriyle yüzen balıklar, yürüyen yengeçler, yüzeyde nefes alan balinalar.',
+     '🥚 Her canlının kendi büyüme aşamaları: balığa dokunun, yumurtadan yetişkine 3B büyüme grafiğini görün.',
+     '✅ Yapılacaklar: bugünün işlerini yazın, işaretleyin, başka güne taşıyın.',
+     '🐟 Balıklarım: yaşam döngüsü, haftalık hedef ve rozetler.',
      '🖼 Notlara fotoğraf; başlık, yazı tipi, sayfa görünümü, PDF ve yazdırma.',
      '📄 Google Doküman notlarında "Gönder ✅" düğmesi; fotoğraflar da gider.',
      '📎 Kendinize özel eğitimlere Word, PDF gibi dosyalar ekleyin.'].forEach(function (t) { ul.appendChild(el('li', '', t)); });
@@ -1672,18 +1676,45 @@
   function durumlar() { var d = P.al(K('durumlar')); return d && d.length ? d : VARSAYILAN_DURUM; }
   function durumAdi(e) { var d = durumlar().filter(function (x) { return x.emoji === e; })[0]; return d ? d.ad : ''; }
   // ================================================================ YAŞAM DÖNGÜSÜ: eğitimle büyüme, ilgiyle canlılık
+  // [gereken eğitim, emoji, genel ad, kişiye dair anlam]
   var SEVIYELER = [
-    [0, '🥚', 'Yumurta', 'Yeni tanıştınız. İlk eğitimle yumurtadan çıkar.'],
-    [1, '🐟', 'Yavru balık', 'İlk adımını attı. Düzenli ilgiyle büyür.'],
-    [3, '🐠', 'Yüzücü', 'Artık kendi başına yüzüyor; renkleri belirdi.'],
-    [6, '🐬', 'Usta yüzücü', 'Başkalarına örnek oluyor, sürüyü taşıyor.'],
-    [10, '🐳', 'Okyanus balığı', 'Okyanusa ulaştı! Artık o da yeni balıklar getirebilir.'],
+    [0, '🥚', 'Yumurta', 'Yeni tanıştınız. İlk eğitimle hayata merhaba der.'],
+    [1, '🐣', 'Bebek', 'İlk adımını attı. Düzenli ilgiyle büyür.'],
+    [3, '🐟', 'Yavru', 'Kendi adımlarını atıyor; ilginizi hissediyor.'],
+    [6, '🐠', 'Genç', 'Başkalarına örnek oluyor, sürüyü taşıyor.'],
+    [10, '🐳', 'Yetişkin', 'Olgunlaştı! Artık o da yeni balıklar getirebilir.'],
   ];
-  function seviye(n) {
+  /** Her canlının gerçek büyüme aşamaları (3B görünümle aynı). */
+  var TUR_GRUP = { '🦈': 'kopek', '🐬': 'memeli', '🐳': 'memeli', '🐋': 'memeli', '🐙': 'kafadan', '🦑': 'kafadan', '🦀': 'kabuklu', '🦞': 'kabuklu', '🐢': 'kaplumbaga' };
+  var TUR_ASAMA = {
+    balik: [['Yumurta', 'Şeffaf yumurtanın içinde minik gözleri belirdi.'], ['Larva', 'Yumurtadan çıktı; karnındaki besin kesesiyle yaşıyor.'],
+      ['Yavru', 'Yüzgeçleri gelişti, renkleri belirmeye başladı.'], ['Genç', 'Kendi başına yüzüyor, sürüye katıldı.'], ['Yetişkin', 'Tam renkleri ve güçlü yüzgeçleriyle olgun bir canlı.']],
+    kopek: [['Yumurta kesesi', 'Sert bir kesenin içinde besin kesesiyle büyüyor.'], ['Embriyo', 'Kesenin içinde kıpırdıyor; yüzgeçleri şekilleniyor.'],
+      ['Yavru', 'Keseden çıktı; minik ama tam bir köpek balığı.'], ['Genç', 'Güçlendi, hızla yüzüyor.'], ['Yetişkin', 'Denizin saygın bekçisi oldu.']],
+    memeli: [['Anne karnında', 'Annesinin karnında kalbi atıyor; doğmaya hazırlanıyor.'], ['Yeni doğan', 'Doğdu! Annesinin yanından ayrılmıyor.'],
+      ['Yavru', 'Nefes almak için yüzeye çıkmayı öğrendi.'], ['Genç', 'Sürüyle birlikte uzun yolculuklara çıkıyor.'], ['Yetişkin', 'Okyanusun bilge ve güçlü bir üyesi.']],
+    kafadan: [['Yumurta salkımı', 'Annesinin koruduğu salkımda, minik gözleri görünüyor.'], ['Larva', 'Yumurtadan çıktı; suda süzülen minicik bir canlı.'],
+      ['Yavru', 'Kolları uzadı, renk değiştirmeyi öğreniyor.'], ['Genç', 'Kayaların arasında avlanmayı öğrendi.'], ['Yetişkin', 'Zeki ve usta bir yüzücü.']],
+    kabuklu: [['Yumurta', 'Annesinin karnının altında taşınan turuncu yumurtalar.'], ['Zoea larva', 'Dikenli, şeffaf, suda süzülen minik bir larva.'],
+      ['Megalopa', 'Kıskaçları belirdi, dibe inmeye hazırlanıyor.'], ['Genç', 'Kabuğunu değiştirerek büyüyor.'], ['Yetişkin', 'Güçlü kıskaçları ve sert kabuğuyla olgun.']],
+    kaplumbaga: [['Yumurta', 'Sıcak kumun altında, yuvada bekliyor.'], ['Yeni çıkmış', 'Kumdan çıktı, denize doğru koşuyor!'],
+      ['Yavru', 'Yüzgeçleriyle ilk yüzüşlerini yapıyor.'], ['Genç', 'Kabuğu sertleşti, uzun yolculuklara hazır.'], ['Yetişkin', 'Okyanusların bilge gezgini.']],
+  };
+  function turAsamalari(emoji) { return TUR_ASAMA[TUR_GRUP[emoji] || 'balik']; }
+  /** Aşama simgesi: ilk aşama yumurta (memelilerde kalp atışı), sonra canlının kendisi. */
+  function asamaEmoji(emoji, i) { return i === 0 ? (TUR_GRUP[emoji] === 'memeli' ? '💗' : '🥚') : (emoji || '🐟'); }
+  /** n eğitimle ulaşılan aşama. emoji verilirse o canlının kendi aşama adları ve açıklaması kullanılır. */
+  function seviye(n, emoji) {
     var i = 0; while (i + 1 < SEVIYELER.length && n >= SEVIYELER[i + 1][0]) i++;
     var s = SEVIYELER[i], son = SEVIYELER[i + 1];
-    return { no: i, emoji: s[1], ad: s[2], aciklama: s[3], sonraki: son ? son[0] : null, ilk: s[0], sonrakiAd: son ? son[2] : '', sonrakiEmoji: son ? son[1] : '',
+    var r = { no: i, emoji: s[1], ad: s[2], aciklama: s[3], anlam: s[3], sonraki: son ? son[0] : null, ilk: s[0], sonrakiAd: son ? son[2] : '', sonrakiEmoji: son ? son[1] : '',
       yuzde: son ? Math.round(100 * (n - s[0]) / (son[0] - s[0])) : 100, kalan: son ? son[0] - n : 0 };
+    if (emoji) {
+      var ta = turAsamalari(emoji);
+      r.emoji = asamaEmoji(emoji, i); r.ad = ta[i][0]; r.aciklama = ta[i][1];
+      if (son) { r.sonrakiAd = ta[i + 1][0]; r.sonrakiEmoji = asamaEmoji(emoji, i + 1); }
+    }
+    return r;
   }
   /** Son ilgi: en yeni not ya da eğitim (yoksa eklendiği gün). */
   function sonTemas(b) {
@@ -1834,19 +1865,54 @@
     });
     UI.pencere('🏅 Rozetlerim', ic, [{ metin: 'Kapat', sinif: 'ana' }]);
   }
-  /** Balığın yaşam döngüsü: basamaklar, ilerleme, açıklama. */
-  function yasamDongusu(n) {
-    var sv = seviye(n);
+  /** Balığın yaşam döngüsü: 3B büyüme grafiği (varsa), türe özgü basamaklar, ilerleme, açıklama. */
+  var aktifVitrin = null, eskiVitrin = null;
+  function yasamDongusu(n, emoji) {
+    var sv = seviye(n, emoji), ta = turAsamalari(emoji);
     var k = el('div', 'dongu');
+    var aciklama = el('p', 'dongu-aciklama');
+    function anlat(i, odak) {
+      var gecti = i < sv.no, simdi = i === sv.no;
+      aciklama.textContent = asamaEmoji(emoji, i) + ' ' + ta[i][0] + ': ' + ta[i][1] +
+        (simdi ? '' : gecti ? ' (bu aşamayı geçti ✓)' : ' (' + (SEVIYELER[i][0] - n) + ' eğitim sonra)');
+      adimlar.querySelectorAll('.dongu-adim').forEach(function (a, j) { a.classList.toggle('odak', !!odak && j === i); });
+    }
+    // 3B büyüme grafiği: her aşamadaki canlı kendi kaidesinde
+    if (ucBoyut === 2 && window.Canlilar3B) {
+      var imza = emoji + '|' + sv.no;
+      var vk;
+      if (eskiVitrin && eskiVitrin.imza === imza) { vk = eskiVitrin.kok; aktifVitrin = eskiVitrin; eskiVitrin = null; aktifVitrin.anlat = anlat; }
+      else {
+        vk = el('div', 'vitrin');
+        try {
+          var v = { kok: vk, imza: imza, anlat: anlat };
+          v.nesne = Canlilar3B.vitrin(vk, { emoji: emoji, asama: sv.no, sec: function (i, odak) { if (v.anlat) v.anlat(i, odak); } });
+          aktifVitrin = v;
+        } catch (e) { vk = null; }
+      }
+      if (vk) {
+        k.appendChild(vk);
+        k.appendChild(el('small', 'soluk vitrin-ipucu', '👆 Bir aşamaya dokunun, yakından görün'));
+      }
+    } else if (ucBoyut === 0) ucBoyutYukle();
     var adimlar = el('div', 'dongu-adimlar');
     SEVIYELER.forEach(function (x, i) {
-      var a = el('div', 'dongu-adim' + (i < sv.no ? ' gecti' : i === sv.no ? ' simdi' : ''));
-      a.appendChild(el('span', 'dongu-emoji', x[1]));
-      a.appendChild(el('small', '', x[2]));
+      var a = el('button', 'dongu-adim' + (i < sv.no ? ' gecti' : i === sv.no ? ' simdi' : '')); a.type = 'button';
+      var se = el('span', 'dongu-emoji');
+      var ie = el('i', '', asamaEmoji(emoji, i)); ie.style.fontSize = i === 0 ? '1.15rem' : (0.8 + i * 0.18).toFixed(2) + 'rem';
+      se.appendChild(ie);
+      a.appendChild(se);
+      a.appendChild(el('small', '', ta[i][0]));
+      a.addEventListener('click', function () {
+        if (aktifVitrin && aktifVitrin.nesne && aktifVitrin.kok.isConnected) aktifVitrin.nesne.sec(i);
+        else anlat(i, true);
+      });
       adimlar.appendChild(a);
     });
     k.appendChild(adimlar);
-    k.appendChild(el('p', 'dongu-aciklama', sv.emoji + ' ' + sv.aciklama));
+    k.appendChild(aciklama);
+    anlat(sv.no, false);
+    k.appendChild(el('small', 'soluk dongu-anlam', '💡 ' + sv.anlam));
     if (sv.sonraki !== null) {
       var bar = el('div', 'ilerleme'); var ic = el('i'); ic.style.width = sv.yuzde + '%'; bar.appendChild(ic); k.appendChild(bar);
       k.appendChild(el('small', 'soluk', sv.kalan + ' eğitim sonra ' + sv.sonrakiEmoji + ' ' + sv.sonrakiAd));
@@ -1962,11 +2028,17 @@
       document.head.appendChild(sc);
     }
     yukle('three.min.js', function () {
-      yukle('akvaryum.js', function () {
-        ucBoyut = window.Akvaryum3B && Akvaryum3B.destek() ? 2 : 3;
-        var sy = yigin.length && yigin[yigin.length - 1].sayfa;
-        if (!kilitli && (sy === 'baliklar' || sy === 'akvaryum')) yenidenCiz();
-      });
+      // canlı modelleri yüklenemezse akvaryum yine emoji balıklarla çalışır
+      function sonra() {
+        yukle('akvaryum.js', function () {
+          ucBoyut = window.Akvaryum3B && Akvaryum3B.destek() ? 2 : 3;
+          var sy = yigin.length && yigin[yigin.length - 1].sayfa;
+          if (!kilitli && (sy === 'baliklar' || sy === 'akvaryum' || sy === 'balik')) yenidenCiz();
+        });
+      }
+      var sc = document.createElement('script');
+      sc.src = 'canlilar.js'; sc.onload = sonra; sc.onerror = sonra;
+      document.head.appendChild(sc);
     });
   }
   var aktifAkv = null, eskiAkv = null;
@@ -1974,7 +2046,7 @@
     if (ucBoyut !== 2) { akvaryum2D(kutu, l, a); ucBoyutYukle(); return null; }
     var liste = l.map(function (b) {
       var no = seviyeNo((b.egitimler || []).length);
-      return { emoji: b.emoji || '🐟', ad: balikAdi(b), durum: b.durum || '', boy: [0.8, 0.9, 1, 1.15, 1.3][no], yumurta: no === 0 && !!b.egitimler };
+      return { emoji: b.emoji || '🐟', ad: balikAdi(b), durum: b.durum || '', boy: [0.8, 0.9, 1, 1.15, 1.3][no], asama: no, yumurta: no === 0 && !!b.egitimler };
     });
     var imza = (a.tema || '') + '|' + JSON.stringify(liste);
     if (eskiAkv && eskiAkv.imza === imza) {           // aynı akvaryum: baştan kurmadan taşı
@@ -2119,9 +2191,10 @@
     if (b.durum) em.appendChild(el('span', 'durum-nokta', b.durum));
     var yerel = !!b.egitimler;
     if (yerel) {
-      var sv0 = seviye(b.egitimler.length), cn = canlilik(b);
+      var sv0 = seviye(b.egitimler.length, b.emoji || '🐟'), cn = canlilik(b);
       em.style.boxShadow = '0 0 0 3px var(--yuzey), 0 0 0 5px ' + cn.renk;
-      em.appendChild(el('span', 'seviye-rozet', sv0.emoji));
+      var rz0 = el('span', 'seviye-rozet' + (sv0.no ? ' sayi' : ''), sv0.no ? String(sv0.no + 1) : '🥚'); rz0.title = sv0.ad + ' (' + (sv0.no + 1) + '/5)';
+      em.appendChild(rz0);
     }
     o.appendChild(em);
     var m = el('div', 'metin');
@@ -2169,7 +2242,7 @@
     if (b.durum) ic.appendChild(el('p', '', b.durum + ' ' + durumAdi(b.durum)));
     if (b.tel) ic.appendChild(el('p', '', '📞 ' + b.tel));
     if (b.sonNot) ic.appendChild(el('p', '', '📝 ' + b.sonNot));
-    var sv = seviye(b.egitim || 0);
+    var sv = seviye(b.egitim || 0, b.emoji || '🐟');
     ic.appendChild(el('p', '', sv.emoji + ' ' + sv.ad + ' · 🎓 ' + (b.egitim || 0) + ' eğitim'));
     var d = [{ metin: 'Kapat' }];
     if (b.tel) {
@@ -2278,18 +2351,22 @@
     f.appendChild(UI.etiketli('Tarih', t));
     UI.pencere('🎓 Balığı eğit', f, [{ metin: 'Vazgeç' }, { metin: 'Eğitildi 🎓', sinif: 'ana', tik: function () {
       var g = P.al(anahtar); if (!g) return;
-      var once = seviye((g.egitimler || []).length);
+      var once = seviye((g.egitimler || []).length, g.emoji || '🐟');
       var zaman = /^\d{4}-\d{2}-\d{2}$/.test(t.value) && t.value !== bugun() ? new Date(tarihten(t.value).getTime() + 12 * 3600e3).toISOString() : new Date().toISOString();
       g.egitimler = [{ id: yeniKimlik(), t: zaman, konu: konu.value.trim() || 'Eğitim' }].concat(g.egitimler || []);
       g.egitimler.sort(function (a, b) { return a.t < b.t ? 1 : -1; });
       balikYaz(anahtar, g);
-      var sonra = seviye(g.egitimler.length);
-      if (sonra.ad !== once.ad) {
+      var sonra = seviye(g.egitimler.length, g.emoji || '🐟');
+      if (sonra.no !== once.no) {
         konfeti();
         var ic = el('div', 'buyudu');
-        ic.appendChild(el('div', 'buyudu-emoji', once.emoji + ' ➜ ' + sonra.emoji));
-        ic.appendChild(el('p', '', balikAdi(g) + ' büyüdü! Artık bir ' + sonra.ad + ' (' + g.egitimler.length + ' eğitim).'));
-        ic.appendChild(el('p', 'soluk', sonra.aciklama));
+        var be = el('div', 'buyudu-emoji');
+        var e1 = el('span', 'buyudu-once', once.emoji), e2 = el('span', 'buyudu-sonra', sonra.emoji);
+        be.appendChild(e1); be.appendChild(el('span', 'buyudu-ok', '➜')); be.appendChild(e2);
+        ic.appendChild(be);
+        ic.appendChild(el('div', 'buyudu-adlar', once.ad + '  ➜  ' + sonra.ad));
+        ic.appendChild(el('p', '', balikAdi(g) + ' büyüdü! Şimdi ' + sonra.ad + ' aşamasında (' + g.egitimler.length + ' eğitim).'));
+        ic.appendChild(el('p', 'soluk', sonra.aciklama + ' ' + sonra.anlam));
         UI.pencere('🎉 Büyüdü!', ic, [{ metin: 'Harika!', sinif: 'ana' }]);
       } else {
         var hd = haftalikHedef(), yp = haftalikIlgi(baliklar());
@@ -2318,7 +2395,7 @@
       cs.style.borderColor = cn.renk;
       bas.appendChild(cs);
       bas.appendChild(el('div', 'soluk', '🎓 ' + egler.length + ' eğitim · 📝 ' + (b.notlar || []).length + ' not'));
-      bas.appendChild(yasamDongusu(egler.length));
+      bas.appendChild(yasamDongusu(egler.length, b.emoji || '🐟'));
       bas.appendChild(el('div', 'soluk', 'Eklendi: ' + uzunTarih(iso(new Date(b.eklendi))).replace(/ [^ ]+$/, '')));
       var ey = el('div', 'eylemler');
       ey.appendChild(UI.dugme('🎓 Eğit', 'ana kucuk', function () { egitimVer(anahtar); }));

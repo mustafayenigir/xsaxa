@@ -417,7 +417,8 @@ input[type="range"] { width: 100%; accent-color: var(--ana); }
 .mini-ilerleme { width: 46px; height: 5px; background: var(--cizgi); border-radius: 3px; overflow: hidden; }
 .mini-ilerleme i { display: block; height: 100%; background: var(--ana); }
 .canlilik { display: inline-block; margin: 8px 0 4px; padding: 5px 12px; border-radius: 999px; border: 2px solid; font-weight: 700; font-size: .88rem; }
-.dongu { margin: 14px auto 4px; max-width: 360px; }
+.dongu { margin: 14px auto 4px; max-width: 560px; }
+.dongu-adimlar, .dongu-aciklama, .dongu > .ilerleme { max-width: 380px; margin-left: auto; margin-right: auto; }
 .dongu-adimlar { display: flex; justify-content: space-between; position: relative; }
 .dongu-adimlar::before { content: ''; position: absolute; left: 8%; right: 8%; top: 20px; height: 3px; background: var(--cizgi); }
 .dongu-adim { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 20%; }
@@ -426,7 +427,25 @@ input[type="range"] { width: 100%; accent-color: var(--ana); }
 .dongu-adim.simdi .dongu-emoji { filter: none; opacity: 1; border-color: var(--ana); background: var(--yuzey); transform: scale(1.18); box-shadow: 0 0 0 4px rgba(46,125,50,.18); animation: salla 3s ease-in-out infinite; }
 .dongu-adim small { font-size: .62rem; color: var(--soluk); text-align: center; line-height: 1.1; }
 .dongu-adim.simdi small { color: var(--yazi); font-weight: 700; }
-.dongu-aciklama { margin: 12px 0 6px; font-size: .9rem; }
+.dongu-aciklama { margin: 12px auto 6px; font-size: .9rem; min-height: 2.6em; }
+.dongu-adim { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dongu-emoji i { font-style: normal; line-height: 1; }
+.dongu-adim.odak .dongu-emoji { opacity: 1; filter: none; border-color: var(--vurgu); box-shadow: 0 0 0 3px rgba(224,134,0,.2); }
+.dongu-anlam { display: block; margin: 0 0 8px; }
+.seviye-rozet.sayi { font-size: .72rem; font-weight: 800; color: #fff; background: var(--ana); border: 2px solid var(--yuzey); }
+/* 3B büyüme grafiği */
+.vitrin { position: relative; height: 270px; margin: 4px -8px 6px; border-radius: 18px; overflow: hidden; background: radial-gradient(ellipse at 50% 110%, #e6f7fb 0%, #c4ebf6 45%, #9fdcf0 100%); box-shadow: inset 0 0 0 1px rgba(0,0,0,.04); }
+[data-tema="koyu"] .vitrin { background: radial-gradient(ellipse at 50% 110%, #24485a 0%, #163647 50%, #0c2230 100%); }
+.vitrin canvas { cursor: pointer; }
+.vitrin-etiket { position: absolute; left: 0; top: 0; z-index: 2; cursor: pointer; background: rgba(255,255,255,.86); color: #33505a; border-radius: 10px; padding: 3px 7px; text-align: center; max-width: 94px; line-height: 1.15; box-shadow: 0 1px 4px rgba(0,0,0,.14); will-change: transform; user-select: none; }
+.vitrin-etiket b { display: block; font-size: .68rem; }
+.vitrin-etiket small { display: block; font-size: .58rem; color: #6b8790; }
+.vitrin-etiket.gecti small { color: #1f8a4c; }
+.vitrin-etiket.simdi { background: #fff; outline: 2px solid #2ecc71; }
+.vitrin-etiket.simdi b { color: #0B6B3A; }
+.vitrin-etiket.odak { outline: 2px solid #E08600; }
+.vitrin-ipucu { display: block; text-align: center; margin: -2px 0 8px; font-size: .72rem; }
+@media (min-width: 700px) { .vitrin { height: 320px; margin: 4px 0 6px; } }
 .rozet-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .rozet-kart { border: 1px solid var(--cizgi); border-radius: 12px; padding: 10px; text-align: center; opacity: .75; }
 .rozet-kart.tamam { opacity: 1; border-color: var(--ana); background: rgba(46,125,50,.06); }
@@ -435,7 +454,12 @@ input[type="range"] { width: 100%; accent-color: var(--ana); }
 .rozet-kart b { display: block; font-size: .85rem; }
 .rozet-kart small { display: block; font-size: .7rem; color: var(--soluk); }
 .buyudu { text-align: center; }
-.buyudu-emoji { font-size: 2.6rem; margin: 4px 0 8px; animation: salla 2s ease-in-out infinite; }
+.buyudu-emoji { font-size: 2.6rem; margin: 4px 0 2px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.buyudu-once { font-size: 1.5rem; opacity: .6; }
+.buyudu-ok { font-size: 1.3rem; color: var(--soluk); }
+.buyudu-sonra { font-size: 3rem; animation: buyu 1.2s cubic-bezier(.2,1.6,.4,1) both, salla 2s 1.2s ease-in-out infinite; }
+.buyudu-adlar { font-weight: 700; color: var(--ana); margin-bottom: 6px; white-space: pre; }
+@keyframes buyu { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .konfeti { position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden; }
 .konfeti span { position: absolute; top: -40px; animation: konfeti-dus linear forwards; }
 @keyframes konfeti-dus { to { transform: translateY(110vh) rotate(540deg); opacity: .2; } }
