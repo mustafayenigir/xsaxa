@@ -299,7 +299,9 @@ ipcMain.handle('driveIstek', async (_e, json) => {
   try {
     const o = JSON.parse(json);
     if (!/^https:\/\/www\.googleapis\.com\/(upload\/)?drive\/v3\//.test(o.url || '')) return { status: 400, body: '' };
-    const r = await fetch(o.url, { method: o.method || 'GET', headers: o.headers || {}, body: o.body || undefined, signal: AbortSignal.timeout(60000) });
+    let govde = o.body || undefined;
+    if (govde && govde.parcalar) govde = Buffer.concat(govde.parcalar.map((p) => (p.b64 ? Buffer.from(p.b64, 'base64') : Buffer.from(String(p.metin || ''), 'utf8'))));
+    const r = await fetch(o.url, { method: o.method || 'GET', headers: o.headers || {}, body: govde, signal: AbortSignal.timeout(120000) });
     return { status: r.status, body: await r.text() };
   } catch (_) { return { status: 0, body: '' }; }
 });

@@ -283,12 +283,13 @@ var Akvaryum3B = (function () {
     var HIZLAR = [0.35, 0.55, 0.85, 1.1, 1.35], HIZ = HIZLAR[mutluluk];
     var listesi = (o.baliklar && o.baliklar.length) ? o.baliklar : [{ emoji: '🐟', ad: 'Misafir balık', bos: true }, { emoji: '🐠', ad: 'Misafir balık', bos: true }];
     var baliklar = listesi.slice(0, 40).map(function (b, i) {
-      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiDoku(b.emoji || '🐟'), transparent: true }));
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiDoku(b.yumurta ? '🥚' : (b.emoji || '🐟')), transparent: true }));
       var boy = 1.25 * (b.boy || 1) * rnd(0.9, 1.1);
       sp.scale.set(boy, boy, 1);
       var altSinir = mutluluk <= 1 ? s.zeminY + 0.5 : s.zeminY + 0.8;
       sp.position.set(rnd(-4, 4), rnd(altSinir, s.H / 2 - 0.8), rnd(-1.8, 1.8));
-      sp.userData = { b: b, boy: boy, hizK: rnd(0.7, 1.2), hedef: new THREE.Vector3(), yon: 1, sicra: 0, faz: rnd(0, 6) };
+      sp.userData = { b: b, boy: boy, hizK: rnd(0.7, 1.2), hedef: new THREE.Vector3(), yon: 1, sicra: 0, faz: rnd(0, 6), yumurta: !!b.yumurta };
+      if (b.yumurta) { boy = 0.55; sp.userData.boy = boy; sp.scale.set(boy, boy, 1); sp.position.set(rnd(-4, 4), s.zeminY + 0.32, rnd(-1.6, 1.8)); }
       if (T.parilti) {
         var hale = new THREE.Sprite(new THREE.SpriteMaterial({ map: parlamaDoku(), color: 0x7ff6ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
         hale.scale.set(2.2, 2.2, 1); sp.add(hale);
@@ -359,7 +360,7 @@ var Akvaryum3B = (function () {
       f.userData.sicra = 1;
       efekt(mutluluk >= 2 ? '💖' : '🥺', f.position, 1.4, 0.5);
       etiketBalik = f; etiketSure = 2.4;
-      etiket.textContent = (f.userData.b.durum ? f.userData.b.durum + ' ' : '') + (f.userData.b.ad || 'Balık');
+      etiket.textContent = (f.userData.b.durum ? f.userData.b.durum + ' ' : '') + (f.userData.b.ad || 'Balık') + (f.userData.yumurta ? ' · 🥚 ilk eğitimle çıkacak' : '');
       etiket.hidden = false;
       if (o.tikla && !f.userData.b.bos) o.tikla(f.userData.b);
     }
@@ -408,6 +409,13 @@ var Akvaryum3B = (function () {
       // balıklar
       baliklar.forEach(function (f) {
         var u = f.userData, hedef = u.hedef;
+        if (u.yumurta) {                                     // yumurtalar kumda durur, hafifçe sallanır
+          f.material.rotation = Math.sin(t * 1.6 + u.faz) * 0.18;
+          var sk = u.boy * (1 + (u.sicra > 0 ? Math.sin(u.sicra * Math.PI) * 0.3 : 0));
+          if (u.sicra > 0) u.sicra = Math.max(0, u.sicra - dt * 1.5);
+          f.scale.set(sk, sk, 1);
+          return;
+        }
         if (yemler.length) {
           var en = null, enD = 1e9;
           yemler.forEach(function (y) { var d = y.position.distanceToSquared(f.position); if (d < enD) { enD = d; en = y; } });

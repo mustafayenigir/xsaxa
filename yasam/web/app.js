@@ -350,12 +350,12 @@
     if (tur === 'b') return { tur: 'b', veri: kayit ? { id: ad, ad: kayit.ad || '', soyad: kayit.soyad || '', tel: kayit.tel || '', emoji: kayit.emoji || '🐟',
       eklendi: kayit.eklendi || '', notlar: kayit.notlar || [], durum: kayit.durum || '', egitimler: kayit.egitimler || [] } : { id: ad } };
     if (tur === 'k') return { tur: 'k', veri: kayit ? { id: ad, tarih: kayit.date || '', gunler: kayit.days || [], start: kayit.start || '', end: kayit.end || '',
-      title: kayit.title || '', zoom: kayit.zoom || '', desc: kayit.desc || '' } : { id: ad } };
+      title: kayit.title || '', zoom: kayit.zoom || '', desc: kayit.desc || '', dosyalar: kayit.dosyalar || [] } : { id: ad } };
     if (tur === 'y') return { tur: 'y', veri: { tarih: ad, isler: kayit ? (kayit.isler || []).map(function (x) { return { metin: x.metin, bitti: !!x.bitti }; }) : [] } };
     if (tur === 'a' && kayit) return { tur: 'a', veri: { tema: kayit.tema || '', son: kayit.son || '', toplam: kayit.toplam || 0, seri: kayit.seri || 0 } };
     return null;
   }
-  var GEREKEN_SURUM = { k: 7, a: 7, y: 9 };     // bu kayıt türlerini tanıyan en eski Excel kodu
+  var GEREKEN_SURUM = { k: 7, a: 7, y: 9 };   // dosyalar (k) Excel kodu 10 ister; eski kod dosyaları yok sayar, eğitim yine kaydedilir     // bu kayıt türlerini tanıyan en eski Excel kodu
   var Esitle = {
     zaman: 0, gidiyor: false, eskiSunucu: false,
     kuyruk: function () { return (hesap && P.al(K('kuyruk'))) || {}; },
@@ -467,11 +467,16 @@
       var k = docDuzelt(P.al(anahtar));
       function bitir() { var q2 = self.kuyruk(); delete q2[anahtar]; P.yaz(K('dockuyruk'), q2); self.planla(200); }
       if (!k || k.hedef !== 'doc') { bitir(); return; }
-      if (!driveBagli()) { Editor.esitlemeDurumu(anahtar, 'doc-bagli-degil'); return; }
+      if (!driveBagli()) { Editor.esitlemeDurumu(anahtar, 'doc-bagli-degil'); docDurumYaz(anahtar, 'bagli-degil'); return; }
       this.gidiyor = true;
       var giden = k.html;
-      Drive.notYaz({ docId: k.doc && k.doc.id, baslik: k.baslik, ek: CIHAZ === 'telefon' ? 'Telefon' : 'Bilgisayar', tarih: k.tarih || bugun(), html: k.html }).then(function (r) {
+      docDurumYaz(anahtar, 'gidiyor');
+      fotolariHazirla(anahtar, k).then(function (h) {
+        return Drive.notYaz({ docId: k.doc && k.doc.id, baslik: k.baslik, ek: CIHAZ === 'telefon' ? 'Telefon' : 'Bilgisayar', tarih: k.tarih || bugun(), html: h.html })
+          .then(function (r) { r.fotoEksik = h.eksik; r.foto = h.sayi; return r; });
+      }).then(function (r) {
         self.gidiyor = false;
+        docDurumYaz(anahtar, r.fotoEksik ? 'foto-izin' : 'tamam', { foto: r.foto, eksik: r.fotoEksik });
         var k2 = docDuzelt(P.al(anahtar));
         if (!k2) { bitir(); return; }
         var eski = k2.doc || {};
@@ -484,12 +489,99 @@
         if (window.__docLinkGeldi) window.__docLinkGeldi(anahtar);
       }, function (e) {
         self.gidiyor = false;
-        if (e && (e.kod === 'izin' || e.kod === 'izin_gerek')) { Editor.esitlemeDurumu(anahtar, 'doc-izin'); return; }
+        if (e && (e.kod === 'izin' || e.kod === 'izin_gerek')) { Editor.esitlemeDurumu(anahtar, 'doc-izin'); docDurumYaz(anahtar, 'izin'); return; }
         Editor.esitlemeDurumu(anahtar, 'hata');
+        docDurumYaz(anahtar, 'hata', { mesaj: e && e.kod === 'ag' ? 'İnternet yok' : '' });
         self.planla(e && e.kod === 'ag' ? 30000 : 60000);
       });
     },
   };
+  // ---- Doküman'a giden notların durumu (not sayfasındaki "Gönder ✅" düğmesi)
+  var docDurumlari = {};
+  function docDurumYaz(anahtar, durum, ek) {
+    docDurumlari[anahtar] = Object.assign({ durum: durum, zaman: Date.now() }, ek || {});
+    if (window.__docDurum) window.__docDurum(anahtar);
+  }
+  /** Not fotoğrafları: Google Docs metnin içindeki fotoğrafı almaz; önce Drive'a yüklenir, Doküman'da oradan görünür. */
+  function izIsareti(t) { var h = 0x811c9dc5; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + t.length.toString(36); }
+  function fotolariHazirla(anahtar, k) {
+    var srcler = [];
+    String(k.html || '').replace(/src="(data:image\/[^"]+)"/g, function (_, s2) { if (srcler.indexOf(s2) < 0) srcler.push(s2); return ''; });
+    if (!srcler.length) return Promise.resolve({ html: k.html, sayi: 0, eksik: 0 });
+    if (!Drive.ayar().fotoIzin) return Promise.resolve({ html: String(k.html).replace(/<img[^>]*src="data:image[^"]*"[^>]*>/g, ''), sayi: 0, eksik: srcler.length });
+    var harita = Object.assign({}, (P.al(anahtar) || k).fotolar || {}), i = 0;
+    function sonraki() {
+      if (i >= srcler.length) return Promise.resolve();
+      var src = srcler[i], iz = izIsareti(src);
+      docDurumYaz(anahtar, 'gidiyor', { foto: i + 1, toplam: srcler.length });
+      i++;
+      if (harita[iz]) return sonraki();
+      return Drive.fotoYukle(src, k.tarih || bugun(), (k.baslik || 'Not').slice(0, 60) + ' - foto ' + i).then(function (id) {
+        harita[iz] = id;
+        var m = P.al(anahtar); if (m) { m.fotolar = Object.assign(m.fotolar || {}, harita); P.yaz(anahtar, m); }
+        return sonraki();
+      });
+    }
+    return sonraki().then(function () {
+      var html = String(k.html).replace(/src="(data:image\/[^"]+)"/g, function (_, s2) { return 'src="' + Drive.fotoAdresi(harita[izIsareti(s2)]) + '"'; });
+      return { html: html, sayi: srcler.length, eksik: 0 };
+    });
+  }
+  /** Docs'tan geri alınan notta fotoğraf sayısı aynıysa cihazdaki fotoğraflar kullanılır (internetsiz de görünsün). */
+  function yerelFotolariKoru(yeniHtml, eskiHtml) {
+    var d1 = document.createElement('div'), d2 = document.createElement('div');
+    d1.innerHTML = yeniHtml || ''; d2.innerHTML = eskiHtml || '';
+    var y = d1.querySelectorAll('img'), e = d2.querySelectorAll('img');
+    if (!y.length || y.length !== e.length) return yeniHtml;
+    y.forEach(function (im, i) {
+      ['src', 'data-w', 'data-h', 'data-hiza'].forEach(function (a) { if (e[i].getAttribute(a)) im.setAttribute(a, e[i].getAttribute(a)); });
+      if (e[i].style.width) im.style.width = e[i].style.width;
+    });
+    return d1.innerHTML;
+  }
+  /** Not sayfasında Doküman durumu: Gönder düğmesi ve ✅ onay. */
+  function docGonderDugmesi(anahtar) {
+    var b = el('button', 'doc-gonder'); b.type = 'button';
+    function yaz() {
+      var m = P.al(anahtar) || {};
+      b.hidden = m.hedef !== 'doc';
+      var d = docDurumlari[anahtar] || (m.doc ? { durum: DocEsitle.kuyruk()[anahtar] ? 'bekliyor' : 'tamam', zaman: Date.parse(m.doc.zaman || 0) } : { durum: 'yeni' });
+      var saat = d.zaman ? new Date(d.zaman) : null, ss = saat ? ' · ' + iki(saat.getHours()) + ':' + iki(saat.getMinutes()) : '';
+      var metin = {
+        yeni: '📤 Doküman\'a gönder', bekliyor: '📤 Doküman\'a gönder',
+        gidiyor: '⏳ Gönderiliyor…' + (d.toplam ? ' 📷 ' + d.foto + '/' + d.toplam : ''),
+        tamam: '✅ Doküman güncel' + ss + (d.foto ? ' · 📷 ' + d.foto : ''),
+        'foto-izin': '📷 Fotoğrafları da gönder (' + (d.eksik || '') + ')',
+        hata: '⚠️ Gönderilemedi' + (d.mesaj ? ' (' + d.mesaj + ')' : '') + ' · Tekrar dene',
+        izin: '⚠️ Google izni gerekli · Bağla', 'bagli-degil': '⚠️ Google Drive bağlı değil · Bağla',
+      }[d.durum] || '📤 Doküman\'a gönder';
+      b.textContent = metin;
+      b.className = 'doc-gonder ' + d.durum;
+    }
+    b.addEventListener('click', function () {
+      var d = docDurumlari[anahtar] || {};
+      if (d.durum === 'gidiyor') return;
+      if (d.durum === 'izin' || d.durum === 'bagli-degil') { driveBaglan().then(function (ok) { if (ok) gonder(); }); return; }
+      if (d.durum === 'foto-izin' && !Drive.ayar().fotoIzin) { fotoIzniSor(gonder); return; }
+      gonder();
+    });
+    function gonder() {
+      if (aktifEditor) aktifEditor.kaydet();
+      DocEsitle.ekle(anahtar); DocEsitle.planla(0);
+    }
+    window.__docDurum = function (a) { if (a === anahtar) yaz(); };
+    yaz();
+    return { el: b, yaz: yaz };
+  }
+  function fotoIzniSor(sonra) {
+    var ic = el('div', 'alanlar');
+    ic.appendChild(el('p', '', 'Google Docs, notun içine gömülü fotoğrafları kabul etmiyor. Fotoğraflar önce Drive\'ınızda o günün klasöründeki "Fotoğraflar" klasörüne yüklenir, Doküman onları oradan gösterir.'));
+    ic.appendChild(el('p', 'soluk', 'Docs\'un fotoğrafı okuyabilmesi için bu fotoğraflar "bağlantıya sahip olan herkes görüntüleyebilir" yapılır. Bağlantı kimseyle paylaşılmaz ve tahmin edilemez; yine de özel fotoğraflar için bunu bilmenizi isteriz.'));
+    UI.pencere('📷 Fotoğrafları Doküman\'a gönder', ic, [{ metin: 'Vazgeç' }, { metin: 'Tamam, gönder', sinif: 'ana', tik: function () {
+      var a = Drive.ayar(); a.fotoIzin = true; P.yaz(K('drive'), a);
+      sonra();
+    } }]);
+  }
   // Gemini ile dikte: Excel "Ayarlar"da izin verilen kişide bilgisayar uygulaması sesi Gemini'ye yazdırır
   Editor.dikteEk = function () {
     return veri && veri.bulutDikte && hesap ? { bulut: true, kimlik: { code: hesap.code, uuid: hesap.uuid, pwd: hesap.pwd } } : {};
@@ -545,7 +637,7 @@
           durum: b.durum || '', egitimler: b.egitimler || [] };
       });
       (r.kisisel || []).forEach(function (e) {
-        sunucu[K('k:' + e.id)] = { id: e.id, date: e.date, days: e.days, start: e.start, end: e.end, title: e.title, zoom: e.zoom, desc: e.desc };
+        sunucu[K('k:' + e.id)] = { id: e.id, date: e.date, days: e.days, start: e.start, end: e.end, title: e.title, zoom: e.zoom, desc: e.desc, dosyalar: e.dosyalar || [] };
       });
       if (r.akvaryum) akvaryumSunucudan(r.akvaryum);
       (r.yapilacak || []).forEach(function (y) {
@@ -675,10 +767,14 @@
       var bs = Object.keys(hepsi('b:')).length;
       var bb = el('button'); bb.type = 'button';
       bb.appendChild(el('b', '', '🐟 Balıklarım'));
-      bb.appendChild(el('span', '', bs ? bs + ' balık · ' + RUHLAR[mutluluk(akvaryumBilgi())][0] + ' ' + (akvaryumBilgi().son ? RUHLAR[mutluluk(akvaryumBilgi())][2] : 'Besleyin 🍤') : 'İlk balığınızı ekleyin'));
+      if (bs) {
+        var bl0 = baliklar(), bekleyen = bl0.filter(function (b) { return canlilik(b).oneri; }).length;
+        bb.appendChild(el('span', '', '🎯 ' + haftalikIlgi(bl0) + '/' + haftalikHedef() + ' bu hafta' + (bekleyen ? ' · 💛 ' + bekleyen + ' ilgi bekliyor' : ' · ' + RUHLAR[mutluluk(akvaryumBilgi())][0] + ' ' + bs + ' balık')));
+      } else bb.appendChild(el('span', '', 'İlk balığınızı ekleyin'));
       bb.addEventListener('click', function () { sekme('baliklar'); });
       hz.appendChild(gb); hz.appendChild(bb);
       k.appendChild(hz);
+      yeniliklerKarti(k);
       yapilacakKarti(k, bugun(), true);
 
       var b0 = bugun(), b1 = iso(gunEkle(new Date(), 1));
@@ -787,6 +883,7 @@
       });
       nk.appendChild(ds);
       k.appendChild(nk);
+      if (o.kisisel) egitimDosyalari(k, o.kisisel);
 
       if (o.zoom) {
         var y = el('div', 'yapiskan-alt');
@@ -832,7 +929,7 @@
           }).then(function (yeni) {
             if (yeni) {
               var m2 = P.al(p.anahtar) || mevcut;
-              m2.html = yeni.html; m2.doc.zaman = yeni.zaman; P.yaz(p.anahtar, m2);
+              m2.html = yerelFotolariKoru(yeni.html, mevcut.html); m2.doc.zaman = yeni.zaman; P.yaz(p.anahtar, m2);
             }
           }, function () { p.docHata = true; }).then(function () {
             if (yigin.length && yigin[yigin.length - 1].param === p) yenidenCiz();
@@ -954,7 +1051,91 @@
     }
     ciz2();
     kutu.appendChild(sec);
+    var gd = docGonderDugmesi(anahtar);
+    kutu.appendChild(gd.el);
+    var eskiCiz = ciz2;
+    ciz2 = function () { eskiCiz(); gd.yaz(); };
     return kutu;
+  }
+  /** Kişiye özel eğitimin dosyaları (Word, PDF, sunum…): kişinin Drive'ına yüklenir, buluta linki yazılır. */
+  function egitimDosyalari(k, anahtar) {
+    var kayit = P.al(anahtar); if (!kayit) return;
+    var kart = el('div', 'kart dosya-kutu');
+    var bas = el('div', 'dosya-bas');
+    bas.appendChild(el('b', '', '📎 Eğitim dosyaları'));
+    var ekle = UI.dugme('+ Dosya ekle', 'kucuk ana', function () {
+      if (!driveBagli()) {
+        UI.onay('Dosyalar kendi Google Drive\'ınıza yüklenir. Önce Google Drive\'ı bağlamanız gerekiyor. Şimdi bağlansın mı?', 'Bağla', 'Vazgeç').then(function (e) {
+          if (e) driveBaglan().then(function (ok) { if (ok) sec.click(); });
+        });
+        return;
+      }
+      sec.click();
+    });
+    bas.appendChild(ekle);
+    kart.appendChild(bas);
+    var sec = document.createElement('input');
+    sec.type = 'file'; sec.multiple = true; sec.hidden = true;
+    sec.accept = '.doc,.docx,.pdf,.ppt,.pptx,.xls,.xlsx,.txt,.odt,image/*';
+    kart.appendChild(sec);
+    var liste = el('div', 'dosya-liste');
+    kart.appendChild(liste);
+    function ciz2() {
+      liste.textContent = '';
+      var l = (P.al(anahtar) || {}).dosyalar || [];
+      if (!l.length) { liste.appendChild(el('div', 'soluk', 'Bu eğitime ait Word, PDF ya da sunum dosyalarını buraya ekleyebilirsiniz.')); return; }
+      l.forEach(function (d, i) {
+        var sat = el('div', 'dosya-oge');
+        var ad = el('button', 'dosya-ad', dosyaSimgesi(d.ad) + ' ' + d.ad); ad.type = 'button';
+        ad.addEventListener('click', function () { P.disAc(d.link); });
+        sat.appendChild(ad);
+        var x = el('button', 'ikon-dugme', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Listeden kaldır');
+        x.addEventListener('click', function () {
+          UI.onay('"' + d.ad + '" bu eğitimden kaldırılsın mı? Dosya Drive\'ınızda kalır.', 'Kaldır', 'Vazgeç').then(function (e) {
+            if (!e) return;
+            var m = P.al(anahtar); m.dosyalar.splice(i, 1); P.yaz(anahtar, m); Esitle.ekle(anahtar, m); ciz2();
+          });
+        });
+        sat.appendChild(x);
+        liste.appendChild(sat);
+      });
+    }
+    sec.addEventListener('change', function () {
+      var dosyalar = [].slice.call(sec.files || []); sec.value = '';
+      var buyuk = dosyalar.filter(function (f) { return f.size > 5 * 1024 * 1024; });
+      if (buyuk.length) tost('5 MB\'tan büyük dosyalar eklenemiyor: ' + buyuk.map(function (f) { return f.name; }).join(', '), 5000);
+      dosyalar = dosyalar.filter(function (f) { return f.size <= 5 * 1024 * 1024; });
+      if (!dosyalar.length) return;
+      var i = 0;
+      function sonraki() {
+        if (i >= dosyalar.length) { tost('Dosyalar eklendi ✅'); ekle.disabled = false; ekle.textContent = '+ Dosya ekle'; return; }
+        var f = dosyalar[i++];
+        ekle.disabled = true; ekle.textContent = '⏳ Yükleniyor ' + i + '/' + dosyalar.length;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var b64 = String(fr.result).split(',')[1] || '';
+          var m0 = P.al(anahtar) || kayit;
+          Drive.yolKlasoru(['Eğitim Dosyaları', String(m0.title || 'Eğitim').replace(/[\\/]/g, '-').slice(0, 80)]).then(function (kid) {
+            return Drive.dosyaYukle({ ad: f.name, mime: f.type || 'application/octet-stream', b64: b64, klasorId: kid });
+          }).then(function (r) {
+            var m = P.al(anahtar); if (!m) return;
+            m.dosyalar = (m.dosyalar || []).concat([{ ad: r.ad, id: r.id, link: r.link }]);
+            P.yaz(anahtar, m); Esitle.ekle(anahtar, m); ciz2(); sonraki();
+          }, function () {
+            tost(f.name + ' yüklenemedi; internetinizi kontrol edin.', 4000);
+            ekle.disabled = false; ekle.textContent = '+ Dosya ekle';
+          });
+        };
+        fr.readAsDataURL(f);
+      }
+      sonraki();
+    });
+    ciz2();
+    k.appendChild(kart);
+  }
+  function dosyaSimgesi(ad) {
+    var u = String(ad || '').split('.').pop().toLowerCase();
+    return { doc: '📝', docx: '📝', odt: '📝', pdf: '📕', ppt: '📊', pptx: '📊', xls: '📗', xlsx: '📗', txt: '📄', jpg: '🖼', jpeg: '🖼', png: '🖼' }[u] || '📄';
   }
   /** Öbür cihazda yazılmış notu (ayrı Doküman) uygulamada okunur hâlde gösterir. */
   function otekiNotuGoster(c, d) {
@@ -1160,6 +1341,25 @@
       var y = z.getBoundingClientRect().top + window.scrollY + (hedefSaat - SAAT_BAS) * SY - 120;
       window.scrollTo(0, Math.max(0, y));
     }, 0);
+  }
+
+  /** Güncellemeden sonra bir kez: neler yeni? */
+  var YENILIK_SURUMU = 'aralik-2026-b';
+  function yeniliklerKarti(k) {
+    if (!hesap || P.al(K('yenilik')) === YENILIK_SURUMU) return;
+    var kart = el('div', 'kart yenilik');
+    var x = el('button', 'ikon-dugme', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Kapat');
+    x.addEventListener('click', function () { P.yaz(K('yenilik'), YENILIK_SURUMU); kart.remove(); });
+    kart.appendChild(x);
+    kart.appendChild(el('b', '', '✨ Yeni neler var?'));
+    var ul = el('ul');
+    ['✅ Yapılacaklar: bugünün işlerini yazın, işaretleyin, başka güne taşıyın.',
+     '🐟 Balıklarım: yumurtadan okyanusa yaşam döngüsü, haftalık hedef ve rozetler.',
+     '🖼 Notlara fotoğraf; başlık, yazı tipi, sayfa görünümü, PDF ve yazdırma.',
+     '📄 Google Doküman notlarında "Gönder ✅" düğmesi; fotoğraflar da gider.',
+     '📎 Kendinize özel eğitimlere Word, PDF gibi dosyalar ekleyin.'].forEach(function (t) { ul.appendChild(el('li', '', t)); });
+    kart.appendChild(ul);
+    k.appendChild(kart);
   }
 
   // ================================================================ YAPILACAKLAR (buluttaki "Yapılacaklar" sayfası: kişi + gün başına bir satır)
@@ -1471,16 +1671,192 @@
     { emoji: '🔵', ad: 'Bu ay dahil olamayacak' }, { emoji: '🔴', ad: 'Katılmak istemiyor' }];
   function durumlar() { var d = P.al(K('durumlar')); return d && d.length ? d : VARSAYILAN_DURUM; }
   function durumAdi(e) { var d = durumlar().filter(function (x) { return x.emoji === e; })[0]; return d ? d.ad : ''; }
-  var SEVIYELER = [[0, '🥚', 'Yumurta'], [1, '🐟', 'Yavru balık'], [3, '🐠', 'Yüzücü'], [6, '🐬', 'Usta yüzücü'], [10, '🐳', 'Okyanus balığı']];
+  // ================================================================ YAŞAM DÖNGÜSÜ: eğitimle büyüme, ilgiyle canlılık
+  var SEVIYELER = [
+    [0, '🥚', 'Yumurta', 'Yeni tanıştınız. İlk eğitimle yumurtadan çıkar.'],
+    [1, '🐟', 'Yavru balık', 'İlk adımını attı. Düzenli ilgiyle büyür.'],
+    [3, '🐠', 'Yüzücü', 'Artık kendi başına yüzüyor; renkleri belirdi.'],
+    [6, '🐬', 'Usta yüzücü', 'Başkalarına örnek oluyor, sürüyü taşıyor.'],
+    [10, '🐳', 'Okyanus balığı', 'Okyanusa ulaştı! Artık o da yeni balıklar getirebilir.'],
+  ];
   function seviye(n) {
     var i = 0; while (i + 1 < SEVIYELER.length && n >= SEVIYELER[i + 1][0]) i++;
     var s = SEVIYELER[i], son = SEVIYELER[i + 1];
-    return { emoji: s[1], ad: s[2], sonraki: son ? son[0] : null, ilk: s[0], sonrakiAd: son ? son[2] : '' };
+    return { no: i, emoji: s[1], ad: s[2], aciklama: s[3], sonraki: son ? son[0] : null, ilk: s[0], sonrakiAd: son ? son[2] : '', sonrakiEmoji: son ? son[1] : '',
+      yuzde: son ? Math.round(100 * (n - s[0]) / (son[0] - s[0])) : 100, kalan: son ? son[0] - n : 0 };
+  }
+  /** Son ilgi: en yeni not ya da eğitim (yoksa eklendiği gün). */
+  function sonTemas(b) {
+    var t = Date.parse(b.eklendi) || 0;
+    (b.notlar || []).concat(b.egitimler || []).forEach(function (n) { var x = Date.parse(n.t) || 0; if (x > t) t = x; });
+    return t;
+  }
+  function gunOnce(t) {
+    if (!t) return '';
+    var g = Math.floor((Date.now() - t) / 864e5);
+    return g <= 0 ? 'bugün' : g === 1 ? 'dün' : g + ' gün önce';
+  }
+  /** Canlılık: durum + son ilgiden bu yana geçen gün. */
+  function canlilik(b) {
+    if (b.durum === '🔵') return { k: 'ara', emoji: '💤', ad: 'Bu ay ara veriyor', renk: '#90A4AE', oneri: false };
+    if (b.durum === '🔴') return { k: 'uzak', emoji: '🌙', ad: 'Şimdilik uzakta', renk: '#B0BEC5', oneri: false };
+    var t = sonTemas(b), g = t ? (Date.now() - t) / 864e5 : 99;
+    if (g <= 7) return { k: 'canli', emoji: '💚', ad: 'Canlı ve mutlu', renk: '#43A047', gun: g, oneri: false };
+    if (g <= 14) return { k: 'ilgi', emoji: '💛', ad: 'İlgi bekliyor', renk: '#F9A825', gun: g, oneri: true };
+    if (g <= 30) return { k: 'ozledi', emoji: '🧡', ad: 'Sizi özledi', renk: '#EF6C00', gun: g, oneri: true };
+    return { k: 'sessiz', emoji: '🤍', ad: 'Uzun zamandır sessiz', renk: '#9E9E9E', gun: g, oneri: true };
+  }
+  function haftaBasi() { var d = new Date(); d.setHours(0, 0, 0, 0); return gunEkle(d, -(gunNo(d) - 1)).getTime(); }
+  /** Bu haftaki ilgi sayısı (verilen eğitim + bırakılan not). */
+  function haftalikIlgi(l) {
+    var b0 = haftaBasi(), n = 0;
+    l.forEach(function (b) { (b.notlar || []).concat(b.egitimler || []).forEach(function (x) { if ((Date.parse(x.t) || 0) >= b0) n++; }); });
+    return n;
+  }
+  function haftalikHedef() { return (hesap && P.al(K('balik-hedef'))) || 5; }
+  var ROZETLER = [
+    ['🐣', 'İlk balık', 'İlk balığınızı ekleyin', function (o) { return [o.balik, 1]; }],
+    ['🐠', 'Küçük sürü', '5 balık', function (o) { return [o.balik, 5]; }],
+    ['🌊', 'Koca sürü', '10 balık', function (o) { return [o.balik, 10]; }],
+    ['🎓', 'İlk eğitim', 'Bir balığı eğitin', function (o) { return [o.egitim, 1]; }],
+    ['📚', 'Eğitmen', '10 eğitim', function (o) { return [o.egitim, 10]; }],
+    ['🏅', 'Usta eğitmen', '25 eğitim', function (o) { return [o.egitim, 25]; }],
+    ['🏆', 'Efsane eğitmen', '50 eğitim', function (o) { return [o.egitim, 50]; }],
+    ['💬', 'Sohbet ustası', '20 not', function (o) { return [o.not, 20]; }],
+    ['🐬', 'İlk usta yüzücü', 'Bir balık 6 eğitime ulaşsın', function (o) { return [o.enCok, 6]; }],
+    ['🐳', 'Okyanusa ulaştı', 'Bir balık 10 eğitime ulaşsın', function (o) { return [o.enCok, 10]; }],
+    ['🎯', 'Haftalık hedef', 'Bu haftanın hedefini tamamlayın', function (o) { return [o.hafta, o.hedef]; }],
+    ['🔥', 'Sadık bakıcı', '7 gün üst üste besleyin', function (o) { return [o.seri, 7]; }],
+  ];
+  function rozetDurumu(l) {
+    var o = { balik: l.length, egitim: 0, not: 0, enCok: 0, hafta: haftalikIlgi(l), hedef: haftalikHedef(), seri: seriGecerli(akvaryumBilgi()) };
+    l.forEach(function (b) { var e = (b.egitimler || []).length; o.egitim += e; o.not += (b.notlar || []).length; if (e > o.enCok) o.enCok = e; });
+    return ROZETLER.map(function (r) { var x = r[3](o); return { emoji: r[0], ad: r[1], kosul: r[2], deger: Math.min(x[0], x[1]), hedef: x[1], tamam: x[0] >= x[1] }; });
+  }
+  /** Kutlama: ekranda konfeti yağar. */
+  function konfeti() {
+    var k = el('div', 'konfeti');
+    var parcalar = ['🎉', '✨', '🫧', '💙', '⭐', '🐟', '🎊'];
+    for (var i = 0; i < 28; i++) {
+      var p = el('span', '', parcalar[i % parcalar.length]);
+      p.style.left = Math.random() * 100 + '%';
+      p.style.animationDelay = (Math.random() * 0.6) + 's';
+      p.style.animationDuration = (1.8 + Math.random() * 1.4) + 's';
+      p.style.fontSize = (16 + Math.random() * 18) + 'px';
+      k.appendChild(p);
+    }
+    document.body.appendChild(k);
+    setTimeout(function () { k.remove(); }, 3800);
+  }
+  /** Balıklarım sayfasının üstündeki yaşam döngüsü paneli. */
+  function yasamPaneli(k, l) {
+    var kart = el('div', 'kart yasam-panel');
+    // haftalık hedef halkası
+    var hedef = haftalikHedef(), yapilan = haftalikIlgi(l), oran = Math.min(1, yapilan / hedef);
+    var ust = el('div', 'yp-ust');
+    var halka = el('button', 'yp-halka'); halka.type = 'button'; halka.title = 'Haftalık hedefi değiştir';
+    halka.style.setProperty('--oran', (oran * 360) + 'deg');
+    halka.appendChild(el('b', '', yapilan + '/' + hedef));
+    halka.appendChild(el('small', '', 'bu hafta'));
+    halka.addEventListener('click', function () {
+      var g = UI.girdi('number', '5', String(hedef)); g.min = 1; g.max = 50;
+      UI.pencere('🎯 Haftalık hedef', UI.etiketli('Haftada kaç kez balıklarınızla ilgilenmek istersiniz? (eğitim + not)', g), [{ metin: 'Vazgeç' }, { metin: 'Kaydet', sinif: 'ana', tik: function () {
+        var n = Math.max(1, Math.min(50, parseInt(g.value, 10) || 5)); P.yaz(K('balik-hedef'), n); yenidenCiz();
+      } }]);
+    });
+    ust.appendChild(halka);
+    var ym = el('div', 'yp-metin');
+    ym.appendChild(el('b', '', yapilan >= hedef ? '🎯 Haftalık hedef tamam! Harikasınız' : yapilan ? 'Güzel gidiyor! Hedefe ' + (hedef - yapilan) + ' ilgi kaldı' : 'Bu hafta balıklarınız sizi bekliyor'));
+    ym.appendChild(el('small', 'soluk', 'Her eğitim ve bırakılan not bir ilgi sayılır. İlgi gören balıklar büyür ve canlı kalır.'));
+    ust.appendChild(ym);
+    kart.appendChild(ust);
+    // büyüme basamakları
+    var dagilim = SEVIYELER.map(function () { return 0; });
+    l.forEach(function (b) { dagilim[seviye((b.egitimler || []).length).no]++; });
+    var bs = el('div', 'yp-basamak');
+    SEVIYELER.forEach(function (sv, i) {
+      var c = el('button', 'yp-adim' + (dagilim[i] ? ' var' : '') + (seviyeSuzgec === i ? ' secili' : '')); c.type = 'button';
+      c.title = sv[2] + ': ' + sv[3];
+      c.appendChild(el('span', 'yp-emoji', sv[1]));
+      c.appendChild(el('b', '', String(dagilim[i])));
+      c.appendChild(el('small', '', sv[2]));
+      c.addEventListener('click', function () { seviyeSuzgec = seviyeSuzgec === i ? -1 : i; yenidenCiz(); });
+      bs.appendChild(c);
+      if (i < SEVIYELER.length - 1) bs.appendChild(el('span', 'yp-ok', '›'));
+    });
+    kart.appendChild(bs);
+    // rozetler
+    var rz = rozetDurumu(l), kazanilan = rz.filter(function (r) { return r.tamam; }).length;
+    var rb = el('button', 'yp-rozetler'); rb.type = 'button';
+    rb.appendChild(el('span', 'soluk', 'Rozetler ' + kazanilan + '/' + rz.length));
+    var dizi = el('span', 'yp-rozet-dizi');
+    rz.forEach(function (r) { dizi.appendChild(el('span', r.tamam ? 'kazanildi' : 'kilitli', r.emoji)); });
+    rb.appendChild(dizi);
+    rb.addEventListener('click', function () { rozetPenceresi(rz); });
+    kart.appendChild(rb);
+    k.appendChild(kart);
+    // bugün kimle ilgilenelim?
+    var oneriler = l.filter(function (b) { return canlilik(b).oneri; })
+      .sort(function (a, b) { return sonTemas(a) - sonTemas(b); }).slice(0, 3);
+    if (oneriler.length) {
+      var ob = el('div', 'bolum-baslik'); ob.appendChild(el('h3', '', '💌 Bugün kimle ilgilenelim?')); k.appendChild(ob);
+      var ok2 = el('div', 'kart yp-oneri');
+      oneriler.forEach(function (b) {
+        var c = canlilik(b), sat = el('div', 'yp-oneri-oge');
+        var ad = el('button', 'yp-oneri-ad'); ad.type = 'button';
+        ad.appendChild(el('span', 'yp-av', b.emoji || '🐟'));
+        var t = el('span'); t.appendChild(el('b', '', balikAdi(b))); t.appendChild(el('small', '', c.emoji + ' ' + c.ad + ' · ' + gunOnce(sonTemas(b))));
+        ad.appendChild(t);
+        ad.addEventListener('click', function () { git('balik', b.anahtar); });
+        sat.appendChild(ad);
+        if (b.tel) {
+          var wa = el('button', 'yp-hizli', '💬'); wa.type = 'button'; wa.setAttribute('aria-label', 'WhatsApp'); wa.title = 'WhatsApp';
+          wa.addEventListener('click', function () { P.disAc('https://wa.me/' + waNo(b.tel)); });
+          sat.appendChild(wa);
+        }
+        var eg = el('button', 'yp-hizli', '🎓'); eg.type = 'button'; eg.setAttribute('aria-label', 'Eğit');
+        eg.addEventListener('click', function () { egitimVer(b.anahtar); });
+        sat.appendChild(eg);
+        ok2.appendChild(sat);
+      });
+      k.appendChild(ok2);
+    }
+  }
+  function rozetPenceresi(rz) {
+    var ic = el('div', 'rozet-izgara');
+    rz.forEach(function (r) {
+      var c = el('div', 'rozet-kart' + (r.tamam ? ' tamam' : ''));
+      c.appendChild(el('span', 'rozet-emoji', r.emoji));
+      c.appendChild(el('b', '', r.ad));
+      c.appendChild(el('small', '', r.tamam ? 'Kazanıldı ✓' : r.kosul + ' · ' + r.deger + '/' + r.hedef));
+      if (!r.tamam) { var br = el('div', 'ilerleme'); var i2 = el('i'); i2.style.width = Math.round(100 * r.deger / r.hedef) + '%'; br.appendChild(i2); c.appendChild(br); }
+      ic.appendChild(c);
+    });
+    UI.pencere('🏅 Rozetlerim', ic, [{ metin: 'Kapat', sinif: 'ana' }]);
+  }
+  /** Balığın yaşam döngüsü: basamaklar, ilerleme, açıklama. */
+  function yasamDongusu(n) {
+    var sv = seviye(n);
+    var k = el('div', 'dongu');
+    var adimlar = el('div', 'dongu-adimlar');
+    SEVIYELER.forEach(function (x, i) {
+      var a = el('div', 'dongu-adim' + (i < sv.no ? ' gecti' : i === sv.no ? ' simdi' : ''));
+      a.appendChild(el('span', 'dongu-emoji', x[1]));
+      a.appendChild(el('small', '', x[2]));
+      adimlar.appendChild(a);
+    });
+    k.appendChild(adimlar);
+    k.appendChild(el('p', 'dongu-aciklama', sv.emoji + ' ' + sv.aciklama));
+    if (sv.sonraki !== null) {
+      var bar = el('div', 'ilerleme'); var ic = el('i'); ic.style.width = sv.yuzde + '%'; bar.appendChild(ic); k.appendChild(bar);
+      k.appendChild(el('small', 'soluk', sv.kalan + ' eğitim sonra ' + sv.sonrakiEmoji + ' ' + sv.sonrakiAd));
+    } else k.appendChild(el('small', 'soluk', '🌊 En büyük hâline ulaştı'));
+    return k;
   }
   function grupBilgisi() { return P.al(K('grup')) || { ad: '', uyeler: [] }; }
   function grupVar() { var g = grupBilgisi(); return (g.uyeler || []).filter(function (u) { return !u.ben; }).length > 0; }
 
-  var aramaMetni = '', durumSuzgec = '', balikGorunum = 'benim';
+  var aramaMetni = '', durumSuzgec = '', balikGorunum = 'benim', seviyeSuzgec = -1;
   SAYFALAR.baliklar = {
     baslik: 'Balıklarım',
     ciz: function (k, p, sag) {
@@ -1500,6 +1876,7 @@
         k.appendChild(sec);
       } else balikGorunum = 'benim';
       if (balikGorunum === 'grup') { grupCiz(k); return; }
+      if (l.length) yasamPaneli(k, l);
 
       // durum süzgeci
       var sayilar = {}; l.forEach(function (b) { var d = b.durum || ''; sayilar[d] = (sayilar[d] || 0) + 1; });
@@ -1530,6 +1907,7 @@
         var q = aramaMetni.trim().toLocaleLowerCase('tr');
         var g = l.filter(function (b) {
           if (durumSuzgec && (durumSuzgec === '-' ? !!b.durum : b.durum !== durumSuzgec)) return false;
+          if (seviyeSuzgec >= 0 && seviye((b.egitimler || []).length).no !== seviyeSuzgec) return false;
           return !q || (balikAdi(b) + ' ' + (b.tel || '')).toLocaleLowerCase('tr').indexOf(q) >= 0;
         });
         if (!l.length) { liste.appendChild(el('div', 'bos', 'Sağ alttaki + ile ilk balığınızı ekleyin 🐠')); return; }
@@ -1594,7 +1972,10 @@
   var aktifAkv = null, eskiAkv = null;
   function akvaryumKur(kutu, l, a, m) {
     if (ucBoyut !== 2) { akvaryum2D(kutu, l, a); ucBoyutYukle(); return null; }
-    var liste = l.map(function (b) { return { emoji: b.emoji || '🐟', ad: balikAdi(b), durum: b.durum || '', boy: [0.8, 0.9, 1, 1.15, 1.3][seviyeNo((b.egitimler || []).length)] }; });
+    var liste = l.map(function (b) {
+      var no = seviyeNo((b.egitimler || []).length);
+      return { emoji: b.emoji || '🐟', ad: balikAdi(b), durum: b.durum || '', boy: [0.8, 0.9, 1, 1.15, 1.3][no], yumurta: no === 0 && !!b.egitimler };
+    });
     var imza = (a.tema || '') + '|' + JSON.stringify(liste);
     if (eskiAkv && eskiAkv.imza === imza) {           // aynı akvaryum: baştan kurmadan taşı
       kutu.appendChild(eskiAkv.kok);
@@ -1736,9 +2117,22 @@
     var o = el('button', 'oge balik-oge'); o.type = 'button';
     var em = el('div', 'emoji', b.emoji || '🐟'); em.style.background = BALIK_RENK[b.emoji] || '#B3E5FC';
     if (b.durum) em.appendChild(el('span', 'durum-nokta', b.durum));
+    var yerel = !!b.egitimler;
+    if (yerel) {
+      var sv0 = seviye(b.egitimler.length), cn = canlilik(b);
+      em.style.boxShadow = '0 0 0 3px var(--yuzey), 0 0 0 5px ' + cn.renk;
+      em.appendChild(el('span', 'seviye-rozet', sv0.emoji));
+    }
     o.appendChild(em);
     var m = el('div', 'metin');
     m.appendChild(el('div', 'ust-satir', balikAdi(b)));
+    if (yerel) {
+      var bs = el('div', 'buyume-satir');
+      bs.appendChild(el('span', '', sv0.ad));
+      var br = el('span', 'mini-ilerleme'); var bi = el('i'); bi.style.width = sv0.yuzde + '%'; br.appendChild(bi); bs.appendChild(br);
+      bs.appendChild(el('span', 'soluk', cn.emoji + ' ' + (cn.gun !== undefined ? gunOnce(sonTemas(b)) : cn.ad)));
+      m.appendChild(bs);
+    }
     var son = b.sonNot !== undefined ? b.sonNot : ((b.notlar || [])[0] || {}).metin;
     var alt = [];
     if (b.tel) alt.push('📞 ' + b.tel);
@@ -1890,8 +2284,18 @@
       g.egitimler.sort(function (a, b) { return a.t < b.t ? 1 : -1; });
       balikYaz(anahtar, g);
       var sonra = seviye(g.egitimler.length);
-      if (sonra.ad !== once.ad) UI.pencere('🎉 Seviye atladı!', balikAdi(g) + ' artık ' + sonra.emoji + ' ' + sonra.ad + '! (' + g.egitimler.length + ' eğitim)', [{ metin: 'Harika!', sinif: 'ana' }]);
-      else tost('🎓 ' + balikAdi(g) + ' eğitildi');
+      if (sonra.ad !== once.ad) {
+        konfeti();
+        var ic = el('div', 'buyudu');
+        ic.appendChild(el('div', 'buyudu-emoji', once.emoji + ' ➜ ' + sonra.emoji));
+        ic.appendChild(el('p', '', balikAdi(g) + ' büyüdü! Artık bir ' + sonra.ad + ' (' + g.egitimler.length + ' eğitim).'));
+        ic.appendChild(el('p', 'soluk', sonra.aciklama));
+        UI.pencere('🎉 Büyüdü!', ic, [{ metin: 'Harika!', sinif: 'ana' }]);
+      } else {
+        var hd = haftalikHedef(), yp = haftalikIlgi(baliklar());
+        tost(yp === hd ? '🎯 Haftalık hedef tamam! 🎓 ' + balikAdi(g) + ' eğitildi' : '🎓 ' + balikAdi(g) + ' eğitildi · ' + sonra.kalan + ' eğitim sonra ' + (sonra.sonrakiEmoji || '🌊'), 3200);
+        if (yp === hd) konfeti();
+      }
       setTimeout(yenidenCiz, 0);
     } }]);
   }
@@ -1909,16 +2313,12 @@
       bas.appendChild(el('h2', '', balikAdi(b)));
       if (b.tel) bas.appendChild(el('div', 'soluk', '📞 ' + b.tel));
       var egler = b.egitimler || [];
-      var sv = seviye(egler.length);
-      var sev = el('div', 'seviye');
-      sev.appendChild(el('div', '', sv.emoji + ' ' + sv.ad + ' · 🎓 ' + egler.length + ' eğitim'));
-      if (sv.sonraki !== null) {
-        var bar = el('div', 'ilerleme'); var ic = el('i');
-        ic.style.width = Math.round(100 * (egler.length - sv.ilk) / (sv.sonraki - sv.ilk)) + '%';
-        bar.appendChild(ic); sev.appendChild(bar);
-        sev.appendChild(el('small', 'soluk', sv.sonrakiAd + ' olmasına ' + (sv.sonraki - egler.length) + ' eğitim kaldı'));
-      }
-      bas.appendChild(sev);
+      var cn = canlilik(b);
+      var cs = el('div', 'canlilik', cn.emoji + ' ' + cn.ad + (cn.gun !== undefined ? ' · son ilgi ' + gunOnce(sonTemas(b)) : ''));
+      cs.style.borderColor = cn.renk;
+      bas.appendChild(cs);
+      bas.appendChild(el('div', 'soluk', '🎓 ' + egler.length + ' eğitim · 📝 ' + (b.notlar || []).length + ' not'));
+      bas.appendChild(yasamDongusu(egler.length));
       bas.appendChild(el('div', 'soluk', 'Eklendi: ' + uzunTarih(iso(new Date(b.eklendi))).replace(/ [^ ]+$/, '')));
       var ey = el('div', 'eylemler');
       ey.appendChild(UI.dugme('🎓 Eğit', 'ana kucuk', function () { egitimVer(anahtar); }));
@@ -1945,7 +2345,8 @@
         var g = P.al(anahtar) || b;
         g.notlar = [{ id: yeniKimlik(), t: new Date().toISOString(), metin: m }].concat(g.notlar || []);
         balikYaz(anahtar, g);
-        tost('Not bırakıldı 🐟');
+        var hd2 = haftalikHedef(), yp2 = haftalikIlgi(baliklar());
+        if (yp2 === hd2) { konfeti(); tost('🎯 Haftalık hedef tamam! Not bırakıldı 🐟', 3200); } else tost('Not bırakıldı 🐟 · ' + canlilik(g).emoji + ' ' + canlilik(g).ad);
         yenidenCiz();
       });
       kd.style.marginTop = '8px';
@@ -2024,7 +2425,7 @@
       var g1 = grup(k, 'Hesap');
       var gDurum = el('small', '', 'Bakılıyor…');
       var gDug = UI.dugme('Bağla', 'kucuk', null);
-      var gs = satir('🔗', 'Google hesabı (isteğe bağlı)', '', gDug);
+      var gs = satir('🔗', 'İçeriklerde Google girişi (isteğe bağlı)', '', gDug);
       gs.querySelector('.metin').appendChild(gDurum);
       g1.appendChild(gs);
       function googleGuncelle() {

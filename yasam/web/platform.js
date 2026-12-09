@@ -36,8 +36,15 @@ var P = (function () {
     });
   }
   function dene(f, yedek) { try { return f(); } catch (e) { return yedek; } }
+  function b64Bayt(b64) {
+    var s = atob(b64), u = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return u;
+  }
   function fetchIstek(o) {
-    return fetch(o.url, { method: o.method, headers: o.headers || {}, body: o.body || undefined })
+    var govde = o.body || undefined;
+    if (govde && govde.parcalar) govde = new Blob(govde.parcalar.map(function (p) { return p.b64 ? b64Bayt(p.b64) : p.metin; }));
+    return fetch(o.url, { method: o.method, headers: o.headers || {}, body: govde })
       .then(function (r) { return r.text().then(function (t) { return { status: r.status, body: t }; }); })
       .catch(function () { return { status: 0, body: '' }; });
   }

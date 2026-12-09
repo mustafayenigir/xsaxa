@@ -188,6 +188,45 @@ var Drive = (function () {
     return kok2.innerHTML.replace(/<span>([\s\S]*?)<\/span>/g, '$1').trim();
   }
 
+  // ---------------------------------------------------------------- dosya ve fotoğraf yükleme
+  /** Kök altında ad ad klasör yolu (ör. ['Eğitim Dosyaları', 'Özel ders']). */
+  function yolKlasoru(yol) {
+    return kok().then(function (kokId) {
+      var i = 0, ust = kokId;
+      function sonraki() {
+        if (i >= yol.length) return Promise.resolve(ust);
+        var anahtar2 = kokId + '/' + yol.slice(0, i + 1).join('/');
+        var bilinen = ayar().klasorler[anahtar2];
+        return (bilinen ? Promise.resolve(bilinen) : klasor(yol[i], ust).then(function (id) { var a2 = ayar(); a2.klasorler[anahtar2] = id; d.ayarYaz(a2); return id; }))
+          .then(function (id) { ust = id; i++; return sonraki(); });
+      }
+      return sonraki();
+    });
+  }
+  /** Bir dosyayı (base64) klasöre yükler. Döner: { id, link, ad } */
+  function dosyaYukle(o) {
+    var sinir = 'yasam' + Date.now().toString(36);
+    var bas = '--' + sinir + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: o.ad, parents: [o.klasorId] }) +
+      '\r\n--' + sinir + '\r\nContent-Type: ' + (o.mime || 'application/octet-stream') + '\r\n\r\n';
+    var son = '\r\n--' + sinir + '--';
+    return istek('POST', YUKLE + '?uploadType=multipart&fields=id,webViewLink,name', { parcalar: [{ metin: bas }, { b64: o.b64 }, { metin: son }] }, 'multipart/related; boundary=' + sinir)
+      .then(function (r) { return { id: r.id, link: r.webViewLink || ('https://drive.google.com/file/d/' + r.id + '/view'), ad: r.name || o.ad }; });
+  }
+  /** Bağlantıya sahip olan herkes görebilsin (Google Docs fotoğrafı ancak böyle gösterebilir). */
+  function baglantiylaAc(id) {
+    return istek('POST', API + 'files/' + id + '/permissions?fields=id', JSON.stringify({ role: 'reader', type: 'anyone' }), 'application/json');
+  }
+  /** Not fotoğrafını gün klasöründeki "Fotoğraflar"a yükler; Docs'un okuyacağı adresi döner. */
+  function fotoYukle(dataUrl, tarih, ad) {
+    var m = /^data:(image\/[\w.+-]+);base64,(.+)$/.exec(dataUrl);
+    if (!m) return Promise.reject(hata('foto', 'Fotoğraf okunamadı'));
+    return gunKlasoru(tarih).then(function (gunId) { return klasor('Fotoğraflar', gunId); }).then(function (kid) {
+      return dosyaYukle({ ad: ad + (m[1] === 'image/png' ? '.png' : '.jpg'), mime: m[1], b64: m[2], klasorId: kid });
+    }).then(function (r) { return baglantiylaAc(r.id).then(function () { return r.id; }); });
+  }
+  function fotoAdresi(id) { return 'https://lh3.googleusercontent.com/d/' + id + '=s1600'; }
+  function dosyaSil(id) { return istek('PATCH', API + 'files/' + id + '?fields=id', JSON.stringify({ trashed: true }), 'application/json'); }
+
   /** Bağlan: izin ekranı → hesap adı → kök klasör. */
   function baglan() {
     erisim = null;
@@ -212,6 +251,6 @@ var Drive = (function () {
   }
   function kokLinki() { var a = ayar(); return a.kokId ? 'https://drive.google.com/drive/folders/' + a.kokId : 'https://drive.google.com/'; }
 
-  return { kur: kur, destek: destek, ayar: ayar, baglan: baglan, kopar: kopar, notYaz: notYaz, notOku: notOku, bilgi: bilgi,
+  return { kur: kur, destek: destek, ayar: ayar, yolKlasoru: yolKlasoru, dosyaYukle: dosyaYukle, fotoYukle: fotoYukle, fotoAdresi: fotoAdresi, dosyaSil: dosyaSil, baglan: baglan, kopar: kopar, notYaz: notYaz, notOku: notOku, bilgi: bilgi,
     kokAdiDegistir: kokAdiDegistir, kokLinki: kokLinki, sadeHtml: sadeHtml, dosyaAdi: dosyaAdi, VARSAYILAN_KOK: VARSAYILAN_KOK };
 })();

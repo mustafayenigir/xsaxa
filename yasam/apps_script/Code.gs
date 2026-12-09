@@ -73,7 +73,7 @@ const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6
 const C_BOLGE = 11, C_TAKIM = 12, C_AKV = 13;      // M–P: akvaryum, son besleme, toplam besleme, besleme serisi (uygulama yazar)
 const P_COLS = 16;
 
-const SURUM = 9;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
+const SURUM = 10;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
 const TZ = 'Europe/Istanbul';
 const MAX_SECONDS_PER_CALL = 7200;
 const FAIL_LIMIT = 100;
@@ -240,6 +240,16 @@ function auth_(b) {
 }
 
 /** Bölge + Takım + Grup → grup anahtarları. Bölge/Takım boşsa yalnızca Grup sütunu (eski yazım) kullanılır. */
+/** "Dosya adı | link" satırları → [{ad, link, id}] */
+function dosyalarOku_(hucre) {
+  return String(hucre || '').split(/\n+/).map(function (t) {
+    const i = t.lastIndexOf(' | ');
+    if (i < 0) return null;
+    const link = t.slice(i + 3).trim(), m = /\/d\/([\w-]+)/.exec(link);
+    return { ad: t.slice(0, i).trim(), link: link, id: m ? m[1] : '' };
+  }).filter(function (d) { return d && /^https:\/\//.test(d.link); });
+}
+
 function grupAnahtarlari_(bolge, takim, grupHucresi) {
   const on = [bolge, takim].map(function (x) { return String(x || '').trim(); }).filter(String);
   const gruplar = String(grupHucresi || '').split(/[,;]+/).map(function (x) { return x.trim(); }).filter(String);
@@ -434,9 +444,9 @@ function kayitlar_(b) {
       notlar: (notlar[id] || []).sort(yeniOnce), egitimler: (egitimler[id] || []).sort(yeniOnce) };
   }).filter(function (x) { return x.id; });
   const tz = ss_().getSpreadsheetTimeZone() || TZ;
-  const kisisel = satirlar_(S_KEGT, a.code, 9).map(function (x) {
+  const kisisel = satirlar_(S_KEGT, a.code, 10).map(function (x) {
     const tarih = toDate_(x.v[2], x.v[2], tz);
-    const e = { id: x.v[8], start: toTime_(x.v[3], x.v[3], tz), end: toTime_(x.v[4], x.v[4], tz), title: x.v[5], zoom: x.v[6], desc: x.v[7] };
+    const e = { id: x.v[8], start: toTime_(x.v[3], x.v[3], tz), end: toTime_(x.v[4], x.v[4], tz), title: x.v[5], zoom: x.v[6], desc: x.v[7], dosyalar: dosyalarOku_(x.v[9]) };
     if (tarih) e.date = tarih; else e.days = weekdays_(x.v[2]);
     return e;
   }).filter(function (e) { return e.id && e.title && (e.date || e.days); });
@@ -512,8 +522,11 @@ function kayitYaz_(b) {
     if (tm) zaman = tm[3] + '.' + tm[2] + '.' + tm[1];
     else if (v.gunler && v.gunler.length) zaman = v.gunler.map(function (g) { return gunAdlari[Number(g) - 1]; }).filter(String).join(', ');
     if (!zaman || !String(v.title || '').trim()) return { ok: false, error: 'bad_request' };
+    const dosyalar = (Array.isArray(v.dosyalar) ? v.dosyalar : []).slice(0, 30).filter(function (d) {
+      return d && /^https:\/\/(drive|docs)\.google\.com\//.test(String(d.link || ''));
+    }).map(function (d) { return String(d.ad || 'Dosya').replace(/[|\r\n]+/g, ' ').slice(0, 120) + ' | ' + String(d.link); }).join('\n');
     yazSatir_(sh, row, [a.code, a.name, zaman, String(v.start || ''), String(v.end || ''), String(v.title).slice(0, 200),
-      String(v.zoom || '').slice(0, 500), kisalt_(String(v.desc || '')), id]);
+      String(v.zoom || '').slice(0, 500), kisalt_(String(v.desc || '')), id, dosyalar]);
     return { ok: true };
   }
   if (b.tur === 'y') {                       // yapılacaklar: kişi + gün başına bir satır, her iş ayrı sütunda
@@ -669,7 +682,7 @@ function gorunumDuzenle_() {
     [S_BALIK, [[9, 300], [11, 200], [13, 220]], 10, 1],
     [S_BNOT, [[5, 420]], 6, 2],
     [S_EDU, [[6, 420]], 0, 0],
-    [S_KEGT, [[6, 220], [8, 360]], 9, 1],
+    [S_KEGT, [[6, 220], [8, 360], [10, 360]], 9, 1],
     [S_YAP, [[3, 150], [5, 220], [6, 220], [7, 220], [8, 220], [9, 220]], 4, 1],
   ];
   ayar.forEach(function (x) {
@@ -966,7 +979,7 @@ function ensureSheets_() {
     [S_BALIK, ['Giriş no', 'Ad Soyad', 'Balık adı', 'Balık soyadı', 'Telefon', 'Balık', 'Eklendi', 'Not sayısı', 'Son not', 'Kimlik (uygulama)', 'Durum', 'Eğitim sayısı', 'Son eğitim'], null, true, null],
     [S_BNOT, ['Giriş no', 'Ad Soyad', 'Balık', 'Tarih-saat', 'Not', 'Balık kimliği (uygulama)', 'Not kimliği (uygulama)', 'Tür (Not / Eğitim)'], null, true, null],
     [S_DURUM, ['Renk', 'Anlamı (raporun altında yazar)'], null, false, durumlariDoldur_],
-    [S_KEGT, ['Giriş no', 'Ad Soyad', 'Tarih ya da gün', 'Başlangıç', 'Bitiş', 'Eğitim adı', 'Link', 'Açıklama', 'Kimlik (uygulama)'], null, true, null],
+    [S_KEGT, ['Giriş no', 'Ad Soyad', 'Tarih ya da gün', 'Başlangıç', 'Bitiş', 'Eğitim adı', 'Link', 'Açıklama', 'Kimlik (uygulama)', 'Dosyalar (Google Drive)'], null, true, null],
     [S_YAP, ['Giriş no', 'Ad Soyad', 'Tarih (yapılan/toplam)', 'Gün (uygulama)', '1. iş', '2. iş', '3. iş', '4. iş', '5. iş'], null, true, null],
     [S_AYAR, ['Ayar', 'Değer', 'Açıklama'], null, false, ayarlariDoldur_],
   ];
