@@ -44,9 +44,11 @@ var Editor = (function () {
   /** Excel'e gönderim durumu: açık düzenleyicide gösterilir. */
   function esitlemeDurumu(anahtar, d) {
     if (!acikDurum || acikDurum.anahtar !== anahtar) return;
-    acikDurum.yaz(d === 'tamam' ? '☁️ Kaydedildi' : d === 'hata' ? '📴 İnternet yok; bağlanınca kaydedilecek' :
+    var drivede = (P.al(anahtar) || {}).hedef === 'doc';
+    if (drivede && d === 'tamam') return;                  // Drive'daki notta asıl durum Drive'ınki (bulutta yalnızca linki durur)
+    acikDurum.yaz(d === 'tamam' ? '☁️ Uygulamada kaydedildi' : d === 'hata' ? '📴 İnternet yok; bağlanınca kaydedilecek' :
       d === 'eski' ? '⚠️ Şu an gönderilemiyor; düzelince kaydedilecek' :
-      d === 'doc-bekliyor' ? '📄 Google Doküman\'a kaydediliyor…' : d === 'doc-tamam' ? '📄 Google Doküman\'a kaydedildi' :
+      d === 'doc-bekliyor' ? '📁 Google Drive\'a kaydedilecek…' : d === 'doc-tamam' ? '✅ Google Drive\'a kaydedildi' :
       d === 'doc-izin' ? '⚠️ Google izni gerekli: Profilim\'den Drive\'ı yeniden bağlayın' :
       d === 'doc-bagli-degil' ? '⚠️ Google Drive bağlı değil; cihazda saklanıyor' : '✓ Kaydedildi');
   }

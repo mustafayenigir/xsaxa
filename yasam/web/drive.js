@@ -113,26 +113,54 @@ var Drive = (function () {
    * Notu Google Doküman olarak yazar. docId varsa günceller (adı değiştiyse adını da), yoksa gün klasöründe açar.
    * Döner: { id, link, ad, zaman }
    */
-  function notYaz(o) {
-    var ad = dosyaAdi(o.baslik, o.tarih, o.ek);
+  var DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  /**
+   * Gün klasörüne dosya yazar; id verilirse aynı dosyayı günceller (çöpteyse ya da silinmişse yenisini açar).
+   * o: { id, ad, tarih, hedefMime (Google Doküman'a çevrilecekse DOC), icerikMime, icerik (metin) | b64 (ikili) }
+   */
+  function belgeYaz(o) {
+    var alanlar = 'fields=id,webViewLink,modifiedTime,name,trashed';
     function yeni() {
       return gunKlasoru(o.tarih).then(function (klasorId) {
         var sinir = 'yasam' + Date.now().toString(36);
-        var govde = '--' + sinir + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' +
-          JSON.stringify({ name: ad, mimeType: DOC, parents: [klasorId] }) +
-          '\r\n--' + sinir + '\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n' + belge(o.html) + '\r\n--' + sinir + '--';
-        return istek('POST', YUKLE + '?uploadType=multipart&fields=id,webViewLink,modifiedTime,name', govde, 'multipart/related; boundary=' + sinir);
+        var meta = { name: o.ad, parents: [klasorId] };
+        if (o.hedefMime) meta.mimeType = o.hedefMime;
+        var bas = '--' + sinir + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) +
+          '\r\n--' + sinir + '\r\nContent-Type: ' + o.icerikMime + '\r\n\r\n';
+        var son = '\r\n--' + sinir + '--';
+        var govde = o.b64 ? { parcalar: [{ metin: bas }, { b64: o.b64 }, { metin: son }] } : bas + o.icerik + son;
+        return istek('POST', YUKLE + '?uploadType=multipart&' + alanlar, govde, 'multipart/related; boundary=' + sinir);
       });
     }
-    var is = o.docId
-      ? istek('PATCH', YUKLE + '/' + o.docId + '?uploadType=media&fields=id,webViewLink,modifiedTime,name,trashed', belge(o.html), 'text/html; charset=UTF-8')
-        .then(function (r) {
-          if (r.trashed) return yeni();
-          if (r.name === ad) return r;
-          return istek('PATCH', API + 'files/' + o.docId + '?fields=id,webViewLink,modifiedTime,name', JSON.stringify({ name: ad }), 'application/json');
-        }, function (e) { if (e.kod === 'yok') return yeni(); throw e; })
-      : yeni();
-    return is.then(function (r) { return { id: r.id, link: r.webViewLink || ('https://docs.google.com/document/d/' + r.id + '/edit'), ad: r.name || ad, zaman: r.modifiedTime || new Date().toISOString() }; });
+    if (!o.id) return yeni();
+    return istek('PATCH', YUKLE + '/' + o.id + '?uploadType=media&' + alanlar, o.b64 ? { parcalar: [{ b64: o.b64 }] } : o.icerik, o.icerikMime)
+      .then(function (r) {
+        if (r.trashed) return yeni();
+        if (r.name === o.ad) return r;
+        return istek('PATCH', API + 'files/' + o.id + '?' + alanlar, JSON.stringify({ name: o.ad }), 'application/json');
+      }, function (e) { if (e.kod === 'yok') return yeni(); throw e; });
+  }
+  /**
+   * Notu Google Doküman olarak yazar. Fotoğraflı notlar Word (.docx) olarak gönderilir ve Google onu Doküman'a
+   * çevirir: fotoğraflar belgenin içinde kalır, ayrıca paylaşılmaz. Fotoğrafsız notlar HTML olarak gider.
+   * o: { docId, baslik, ek, tarih, html } ya da { ..., b64 }
+   */
+  function notYaz(o) {
+    var ad = dosyaAdi(o.baslik, o.tarih, o.ek);
+    return belgeYaz({ id: o.docId, ad: ad, tarih: o.tarih, hedefMime: DOC,
+      icerikMime: o.b64 ? DOCX : 'text/html; charset=UTF-8', b64: o.b64, icerik: o.b64 ? null : belge(o.html) })
+      .then(function (r) { return { id: r.id, link: r.webViewLink || ('https://docs.google.com/document/d/' + r.id + '/edit'), ad: r.name || ad, zaman: r.modifiedTime || new Date().toISOString(), yol: yol(o.tarih) }; });
+  }
+  /** Word dosyası (.docx) olarak Drive'a kaydeder (Doküman'a çevirmeden). o: { id, baslik, ek, tarih, b64 } */
+  function wordYaz(o) {
+    var ad = dosyaAdi(o.baslik, o.tarih, o.ek) + '.docx';
+    return belgeYaz({ id: o.id, ad: ad, tarih: o.tarih, icerikMime: DOCX, b64: o.b64 })
+      .then(function (r) { return { id: r.id, link: r.webViewLink || ('https://drive.google.com/file/d/' + r.id + '/view'), ad: r.name || ad, yol: yol(o.tarih) }; });
+  }
+  /** Dosyanın Drive'daki yeri (gösterim için): [kök, yıl, ay, gün] */
+  function yol(tarih) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(tarih || '') || [];
+    return [ayar().kokAd, m[1], AYLAR[Number(m[2]) - 1], m[3]].filter(Boolean);
   }
 
   /** Doküman Drive'da en son ne zaman değişti (Google Docs'ta elle düzenlenmiş olabilir). */
@@ -251,6 +279,6 @@ var Drive = (function () {
   }
   function kokLinki() { var a = ayar(); return a.kokId ? 'https://drive.google.com/drive/folders/' + a.kokId : 'https://drive.google.com/'; }
 
-  return { kur: kur, destek: destek, ayar: ayar, yolKlasoru: yolKlasoru, dosyaYukle: dosyaYukle, fotoYukle: fotoYukle, fotoAdresi: fotoAdresi, dosyaSil: dosyaSil, baglan: baglan, kopar: kopar, notYaz: notYaz, notOku: notOku, bilgi: bilgi,
+  return { kur: kur, destek: destek, ayar: ayar, yol: yol, wordYaz: wordYaz, yolKlasoru: yolKlasoru, dosyaYukle: dosyaYukle, fotoYukle: fotoYukle, fotoAdresi: fotoAdresi, dosyaSil: dosyaSil, baglan: baglan, kopar: kopar, notYaz: notYaz, notOku: notOku, bilgi: bilgi,
     kokAdiDegistir: kokAdiDegistir, kokLinki: kokLinki, sadeHtml: sadeHtml, dosyaAdi: dosyaAdi, VARSAYILAN_KOK: VARSAYILAN_KOK };
 })();

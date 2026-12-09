@@ -455,6 +455,8 @@
     ekle: function (anahtar) {
       var q = this.kuyruk(); q[anahtar] = 1; P.yaz(K('dockuyruk'), q);
       Editor.esitlemeDurumu(anahtar, 'doc-bekliyor');
+      var dd = docDurumlari[anahtar];
+      if (!dd || dd.durum !== 'gidiyor') docDurumYaz(anahtar, 'bekliyor');
       this.planla(4000);
     },
     planla: function (ms) {
@@ -473,19 +475,17 @@
       this.gidiyor = true;
       var giden = k.html;
       docDurumYaz(anahtar, 'gidiyor');
-      fotolariHazirla(anahtar, k).then(function (h) {
-        return Drive.notYaz({ docId: k.doc && k.doc.id, baslik: k.baslik, ek: CIHAZ === 'telefon' ? 'Telefon' : 'Bilgisayar', tarih: k.tarih || bugun(), html: h.html })
-          .then(function (r) { r.fotoEksik = h.eksik; r.foto = h.sayi; return r; });
-      }).then(function (r) {
+      notuDokumanaYaz(k).then(function (r) {
         self.gidiyor = false;
-        docDurumYaz(anahtar, r.fotoEksik ? 'foto-izin' : 'tamam', { foto: r.foto, eksik: r.fotoEksik });
+        var durumBilgi = { foto: r.foto, eksik: r.fotoEksik, zaman: Date.parse(r.zaman) || Date.now() };
         var k2 = docDuzelt(P.al(anahtar));
-        if (!k2) { bitir(); return; }
+        if (!k2) { docDurumYaz(anahtar, r.fotoEksik ? 'foto-hata' : 'tamam', durumBilgi); bitir(); return; }
         var eski = k2.doc || {};
         k2.doc = { id: r.id, link: r.link, ad: r.ad, zaman: r.zaman };
         k2.doclar = k2.doclar || {}; k2.doclar[CIHAZ] = { id: r.id, link: r.link };
         P.yaz(anahtar, k2);
         if (eski.id !== r.id || eski.link !== r.link || !eski.excelde) { k2.doc.excelde = 1; P.yaz(anahtar, k2); Esitle.ekle(anahtar, k2); }
+        docDurumYaz(anahtar, r.fotoEksik ? 'foto-hata' : 'tamam', durumBilgi);   // kayıt yazıldıktan sonra: "Aç" düğmesi linki görsün
         if (k2.html === giden) bitir(); else self.planla(1500);
         Editor.esitlemeDurumu(anahtar, 'doc-tamam');
         if (window.__docLinkGeldi) window.__docLinkGeldi(anahtar);
@@ -504,29 +504,24 @@
     docDurumlari[anahtar] = Object.assign({ durum: durum, zaman: Date.now() }, ek || {});
     if (window.__docDurum) window.__docDurum(anahtar);
   }
-  /** Not fotoğrafları: Google Docs metnin içindeki fotoğrafı almaz; önce Drive'a yüklenir, Doküman'da oradan görünür. */
-  function izIsareti(t) { var h = 0x811c9dc5; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36) + t.length.toString(36); }
-  function fotolariHazirla(anahtar, k) {
-    var srcler = [];
-    String(k.html || '').replace(/src="(data:image\/[^"]+)"/g, function (_, s2) { if (srcler.indexOf(s2) < 0) srcler.push(s2); return ''; });
-    if (!srcler.length) return Promise.resolve({ html: k.html, sayi: 0, eksik: 0 });
-    if (!Drive.ayar().fotoIzin) return Promise.resolve({ html: String(k.html).replace(/<img[^>]*src="data:image[^"]*"[^>]*>/g, ''), sayi: 0, eksik: srcler.length });
-    var harita = Object.assign({}, (P.al(anahtar) || k).fotolar || {}), i = 0;
-    function sonraki() {
-      if (i >= srcler.length) return Promise.resolve();
-      var src = srcler[i], iz = izIsareti(src);
-      docDurumYaz(anahtar, 'gidiyor', { foto: i + 1, toplam: srcler.length });
-      i++;
-      if (harita[iz]) return sonraki();
-      return Drive.fotoYukle(src, k.tarih || bugun(), (k.baslik || 'Not').slice(0, 60) + ' - foto ' + i).then(function (id) {
-        harita[iz] = id;
-        var m = P.al(anahtar); if (m) { m.fotolar = Object.assign(m.fotolar || {}, harita); P.yaz(anahtar, m); }
-        return sonraki();
-      });
-    }
-    return sonraki().then(function () {
-      var html = String(k.html).replace(/src="(data:image\/[^"]+)"/g, function (_, s2) { return 'src="' + Drive.fotoAdresi(harita[izIsareti(s2)]) + '"'; });
-      return { html: html, sayi: srcler.length, eksik: 0 };
+  /**
+   * Notu Google Doküman'a yazar. Fotoğraflı not Word (.docx) olarak gönderilir; Google onu Doküman'a çevirir,
+   * böylece fotoğraflar belgenin içinde kalır (ayrıca paylaşılmaz). Olmazsa yazı fotoğrafsız gönderilir.
+   */
+  function fotoSayisi(html) { return (String(html || '').match(/<img[^>]+src="data:image\/(png|jpe?g);base64,/gi) || []).length; }
+  function fotosuz(html) { return String(html || '').replace(/<img[^>]*src="data:image[^"]*"[^>]*>/g, ''); }
+  function cihazEki() { return CIHAZ === 'telefon' ? 'Telefon' : 'Bilgisayar'; }
+  function notuDokumanaYaz(k) {
+    var o = { docId: k.doc && k.doc.id, baslik: k.baslik, ek: cihazEki(), tarih: k.tarih || bugun() };
+    var foto = fotoSayisi(k.html);
+    if (!foto) return Drive.notYaz(Object.assign({ html: k.html }, o));
+    var b64 = null;
+    try { b64 = Docx.olustur({ baslik: '', bolumler: [{ baslik: '', html: k.html }] }); } catch (e) { b64 = null; }
+    var fotosuzGonder = function () { return Drive.notYaz(Object.assign({ html: fotosuz(k.html) }, o)).then(function (r) { r.fotoEksik = foto; return r; }); };
+    if (!b64) return fotosuzGonder();
+    return Drive.notYaz(Object.assign({ b64: b64 }, o)).then(function (r) { r.foto = foto; return r; }, function (e) {
+      if (e && (e.kod === 'ag' || e.kod === 'izin' || e.kod === 'izin_gerek')) throw e;
+      return fotosuzGonder();
     });
   }
   /** Docs'tan geri alınan notta fotoğraf sayısı aynıysa cihazdaki fotoğraflar kullanılır (internetsiz de görünsün). */
@@ -541,31 +536,53 @@
     });
     return d1.innerHTML;
   }
-  /** Not sayfasında Doküman durumu: Gönder düğmesi ve ✅ onay. */
+  /** Not sayfasındaki Google Drive paneli: büyük "Kaydet" düğmesi, ne olduğu, Drive'daki yeri ve "Aç". */
   function docGonderDugmesi(anahtar) {
+    var kutu = el('div', 'drive-panel');
+    var satir = el('div', 'drive-satir');
     var b = el('button', 'doc-gonder'); b.type = 'button';
+    var ac = el('button', 'dugme cizgi kucuk drive-ac', '📂 Aç'); ac.type = 'button';
+    satir.appendChild(b); satir.appendChild(ac);
+    var durum = el('div', 'drive-durum');
+    var yer = el('small', 'soluk drive-yer');
+    kutu.appendChild(satir); kutu.appendChild(durum); kutu.appendChild(yer);
     function yaz() {
       var m = P.al(anahtar) || {};
-      b.hidden = m.hedef !== 'doc';
+      kutu.hidden = m.hedef !== 'doc';
       var d = docDurumlari[anahtar] || (m.doc ? { durum: DocEsitle.kuyruk()[anahtar] ? 'bekliyor' : 'tamam', zaman: Date.parse(m.doc.zaman || 0) } : { durum: 'yeni' });
-      var saat = d.zaman ? new Date(d.zaman) : null, ss = saat ? ' · ' + iki(saat.getHours()) + ':' + iki(saat.getMinutes()) : '';
-      var metin = {
-        yeni: '📤 Doküman\'a gönder', bekliyor: '📤 Doküman\'a gönder',
-        gidiyor: '⏳ Gönderiliyor…' + (d.toplam ? ' 📷 ' + d.foto + '/' + d.toplam : ''),
-        tamam: '✅ Doküman güncel' + ss + (d.foto ? ' · 📷 ' + d.foto : ''),
-        'foto-izin': '📷 Fotoğrafları da gönder (' + (d.eksik || '') + ')',
-        hata: '⚠️ Gönderilemedi' + (d.mesaj ? ' (' + d.mesaj + ')' : '') + ' · Tekrar dene',
-        izin: '⚠️ Google izni gerekli · Bağla', 'bagli-degil': '⚠️ Google Drive bağlı değil · Bağla',
-      }[d.durum] || '📤 Doküman\'a gönder';
-      b.textContent = metin;
+      var saat = d.zaman ? new Date(d.zaman) : null, ss = saat ? iki(saat.getHours()) + ':' + iki(saat.getMinutes()) : '';
+      var foto = fotoSayisi(m.html);
+      b.textContent = {
+        yeni: '📤 Google Drive\'a kaydet', bekliyor: '📤 Google Drive\'a kaydet', gidiyor: '⏳ Kaydediliyor…',
+        tamam: '✅ Drive\'a kaydedildi', 'foto-hata': '🔁 Fotoğraflarla tekrar dene', hata: '🔁 Tekrar dene',
+        izin: '🔗 Google\'a izin ver', 'bagli-degil': '🔗 Google Drive\'ı bağla',
+      }[d.durum] || '📤 Google Drive\'a kaydet';
+      durum.textContent = {
+        yeni: 'Henüz Drive\'a kaydedilmedi. Düğmeye basın; yazmaya devam ederseniz birkaç saniyede kendiliğinden de kaydedilir.',
+        bekliyor: '✏️ Son yazdıklarınız birkaç saniye içinde Drive\'a kaydedilecek' + (foto ? ' (📷 ' + foto + ' fotoğrafla birlikte)' : '') + '.',
+        gidiyor: 'Google Drive\'a gönderiliyor' + (foto ? ', 📷 ' + foto + ' fotoğraf da belgenin içinde gidiyor' : '') + '…',
+        tamam: (ss ? 'Saat ' + ss + '\'de kaydedildi' : 'Kaydedildi') + (d.foto ? ' · 📷 ' + d.foto + ' fotoğraf belgenin içinde' : '') + '. Yazdıkça kendiliğinden güncellenir.',
+        'foto-hata': '⚠️ Yazı kaydedildi ama ' + (d.eksik || '') + ' fotoğraf gönderilemedi. Düğmeye basıp tekrar deneyin.',
+        hata: '⚠️ Kaydedilemedi' + (d.mesaj ? ' (' + d.mesaj + ')' : '') + '. Notunuz bu cihazda güvende; internet gelince kendiliğinden yeniden denenir.',
+        izin: '⚠️ Google izni gerekiyor. Düğmeye basıp izin verin.',
+        'bagli-degil': '⚠️ Google Drive bağlı değil. Not şimdilik bu cihazda saklanıyor.',
+      }[d.durum] || '';
       b.className = 'doc-gonder ' + d.durum;
+      b.disabled = d.durum === 'gidiyor';
+      ac.hidden = !(m.doc && m.doc.link);
+      yer.textContent = '📁 Drive\'daki yeri: ' + Drive.yol(m.tarih || bugun()).join(' › ');
     }
     b.addEventListener('click', function () {
       var d = docDurumlari[anahtar] || {};
       if (d.durum === 'gidiyor') return;
-      if (d.durum === 'izin' || d.durum === 'bagli-degil') { driveBaglan().then(function (ok) { if (ok) gonder(); }); return; }
-      if (d.durum === 'foto-izin' && !Drive.ayar().fotoIzin) { fotoIzniSor(gonder); return; }
+      if (!driveBagli() || d.durum === 'izin' || d.durum === 'bagli-degil') { driveBaglan().then(function (ok) { if (ok) gonder(); }); return; }
       gonder();
+    });
+    ac.addEventListener('click', function () {
+      if (aktifEditor) aktifEditor.kaydet();
+      var m = P.al(anahtar);
+      if (DocEsitle.kuyruk()[anahtar]) { DocEsitle.planla(0); tost('Son yazdıklarınız Drive\'a gönderiliyor…'); }
+      if (m && m.doc && m.doc.link) P.disAc(m.doc.link);
     });
     function gonder() {
       if (aktifEditor) aktifEditor.kaydet();
@@ -573,16 +590,44 @@
     }
     window.__docDurum = function (a) { if (a === anahtar) yaz(); };
     yaz();
-    return { el: b, yaz: yaz };
+    return { el: kutu, yaz: yaz };
   }
-  function fotoIzniSor(sonra) {
-    var ic = el('div', 'alanlar');
-    ic.appendChild(el('p', '', 'Google Docs, notun içine gömülü fotoğrafları kabul etmiyor. Fotoğraflar önce Drive\'ınızda o günün klasöründeki "Fotoğraflar" klasörüne yüklenir, Doküman onları oradan gösterir.'));
-    ic.appendChild(el('p', 'soluk', 'Docs\'un fotoğrafı okuyabilmesi için bu fotoğraflar "bağlantıya sahip olan herkes görüntüleyebilir" yapılır. Bağlantı kimseyle paylaşılmaz ve tahmin edilemez; yine de özel fotoğraflar için bunu bilmenizi isteriz.'));
-    UI.pencere('📷 Fotoğrafları Doküman\'a gönder', ic, [{ metin: 'Vazgeç' }, { metin: 'Tamam, gönder', sinif: 'ana', tik: function () {
-      var a = Drive.ayar(); a.fotoIzin = true; P.yaz(K('drive'), a);
-      sonra();
-    } }]);
+  /** Notu Word dosyası (.docx) olarak Google Drive'a kaydeder; aynı not tekrar kaydedilince aynı dosya güncellenir. */
+  function driveyeWord(o) {
+    if (!Drive.destek()) { tost('Bu cihazda Google Drive kullanılamıyor.'); return; }
+    var hazir = driveBagli() ? Promise.resolve(true) : UI.onay('Word dosyasını Google Drive\'ınıza kaydetmek için Drive\'ı bağlamanız gerekiyor. Şimdi bağlansın mı?', 'Bağla', 'Vazgeç')
+      .then(function (e) { return e ? driveBaglan() : false; });
+    hazir.then(function (ok) {
+      if (!ok) return;
+      var b64;
+      try { b64 = Docx.olustur(o.belge); } catch (e) { tost('Word dosyası hazırlanamadı.'); return; }
+      var ak = K('w:' + String(o.anahtar).replace(/^u:[^:]*:/, ''));
+      var once = P.al(ak) || {};
+      tost('⏳ Word dosyası Google Drive\'a kaydediliyor…', 8000);
+      Drive.wordYaz({ id: once.id, baslik: o.baslik, tarih: o.tarih, ek: cihazEki(), b64: b64 }).then(function (r) {
+        P.yaz(ak, { id: r.id, link: r.link, zaman: Date.now() });
+        var ic = el('div', 'alanlar');
+        ic.appendChild(el('p', '', '✅ Word dosyası Google Drive\'ınıza kaydedildi' + (once.id ? ' (aynı dosya güncellendi)' : '') + '.'));
+        ic.appendChild(el('p', 'soluk', '📁 ' + r.yol.join(' › ')));
+        ic.appendChild(el('p', 'soluk', '📝 ' + r.ad));
+        UI.pencere('📤 Drive\'a kaydedildi', ic, [{ metin: 'Tamam' }, { metin: '📂 Aç', sinif: 'ana', tik: function () { P.disAc(r.link); } }]);
+      }, function (e) {
+        if (e && (e.kod === 'izin' || e.kod === 'izin_gerek')) { tost('Google izni gerekiyor; Profilim\'den Drive\'ı yeniden bağlayın.'); return; }
+        tost(e && e.kod === 'ag' ? '📴 İnternet yok; bağlanınca tekrar deneyin.' : 'Drive\'a kaydedilemedi. Biraz sonra tekrar deneyin.', 4000);
+      });
+    });
+  }
+  /** Word seçenekleri: Google Drive'a kaydet ya da bu cihaza indir. */
+  function wordSecenekleri(o) {
+    var l = el('div', 'secim-listesi'), kapat;
+    function sec(yazi, alt, tik) {
+      var b = el('button', ''); b.type = 'button';
+      b.appendChild(el('b', '', yazi)); if (alt) b.appendChild(el('small', 'soluk', alt));
+      b.addEventListener('click', function () { kapat(); tik(); }); l.appendChild(b);
+    }
+    if (Drive.destek()) sec('📤 Google Drive\'a kaydet', 'Word dosyası, notlarınızın gün klasörüne gider', function () { driveyeWord(o); });
+    sec('⬇️ Bu cihaza indir', P.tur === 'pc' ? 'Bilgisayarda bir klasöre kaydedersiniz' : 'Telefonun İndirilenler klasörüne', function () { Editor.wordeAktar(o.indirAdi, o.belge); });
+    kapat = UI.pencere('📝 Word dosyası', l, [{ metin: 'Vazgeç' }]);
   }
   // Gemini ile dikte: Excel "Ayarlar"da izin verilen kişide bilgisayar uygulaması sesi Gemini'ye yazdırır
   Editor.dikteEk = function () {
@@ -874,9 +919,10 @@
       nk.appendChild(el('div', 'not-onizleme', dolu ? (Editor.duzMetin(kay.html, 300) || '📄 Not Google Doküman\'da') : 'Bu eğitim için henüz not almadınız. Eğitim sırasında yazabilirsiniz' + (P.tur === 'android' ? '.' : '; "Dikte" ile konuşmacıyı yazıya da döktürebilirsiniz.')));
       var ds = el('div', 'eylemler'); ds.style.justifyContent = 'flex-start';
       ds.appendChild(UI.dugme(dolu ? 'Notu aç' : 'Not al', 'ana', function () { egitimNotuAc(o); }));
-      if (dolu) ds.appendChild(UI.dugme('Word\'e kaydet', 'cizgi', function () {
+      if (dolu && !Editor.bosMu(kay.html)) ds.appendChild(UI.dugme('📝 Word', 'cizgi', function () {
         var r = P.al(egitimNotAnahtari(o));
-        Editor.wordeAktar('Eğitim notu - ' + o.title + ' - ' + kisaTarih(o.tarih), { baslik: r.baslik, bolumler: [{ baslik: r.baslik, alt: r.alt, html: r.html }] });
+        wordSecenekleri({ anahtar: egitimNotAnahtari(o), baslik: o.title, tarih: o.tarih, indirAdi: 'Eğitim notu - ' + o.title + ' - ' + kisaTarih(o.tarih),
+          belge: { baslik: r.baslik, bolumler: [{ baslik: r.baslik, alt: r.alt, html: r.html }] } });
       }));
       docDuzelt(kay);
       if (kay && kay.doclar) Object.keys(CIHAZ_AD).forEach(function (c) {
@@ -977,7 +1023,16 @@
         var l = el('div', 'secim-listesi');
         var kapat;
         function sec(yazi, tik) { var b = el('button', '', yazi); b.type = 'button'; b.addEventListener('click', function () { kapat(); tik(); }); l.appendChild(b); }
-        sec('📝 Word dosyası (.docx)', function () { aktifEditor.word(); });
+        var r0 = Editor.kayitAl(p.anahtar, v);
+        var wBelge = { baslik: r0.baslik || v.baslik || '', bolumler: [{ baslik: r0.baslik || v.baslik || '', alt: r0.alt || v.alt || '', html: r0.html }] };
+        if (Drive.destek()) sec('📤 Google Drive\'a Word dosyası olarak kaydet', function () {
+          aktifEditor.kaydet();
+          var r1 = Editor.kayitAl(p.anahtar, v);
+          if (Editor.bosMu(r1.html)) { tost('Kaydedilecek not yok.'); return; }
+          wBelge.bolumler[0].html = r1.html;
+          driveyeWord({ anahtar: p.anahtar, belge: wBelge, baslik: v.tur === 'gunluk' ? 'Günlük' : (v.baslik || 'Not'), tarih: r1.tarih || v.tarih || bugun() });
+        });
+        sec('⬇️ Bu cihaza Word dosyası indir (.docx)', function () { aktifEditor.word(); });
         if (P.tur === 'android') sec('🖨 Yazdır ya da PDF olarak kaydet', function () { aktifEditor.yazdir(false); });
         else { sec('📄 PDF olarak kaydet', function () { aktifEditor.yazdir(true); }); sec('🖨 Yazdır', function () { aktifEditor.yazdir(false); }); }
         sec('📃 Sayfa görünümü: aç / kapat', function () { var a = aktifEditor.sayfa(); tost(a ? 'Sayfa görünümü açık 📃' : 'Sayfa görünümü kapalı'); });
@@ -1009,11 +1064,12 @@
     },
   };
 
-  /** Notun nereye kaydedileceği: Excel (kısa notlar) ya da Google Doküman (kişinin Drive'ı). */
+  /** Notun nereye kaydedileceği: uygulamanın bulutu ya da kişinin kendi Google Drive'ı (Google Doküman). */
   function kayitYeriSecici(anahtar, varsayilan) {
     var kutu = el('div', 'kayit-yeri');
-    kutu.appendChild(el('span', 'soluk', 'Kayıt yeri:'));
+    kutu.appendChild(el('div', 'ky-baslik', '💾 Bu not nereye kaydedilsin?'));
     var sec = el('div', 'secenek kucuk-secenek');
+    var bilgi = el('small', 'soluk ky-bilgi');
     function hedef() {
       var m = P.al(anahtar);
       if (m && m.hedef) return m.hedef;
@@ -1022,16 +1078,19 @@
     function ciz2() {
       sec.textContent = '';
       var h = hedef();
-      [['excel', '☁️ Bulut'], ['doc', '📄 Google Doküman']].forEach(function (x) {
+      [['excel', '☁️ Uygulamada'], ['doc', '📁 Google Drive\'ımda']].forEach(function (x) {
         var b = el('button', h === x[0] ? 'secili' : '', x[1]); b.type = 'button';
         b.addEventListener('click', function () { degistir(x[0]); });
         sec.appendChild(b);
       });
+      bilgi.textContent = h === 'doc'
+        ? 'Not, kendi Google Drive\'ınızda Google Doküman (Word gibi bir belge) olarak durur. Fotoğraflar da belgenin içine gider.'
+        : 'Not uygulamanın bulutunda saklanır. Kendi Google Drive\'ınıza belge olarak kaydetmek için "Google Drive\'ımda"yı seçin.';
     }
     function degistir(yeni) {
       if (yeni === hedef() && P.al(anahtar)) return;
       if (yeni === 'doc' && !driveBagli()) {
-        UI.onay('Notu Google Doküman olarak kaydetmek için Google Drive\'ınızı bağlamanız gerekiyor. Şimdi bağlansın mı?', 'Bağla', 'Vazgeç').then(function (e) {
+        UI.onay('Notu kendi Google Drive\'ınıza kaydetmek için Drive\'ı bir kez bağlamanız gerekiyor. Şimdi bağlansın mı?', 'Bağla', 'Vazgeç').then(function (e) {
           if (!e) return;
           driveBaglan().then(function (ok) { if (ok) degistir('doc'); else ciz2(); });
         });
@@ -1043,16 +1102,18 @@
       if (yeni === 'excel' && m.doc) m.doc.excelde = 0;
       if (Editor.bosMu(m.html) && !m.doc) {                    // henüz yazılmamış not: yalnızca tercihi hatırla
         P.yaz(anahtar, m); ciz2();
-        tost(yeni === 'doc' ? 'Yazdıklarınız Google Doküman olarak kaydedilecek 📄' : 'Yazdıklarınız buluta kaydedilecek ☁️');
+        tost(yeni === 'doc' ? 'Yazdıklarınız Google Drive\'ınıza kaydedilecek 📁' : 'Yazdıklarınız uygulamada saklanacak ☁️');
         return;
       }
       P.yaz(anahtar, m);
       Editor.onKayit(anahtar, m);
+      if (yeni === 'doc') DocEsitle.planla(0);
       ciz2();
-      tost(yeni === 'doc' ? 'Not Google Doküman\'a aktarılıyor 📄' : 'Not bundan sonra buluta kaydedilecek ☁️');
+      tost(yeni === 'doc' ? 'Not Google Drive\'ınıza kaydediliyor 📁' : 'Not bundan sonra uygulamada saklanacak ☁️');
     }
     ciz2();
     kutu.appendChild(sec);
+    kutu.appendChild(bilgi);
     var gd = docGonderDugmesi(anahtar);
     kutu.appendChild(gd.el);
     var eskiCiz = ciz2;
@@ -1346,7 +1407,7 @@
   }
 
   /** Güncellemeden sonra bir kez: neler yeni? */
-  var YENILIK_SURUMU = 'aralik-2026-c';
+  var YENILIK_SURUMU = 'aralik-2026-d';
   function yeniliklerKarti(k) {
     if (!hesap || P.al(K('yenilik')) === YENILIK_SURUMU) return;
     var kart = el('div', 'kart yenilik');
@@ -1360,7 +1421,8 @@
      '✅ Yapılacaklar: bugünün işlerini yazın, işaretleyin, başka güne taşıyın.',
      '🐟 Balıklarım: yaşam döngüsü, haftalık hedef ve rozetler.',
      '🖼 Notlara fotoğraf; başlık, yazı tipi, sayfa görünümü, PDF ve yazdırma.',
-     '📄 Google Doküman notlarında "Gönder ✅" düğmesi; fotoğraflar da gider.',
+     '📁 Notu Google Drive\'a kaydet: not sayfasında büyük "Google Drive\'a kaydet" düğmesi; fotoğraflar belgenin içinde gider.',
+     '📝 Word düğmesi: Word dosyasını Google Drive\'a kaydedin ya da cihaza indirin.',
      '📎 Kendinize özel eğitimlere Word, PDF gibi dosyalar ekleyin.'].forEach(function (t) { ul.appendChild(el('li', '', t)); });
     kart.appendChild(ul);
     k.appendChild(kart);
@@ -2553,12 +2615,12 @@
             UI.pencere('📍 Klasörün yerini değiştir', ic, [{ metin: 'Kapat' }, { metin: 'Drive\'ı aç', sinif: 'ana', tik: function () { P.disAc('https://drive.google.com/drive/my-drive'); } }]);
           })));
           var vs = el('div', 'secenek kucuk-secenek');
-          [['excel', '☁️ Bulut'], ['doc', '📄 Google Doküman']].forEach(function (x) {
+          [['excel', '☁️ Uygulamada'], ['doc', '📁 Google Drive\'ımda']].forEach(function (x) {
             var b = el('button', (Drive.ayar().varsayilan || 'excel') === x[0] ? 'secili' : '', x[1]); b.type = 'button';
             b.addEventListener('click', function () { var a2 = Drive.ayar(); a2.varsayilan = x[0]; P.yaz(K('drive'), a2); yenidenCiz(); });
             vs.appendChild(b);
           });
-          var vsat = satir('⭐', 'Yeni notlar nereye kaydedilsin?', 'Her notta ayrıca seçebilirsiniz.');
+          var vsat = satir('⭐', 'Yeni notlar nereye kaydedilsin?', '"Google Drive\'ımda" seçilirse her not, fotoğraflarıyla birlikte Drive\'ınızda Google Doküman olarak durur. Her notta ayrıca seçebilirsiniz.');
           vsat.style.flexWrap = 'wrap'; vs.style.marginLeft = 'auto'; vsat.appendChild(vs);
           gd.appendChild(vsat);
         }

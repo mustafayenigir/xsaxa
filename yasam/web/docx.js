@@ -224,7 +224,8 @@ var Docx = (function () {
       if (belge.alt) govde += paragrafXml([{ t: belge.alt, f: { renk: '5F7066', sz: 20 } }], { sonra: 240 });
     }
     belge.bolumler.forEach(function (b, i) {
-      govde += paragrafXml([{ t: b.baslik || '', f: { b: true, sz: tekBolum ? 36 : 30, renk: '0B6B3A' } }], { sonra: 60, sayfaSonu: !tekBolum && i > 0 });
+      // başlıksız bölüm (Google Doküman'a giden not): boş başlık satırı eklenmez, gidip gelince satır birikmesin
+      if (b.baslik || !tekBolum) govde += paragrafXml([{ t: b.baslik || '', f: { b: true, sz: tekBolum ? 36 : 30, renk: '0B6B3A' } }], { sonra: 60, sayfaSonu: !tekBolum && i > 0 });
       if (b.alt) govde += paragrafXml([{ t: b.alt, f: { renk: '5F7066', sz: 20 } }], { sonra: 240 });
       paragraflar(b.html).forEach(function (p) { govde += paragrafXml(p.parca, p.oz); });
     });
