@@ -124,8 +124,8 @@ var Docx = (function () {
   function paragraflar(html) {
     var kap = document.createElement('div');
     kap.innerHTML = html || '';
-    var out = [], cur = null;
-    function yeni(oz) { cur = { parca: [], oz: oz || {} }; out.push(cur); return cur; }
+    var out = [], cur = null, alinti = 0;
+    function yeni(oz) { oz = oz || {}; if (alinti) oz.alinti = true; cur = { parca: [], oz: oz }; out.push(cur); return cur; }
     function yaz(t, f) { if (!cur) yeni(); cur.parca.push({ t: t, f: f }); }
     function gez(dugum, f, liste) {
       for (var n = dugum.firstChild; n; n = n.nextSibling) {
@@ -149,16 +149,21 @@ var Docx = (function () {
             yeni({ hiza: hz === 'sag' ? 'right' : hz === 'sol' ? 'left' : 'center' });
             cur.parca.push({ resim: { tur: m[1] === 'png' ? 'png' : 'jpeg', veri: m[2], cx: Math.round(en * 914400), cy: Math.round(en * 914400 * gh / gw) } });
             cur = null;
+          } else if (src) {
+            // fotoğrafın kendisi alınamadıysa sessizce kaybolmasın
+            yeni({ hiza: 'center' }); yaz('[📷 Bu fotoğraf eklenemedi]', { i: true, renk: '888888' }); cur = null;
           }
           continue;
         }
         var g = bicim(n, f);
         if (tag === 'ul' || tag === 'ol') { cur = null; gez(n, g, { tur: tag, no: 0 }); cur = null; continue; }
         if (BLOK[tag]) {
+          if (tag === 'blockquote') { alinti++; g.i = true; }
           yeni({ baslik: !!BASLIK[tag], hiza: hizaAl(n) });
           if (tag === 'li' && liste) { liste.no++; yaz(liste.tur === 'ol' ? liste.no + '. ' : '•  ', g); cur.oz.madde = true; }
           gez(n, g, null);
           cur = null;
+          if (tag === 'blockquote') alinti--;
           continue;
         }
         gez(n, g, liste);
@@ -203,10 +208,12 @@ var Docx = (function () {
   }
   function paragrafXml(parcalar, oz) {
     oz = oz || {};
+    // Word öğelerin sırasına dikkat eder: pageBreakBefore, pBdr, shd, spacing, ind, jc
     var pPr = '';
-    if (oz.madde) pPr += '<w:ind w:left="360"/>';
+    if (oz.sayfaSonu) pPr += '<w:pageBreakBefore/>';
+    if (oz.alinti) pPr += '<w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="0B6B3A"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="EEF6F0"/>';
     if (oz.sonra !== undefined) pPr += '<w:spacing w:after="' + oz.sonra + '"/>';
-    if (oz.sayfaSonu) pPr = '<w:pageBreakBefore/>' + pPr;
+    if (oz.madde || oz.alinti) pPr += '<w:ind w:left="' + (oz.alinti ? (oz.madde ? 640 : 280) : 360) + '"' + (oz.alinti ? ' w:right="280"' : '') + '/>';
     if (oz.hiza) pPr += '<w:jc w:val="' + oz.hiza + '"/>';
     return '<w:p>' + (pPr ? '<w:pPr>' + pPr + '</w:pPr>' : '') + parcalar.map(function (k) { return k.resim ? resimXml(k.resim) : kosu(k.t, k.f); }).join('') + '</w:p>';
   }

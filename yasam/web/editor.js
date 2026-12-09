@@ -85,6 +85,54 @@ var Editor = (function () {
     });
   }
 
+  /**
+   * Nottaki resim, nota gömülü değilse (web sayfasından ya da Word'den yapıştırılınca yalnızca adresi gelir)
+   * resmin kendisini alıp gömer; böylece Drive'a, Word'e ve buluta fotoğrafın kendisi gider.
+   * Sırayla: bilgisayar uygulamasının köprüsü (dosya ve web adresi), sonra doğrudan okuma.
+   */
+  function gomuluMu(src) { return /^data:image\/(png|jpe?g);base64,/.test(src || ''); }
+  function resmiGom(src, enCok) {
+    if (!src || gomuluMu(src)) return Promise.resolve(null);
+    function blobdan(b) {
+      if (!b || !b.size) throw new Error('bos');
+      if (!/^image\//.test(b.type)) b = new Blob([b], { type: 'image/jpeg' });
+      return resimHazirla(b, enCok || 1600);
+    }
+    function dogrudan() { return fetch(src).then(function (r) { if (!r.ok) throw new Error('yok'); return r.blob(); }).then(blobdan); }
+    var kopru = (P.resimGetir && /^(https?|file):/i.test(src))
+      ? P.resimGetir(src).then(function (r) {
+        if (!r || !r.ok || !r.b64) throw new Error('yok');
+        return fetch('data:' + (r.mime || 'image/jpeg') + ';base64,' + r.b64).then(function (x) { return x.blob(); }).then(blobdan);
+      })
+      : Promise.reject(new Error('kopru yok'));
+    return kopru.catch(dogrudan).catch(function () { return null; });
+  }
+  /** html'deki gömülü olmayan resimleri gömer → { html, gomulen, kalan, toplam } */
+  function resimleriGom(html, enCok) {
+    var d = el('div'); d.innerHTML = html || '';
+    var l = [].slice.call(d.querySelectorAll('img'));
+    var bekleyen = l.filter(function (im) { return !gomuluMu(im.getAttribute('src')); });
+    if (!bekleyen.length) return Promise.resolve({ html: html, gomulen: 0, kalan: 0, toplam: l.length });
+    var gomulen = 0;
+    return bekleyen.reduce(function (zincir, im) {
+      return zincir.then(function () {
+        return resmiGom(im.getAttribute('src'), enCok).then(function (r) {
+          if (!r) return;
+          resmeYaz(im, r); gomulen++;
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      return { html: gomulen ? d.innerHTML : html, gomulen: gomulen, kalan: bekleyen.length - gomulen, toplam: l.length };
+    });
+  }
+  function resmeYaz(im, r) {
+    im.setAttribute('src', r.src);
+    im.setAttribute('data-w', r.w); im.setAttribute('data-h', r.h);
+    if (!im.getAttribute('data-hiza')) im.setAttribute('data-hiza', 'orta');
+    if (!im.style.width) im.style.width = (r.w >= r.h ? 100 : 60) + '%';
+    im.removeAttribute('width'); im.removeAttribute('height'); im.style.height = '';
+  }
+
   // ------------------------------------------------------------- yazdır / PDF
   var YAZI_TIPLERI = [['Varsayılan', ''], ['Arial', 'Arial, Helvetica, sans-serif'], ['Calibri', 'Calibri, Carlito, sans-serif'], ['Times New Roman', '"Times New Roman", Times, serif'],
     ['Georgia', 'Georgia, serif'], ['Verdana', 'Verdana, sans-serif'], ['Courier New', '"Courier New", monospace'], ['Comic Sans', '"Comic Sans MS", "Comic Neue", cursive']];
@@ -96,6 +144,7 @@ var Editor = (function () {
       'h1.ust{font-size:20pt;color:#0B6B3A;margin:0 0 2pt}.alt{color:#5F7066;font-size:10pt;margin:0 0 14pt}' +
       'h1{font-size:20pt}h2{font-size:16pt}h3{font-size:13.5pt}p{margin:0 0 6pt}img{max-width:100%;height:auto}' +
       'img[data-hiza="orta"]{display:block;margin:6pt auto}img[data-hiza="sol"]{float:left;margin:0 10pt 6pt 0}img[data-hiza="sag"]{float:right;margin:0 0 6pt 10pt}' +
+      'blockquote{margin:6pt 0;padding:4pt 10pt;border-left:3pt solid #0B6B3A;background:#EEF6F0;font-style:italic}' +
       '</style></head><body><h1 class="ust">' + kacis(k.baslik || '') + '</h1>' + (k.alt ? '<p class="alt">' + kacis(k.alt) + '</p>' : '') + (k.html || '') + '</body></html>';
   }
   function yazdir(k, pdf) {
@@ -203,7 +252,13 @@ var Editor = (function () {
     var bilgi = el('div', 'ed-bilgi');
     var durumYazi = el('span', '', '');
     var sayac = el('span', '', '');
-    bilgi.appendChild(durumYazi); bilgi.appendChild(sayac);
+    bilgi.appendChild(durumYazi);
+    if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+      var carkIpucu = el('span', 'ed-cark-ipucu', '🖱 Orta tuş: hızlı biçim');
+      carkIpucu.title = 'Yazıyı seçip farenin orta tuşuna (tekerleğe) basın: vurgu, altını/üstünü çiz, alıntı… Basılı tutup bir yöne sürükleyip bırakabilirsiniz.';
+      bilgi.appendChild(carkIpucu);
+    }
+    bilgi.appendChild(sayac);
     var alan = el('div', 'ed-alan');
     alan.contentEditable = 'true';
     alan.setAttribute('data-ipucu', o.ipucu || 'Yazmaya başlayın…');
@@ -275,6 +330,13 @@ var Editor = (function () {
       document.execCommand(ad, false, deger === undefined ? null : deger);
       kaydetSonra(); durumlariGuncelle();
     }
+    /** Alıntı: seçili paragraf alıntı kutusuna girer; zaten alıntıysa normal yazıya döner. */
+    function alintiYap() {
+      secimiGeriYukle();
+      var s = window.getSelection(), n = s.rangeCount ? s.getRangeAt(0).startContainer : null;
+      while (n && n !== alan && !(n.nodeType === 1 && n.tagName === 'BLOCKQUOTE')) n = n.parentNode;
+      komut('formatBlock', n && n !== alan ? 'p' : 'blockquote');
+    }
     function durumlariGuncelle() {
       [['kalin', 'bold'], ['italik', 'italic'], ['alti', 'underline'], ['ustu', 'strikeThrough']].forEach(function (x) {
         var a = false;
@@ -282,6 +344,127 @@ var Editor = (function () {
         if (dugmeler[x[0]]) dugmeler[x[0]].classList.toggle('acik', a && document.activeElement === alan);
       });
     }
+
+    // --- hızlı biçim çarkı: farenin orta tuşuna basınca imlecin etrafında açılır (SolidWorks'teki fare hareketleri gibi).
+    // Ya basılı tutup bir yöne sürükleyip bırakın, ya da bir kez tıklayıp yönü seçip tıklayın.
+    var CARK = [
+      ['🖍', 'Vurgula', function () { renkUygula('hiliteColor', 'background-color', sonVurgu); }],
+      ['<b>K</b>', 'Kalın', function () { komut('bold'); }],
+      ['<u>A</u>', 'Altını çiz', function () { komut('underline'); }],
+      ['<s>abc</s>', 'Üstünü çiz', function () { komut('strikeThrough'); }],
+      ['<span style="font-family:Georgia,serif">❝</span>', 'Alıntı', alintiYap],
+      ['<span class="cark-renk">A</span>', 'Renkli yazı', function () { renkUygula('foreColor', 'color', sonYazi); }],
+      ['<i style="font-family:Georgia,serif">T</i>', 'İtalik', function () { komut('italic'); }],
+      ['T<sub>×</sub>', 'Biçimi temizle', function () { komut('removeFormat'); renkUygula('hiliteColor', 'background-color', ''); }],
+    ];
+    var CARK_R = 88, cark = el('div', 'cark'), carkIz = el('div', 'cark-iz'), carkOrta = el('div', 'cark-orta');
+    var carkDilim = [], carkAcik = false, carkSec = -1, carkM = null, carkBasili = false, carkSecim = null;
+    cark.hidden = true;
+    cark.appendChild(carkIz); cark.appendChild(carkOrta);
+    CARK.forEach(function (x, i) {
+      var a = i / CARK.length * Math.PI * 2 - Math.PI / 2;
+      var b = el('button', 'cark-dilim'); b.type = 'button';
+      b.innerHTML = '<span class="cark-ikon">' + x[0] + '</span>';
+      b.appendChild(el('small', '', x[1]));
+      b.style.left = Math.round(Math.cos(a) * CARK_R) + 'px'; b.style.top = Math.round(Math.sin(a) * CARK_R) + 'px';
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); e.stopPropagation(); });
+      b.addEventListener('click', function (e) { e.preventDefault(); carkUygula(i); });
+      b.addEventListener('mouseenter', function () { carkIsaretle(i); });
+      cark.appendChild(b); carkDilim.push(b);
+    });
+    document.body.appendChild(cark);
+    function carkIsaretle(i) {
+      carkSec = i;
+      carkDilim.forEach(function (b, j) { b.classList.toggle('secili', j === i); });
+      carkOrta.textContent = i >= 0 ? CARK[i][1] : 'Vazgeç';
+    }
+    function carkAc(x, y) {
+      var kenar = CARK_R + 60;
+      x = Math.max(kenar, Math.min(window.innerWidth - kenar, x));
+      y = Math.max(kenar, Math.min(window.innerHeight - kenar, y));
+      carkM = { x: x, y: y };
+      cark.style.left = x + 'px'; cark.style.top = y + 'px';
+      carkIz.style.width = '0';
+      carkIsaretle(-1);
+      cark.hidden = false; carkAcik = true;
+      requestAnimationFrame(function () { cark.classList.add('acik'); });
+    }
+    function carkKapat() {
+      if (!carkAcik) return;
+      carkAcik = false; carkBasili = false;
+      cark.classList.remove('acik'); cark.hidden = true;
+    }
+    function carkUygula(i) {
+      carkKapat();
+      if (i < 0 || !CARK[i]) return;
+      // çark açılırken seçilen yazıya uygula (fare bırakılınca tarayıcı seçimi bozabilir)
+      if (carkSecim) { secim = carkSecim.cloneRange(); var sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(secim); }
+      CARK[i][2]();
+      UI.tost(CARK[i][1] + ' ✓', 1100);
+    }
+    function carkYon(e) {
+      var dx = e.clientX - carkM.x, dy = e.clientY - carkM.y, uz = Math.sqrt(dx * dx + dy * dy);
+      carkIz.style.width = Math.min(uz, CARK_R) + 'px';
+      carkIz.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)';
+      if (uz < 26) { carkIsaretle(-1); return uz; }
+      var a = Math.atan2(dy, dx) + Math.PI / 2; if (a < 0) a += Math.PI * 2;
+      carkIsaretle(Math.round(a / (Math.PI * 2 / CARK.length)) % CARK.length);
+      return uz;
+    }
+    /** Seçim yoksa imlecin altındaki kelimeyi seçer (tek kelimeyi hızlıca biçimlemek için). */
+    function kelimeSec(e) {
+      var s = window.getSelection();
+      // seçili yazının üstüne basıldıysa o seçim kullanılır; başka yere basıldıysa oradaki kelime seçilir
+      if (s.rangeCount && !s.isCollapsed && alan.contains(s.anchorNode)) {
+        var ustunde = [].slice.call(s.getRangeAt(0).getClientRects()).some(function (b) {
+          return e.clientX >= b.left - 6 && e.clientX <= b.right + 6 && e.clientY >= b.top - 4 && e.clientY <= b.bottom + 4;
+        });
+        if (ustunde) { secimiSakla(); return; }
+      }
+      var r = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
+      if (!r || !alan.contains(r.startContainer)) { secimiSakla(); return; }
+      s.removeAllRanges(); s.addRange(r);
+      try {
+        s.modify('move', 'backward', 'word'); s.modify('extend', 'forward', 'word');
+        var r2 = s.getRangeAt(0), t = r2.toString();
+        if (/\s$/.test(t) && r2.endContainer.nodeType === 3 && r2.endOffset > 0) { r2.setEnd(r2.endContainer, r2.endOffset - 1); s.removeAllRanges(); s.addRange(r2); }
+      } catch (x) {}
+      secimiSakla();
+    }
+    alan.addEventListener('mousedown', function (e) {
+      if (e.button !== 1) return;
+      e.preventDefault();                               // tekerlek kaydırması ve yapıştırma olmasın
+      alan.focus({ preventScroll: true });
+      kelimeSec(e);
+      carkSecim = secim ? secim.cloneRange() : null;
+      carkAc(e.clientX, e.clientY);
+      carkBasili = true;
+    });
+    alan.addEventListener('auxclick', function (e) { if (e.button === 1) e.preventDefault(); });
+    alan.addEventListener('mouseup', function (e) { if (e.button === 1) e.preventDefault(); });
+    function carkFareHareket(e) { if (carkAcik) carkYon(e); }
+    function carkFareBirak(e) {
+      if (!carkAcik || !carkBasili || e.button !== 1) return;
+      carkBasili = false;
+      if (carkYon(e) >= 26 && carkSec >= 0) carkUygula(carkSec);   // sürükleyip bıraktı
+    }
+    var tikYut = false;                              // çarkı kapatan tıklama altındaki düğmeye geçmesin
+    function carkTikYut(e) { if (tikYut) { tikYut = false; e.preventDefault(); e.stopPropagation(); } }
+    function carkFareBas(e) {                         // çark açıkken başka yere tıklamak: seçili dilimi uygula ya da kapat
+      if (!carkAcik || cark.contains(e.target)) return;
+      e.preventDefault(); e.stopPropagation();
+      tikYut = true; setTimeout(function () { tikYut = false; }, 600);
+      if (carkSec >= 0 && carkYon(e) >= 26) carkUygula(carkSec); else carkKapat();
+    }
+    function carkTus(e) { if (carkAcik && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); carkKapat(); } }
+    function carkKaydir() { carkKapat(); }
+    document.addEventListener('mousemove', carkFareHareket);
+    document.addEventListener('mouseup', carkFareBirak);
+    document.addEventListener('mousedown', carkFareBas, true);
+    document.addEventListener('keydown', carkTus, true);
+    document.addEventListener('click', carkTikYut, true);
+    document.addEventListener('auxclick', carkTikYut, true);
+    window.addEventListener('wheel', carkKaydir, { passive: true });
 
     var dikteDugme = null;
     if (o.dikte !== false) {
@@ -293,6 +476,7 @@ var Editor = (function () {
     aracDugme('italik', '<i style="font-family:Georgia,serif">T</i>', 'İtalik', function () { komut('italic'); });
     aracDugme('alti', '<u>A</u>', 'Altını çiz', function () { komut('underline'); });
     aracDugme('ustu', '<s>abc</s>', 'Üstünü çiz', function () { komut('strikeThrough'); });
+    aracDugme('alinti', '<span style="font-size:1.25rem;font-family:Georgia,serif;line-height:1">❝</span>', 'Alıntı', alintiYap);
     ayrac();
     var sonYazi = '#C62828', sonVurgu = '#FFF176';
     var yaziCubuk = el('span', 'renk-cubuk'); yaziCubuk.style.background = sonYazi;
@@ -432,10 +616,33 @@ var Editor = (function () {
     alan.addEventListener('paste', function (e) {
       var d = e.clipboardData; if (!d) return;
       var dosyalar = [].slice.call(d.files || []).filter(function (f) { return /^image\//.test(f.type); });
-      if (dosyalar.length) { e.preventDefault(); resimleriEkle(dosyalar); }
+      if (dosyalar.length) { e.preventDefault(); resimleriEkle(dosyalar); return; }
+      if (/<img/i.test(d.getData('text/html') || '')) setTimeout(alandakileriGom, 60);
     });
+    /** Düzenleyicideki adresli (gömülmemiş) resimleri gömer. */
+    var gomuyor = false;
+    function alandakileriGom(sessiz) {
+      if (gomuyor) return;
+      var l = [].slice.call(alan.querySelectorAll('img')).filter(function (im) { return !gomuluMu(im.getAttribute('src')); });
+      if (!l.length) return;
+      gomuyor = true;
+      if (!sessiz) UI.tost('📷 Fotoğraf nota ekleniyor…', 1800);
+      var enCok = (kayitAl(o.anahtar, o.varsayilan).hedef === 'doc') ? 1600 : 1100, olmayan = 0;
+      l.reduce(function (z, im) {
+        return z.then(function () {
+          return resmiGom(im.getAttribute('src'), enCok).then(function (r) { if (r && im.isConnected) resmeYaz(im, r); else if (!r) olmayan++; });
+        });
+      }, Promise.resolve()).then(function () {
+        gomuyor = false;
+        kaydetSonra();
+        if (olmayan && !sessiz) UI.tost('⚠️ ' + olmayan + ' fotoğrafın kendisi alınamadı. Fotoğrafı bilgisayara kaydedip 🖼 düğmesiyle ekleyin.', 6000);
+      });
+    }
+    setTimeout(function () { alandakileriGom(true); }, 400);
     alan.addEventListener('drop', function (e) {
-      var d = e.dataTransfer; if (!d || !d.files || !d.files.length) return;
+      var d = e.dataTransfer; if (!d) return;
+      if ((!d.files || !d.files.length) && /<img/i.test(d.getData('text/html') || '')) { setTimeout(alandakileriGom, 60); return; }
+      if (!d.files || !d.files.length) return;
       var dosyalar = [].slice.call(d.files).filter(function (f) { return /^image\//.test(f.type); });
       if (!dosyalar.length) return;
       e.preventDefault();
@@ -595,6 +802,14 @@ var Editor = (function () {
         window.removeEventListener('resize', konumla);
         window.removeEventListener('scroll', kaydirinca, true);
         document.removeEventListener('selectionchange', secimDegisti);
+        document.removeEventListener('mousemove', carkFareHareket);
+        document.removeEventListener('mouseup', carkFareBirak);
+        document.removeEventListener('mousedown', carkFareBas, true);
+        document.removeEventListener('keydown', carkTus, true);
+        document.removeEventListener('click', carkTikYut, true);
+        document.removeEventListener('auxclick', carkTikYut, true);
+        window.removeEventListener('wheel', carkKaydir);
+        if (cark.parentNode) cark.parentNode.removeChild(cark);
         if (acikDurum && acikDurum.anahtar === o.anahtar) acikDurum = null;
         if (Dikte.dinleyici === dinleyici) Dikte.dinleyici = null;
       },
@@ -618,5 +833,5 @@ var Editor = (function () {
     };
   }
 
-  return { ac: ac, yazdir: yazdir, kayitAl: kayitAl, kayitYaz: kayitYaz, duzMetin: duzMetin, satirliMetin: satirliMetin, esitlemeDurumu: esitlemeDurumu, onKayit: null, kelimeSayisi: kelimeSayisi, bosMu: bosMu, wordeAktar: wordeAktar, Dikte: Dikte };
+  return { ac: ac, resimleriGom: resimleriGom, yazdir: yazdir, kayitAl: kayitAl, kayitYaz: kayitYaz, duzMetin: duzMetin, satirliMetin: satirliMetin, esitlemeDurumu: esitlemeDurumu, onKayit: null, kelimeSayisi: kelimeSayisi, bosMu: bosMu, wordeAktar: wordeAktar, Dikte: Dikte };
 })();

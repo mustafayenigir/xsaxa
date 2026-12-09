@@ -481,3 +481,25 @@ input[type="range"] { width: 100%; accent-color: var(--ana); }
 [data-tema="koyu"] .kart.yenilik { background: linear-gradient(135deg, #12301B, #0F2436); }
 .kart.yenilik ul { margin: 6px 0 0; padding-left: 18px; font-size: .9rem; line-height: 1.55; }
 .kart.yenilik .ikon-dugme { position: absolute; right: 8px; top: 8px; width: 32px; height: 32px; }
+
+/* alıntı */
+.ed-alan blockquote { margin: .6em 0; padding: .55em .95em; border-left: 4px solid var(--ana); background: var(--ana-acik); border-radius: 0 10px 10px 0; font-style: italic; }
+.uyari-metin { color: #B45309; font-weight: 600; }
+[data-tema="koyu"] .uyari-metin { color: #FFC27A; }
+/* hızlı biçim çarkı (farenin orta tuşu) */
+.cark { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 9000; pointer-events: none; }
+.cark[hidden] { display: none; }
+.cark::before { content: ''; position: absolute; left: -128px; top: -128px; width: 256px; height: 256px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.0) 22%, rgba(20,40,30,.18) 23%, rgba(20,40,30,.12) 70%, rgba(20,40,30,0) 71%); transform: scale(.6); opacity: 0; transition: transform .14s ease-out, opacity .14s; }
+.cark.acik::before { transform: scale(1); opacity: 1; }
+.cark-orta { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); min-width: 64px; padding: 5px 9px; border-radius: 999px; background: var(--yuzey); color: var(--yazi); font-size: .72rem; font-weight: 700; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,.25); white-space: nowrap; }
+.cark-iz { position: absolute; left: 0; top: 0; height: 3px; margin-top: -1.5px; background: var(--ana); border-radius: 3px; transform-origin: 0 50%; opacity: .7; }
+.cark-dilim { position: absolute; transform: translate(-50%, -50%) scale(.5); opacity: 0; pointer-events: auto; width: 58px; height: 58px; border-radius: 50%; border: 2px solid transparent; background: var(--yuzey); color: var(--yazi); box-shadow: 0 3px 12px rgba(0,0,0,.28); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; transition: transform .14s ease-out, opacity .14s, background .1s; padding: 0; font: inherit; }
+.cark.acik .cark-dilim { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+.cark-dilim .cark-ikon { font-size: 1.1rem; line-height: 1; }
+.cark-dilim small { font-size: .55rem; line-height: 1.05; max-width: 54px; text-align: center; color: var(--soluk); }
+.cark-dilim.secili { background: var(--ana); color: #fff; border-color: #fff; transform: translate(-50%, -50%) scale(1.14); }
+.cark-dilim.secili small { color: #fff; }
+.cark-renk { color: #C62828; font-weight: 800; }
+.cark-dilim.secili .cark-renk { color: #FFD6D6; }
+.ed-cark-ipucu { font-size: .72rem; color: var(--soluk); margin-left: auto; margin-right: 10px; cursor: help; }
+@media (max-width: 420px) { .ed-cark-ipucu { display: none; } }

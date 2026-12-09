@@ -102,6 +102,7 @@ var Drive = (function () {
       var hz = im.getAttribute('data-hiza'), ust = im.parentNode;
       if (ust && ust !== d.body && ust.childNodes.length === 1 && hz) ust.style.textAlign = hz === 'sag' ? 'right' : hz === 'sol' ? 'left' : 'center';
     });
+    d.body.querySelectorAll('blockquote').forEach(function (q) { q.setAttribute('style', 'margin:6pt 0 6pt 14pt;padding:4pt 10pt;border-left:3pt solid #0B6B3A;background:#EEF6F0;font-style:italic'); });
     return '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' + d.body.innerHTML + '</body></html>';
   }
   function dosyaAdi(baslik, tarih, ek) {
@@ -252,6 +253,14 @@ var Drive = (function () {
       return dosyaYukle({ ad: ad + (m[1] === 'image/png' ? '.png' : '.jpg'), mime: m[1], b64: m[2], klasorId: kid });
     }).then(function (r) { return baglantiylaAc(r.id).then(function () { return r.id; }); });
   }
+  /** Not fotoğrafını günün "Fotoğraflar" klasörüne koyar (yalnızca sahibi görür, paylaşılmaz). */
+  function fotoKaydet(dataUrl, tarih, ad) {
+    var m = /^data:(image\/[\w.+-]+);base64,(.+)$/.exec(dataUrl);
+    if (!m) return Promise.reject(hata('foto', 'Fotoğraf okunamadı'));
+    return gunKlasoru(tarih).then(function (gunId) { return klasor('Fotoğraflar', gunId); }).then(function (kid) {
+      return dosyaYukle({ ad: ad + (m[1] === 'image/png' ? '.png' : '.jpg'), mime: m[1], b64: m[2], klasorId: kid });
+    });
+  }
   function fotoAdresi(id) { return 'https://lh3.googleusercontent.com/d/' + id + '=s1600'; }
   function dosyaSil(id) { return istek('PATCH', API + 'files/' + id + '?fields=id', JSON.stringify({ trashed: true }), 'application/json'); }
 
@@ -279,6 +288,6 @@ var Drive = (function () {
   }
   function kokLinki() { var a = ayar(); return a.kokId ? 'https://drive.google.com/drive/folders/' + a.kokId : 'https://drive.google.com/'; }
 
-  return { kur: kur, destek: destek, ayar: ayar, yol: yol, wordYaz: wordYaz, yolKlasoru: yolKlasoru, dosyaYukle: dosyaYukle, fotoYukle: fotoYukle, fotoAdresi: fotoAdresi, dosyaSil: dosyaSil, baglan: baglan, kopar: kopar, notYaz: notYaz, notOku: notOku, bilgi: bilgi,
+  return { kur: kur, destek: destek, ayar: ayar, yol: yol, wordYaz: wordYaz, fotoKaydet: fotoKaydet, yolKlasoru: yolKlasoru, dosyaYukle: dosyaYukle, fotoYukle: fotoYukle, fotoAdresi: fotoAdresi, dosyaSil: dosyaSil, baglan: baglan, kopar: kopar, notYaz: notYaz, notOku: notOku, bilgi: bilgi,
     kokAdiDegistir: kokAdiDegistir, kokLinki: kokLinki, sadeHtml: sadeHtml, dosyaAdi: dosyaAdi, VARSAYILAN_KOK: VARSAYILAN_KOK };
 })();

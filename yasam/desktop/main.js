@@ -306,6 +306,31 @@ ipcMain.handle('driveIstek', async (_e, json) => {
   } catch (_) { return { status: 0, body: '' }; }
 });
 
+// ---------------------------------------------------------------- not fotoğrafları
+// Başka bir yerden (Word, web sayfası) yapıştırılan resim notta yalnızca adres olarak durur; Drive'a ve Word'e
+// gidebilmesi için resmin kendisi alınıp nota gömülür. Yalnızca resim dosyaları okunur.
+ipcMain.handle('resimGetir', async (_e, adres) => {
+  try {
+    const u = new URL(String(adres || ''));
+    let veri = null, tur = '';
+    if (u.protocol === 'file:') {
+      const yol = require('url').fileURLToPath(u);
+      const uz = path.extname(yol).slice(1).toLowerCase();
+      if (!/^(png|jpe?g|gif|bmp|webp)$/.test(uz)) return { ok: false };
+      if (fs.statSync(yol).size > 15e6) return { ok: false };
+      veri = fs.readFileSync(yol);
+      tur = 'image/' + (uz === 'jpg' ? 'jpeg' : uz);
+    } else if (u.protocol === 'https:' || u.protocol === 'http:') {
+      const r = await fetch(u.href, { signal: AbortSignal.timeout(20000) });
+      tur = String(r.headers.get('content-type') || '').split(';')[0].trim();
+      if (!r.ok || !/^image\//.test(tur)) return { ok: false };
+      veri = Buffer.from(await r.arrayBuffer());
+      if (veri.length > 15e6) return { ok: false };
+    } else return { ok: false };
+    return { ok: true, mime: tur, b64: veri.toString('base64') };
+  } catch (_) { return { ok: false }; }
+});
+
 // ---------------------------------------------------------------- dosya (Word, yedek)
 ipcMain.handle('saveFile', async (_e, ad, mime, b64) => {
   const klasor = path.join(app.getPath('documents'), 'Yaşam Ağacı');

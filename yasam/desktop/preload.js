@@ -207,6 +207,7 @@ contextBridge.exposeInMainWorld('YasamPC', {
   openExternal: (url) => ipcRenderer.send('openExternal', url),
   saveFile: (_id, ad, mime, b64) => ipcRenderer.invoke('saveFile', ad, mime, b64),
   pdfKaydet: (_id, ad, html) => ipcRenderer.invoke('pdfKaydet', ad, html),
+  resimGetir: (_id, adres) => ipcRenderer.invoke('resimGetir', adres),
   yazdir: (_id, ad, html) => ipcRenderer.invoke('yazdir', ad, html),
   openFile: (p) => ipcRenderer.send('openFile', p),
   shareFile: (p) => ipcRenderer.send('shareFile', p),
