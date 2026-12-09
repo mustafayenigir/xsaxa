@@ -23,3 +23,8 @@ oku/build/
 
 # Zoom SDK (lisanslı, depoya konmaz)
 oku/mobilertc/mobilertc.aar
+
+# Sekmelik
+sekmelik/desktop/node_modules/
+sekmelik/desktop/dist/
+sekmelik/desktop/package-lock.json

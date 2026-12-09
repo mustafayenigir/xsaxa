@@ -1,0 +1,69 @@
+name: Sekmelik Windows Derle
+
+# Sekmelik bilgisayar uygulaması (Electron). Sadece sekmelik/ değişince (veya elle) çalışır.
+on:
+  push:
+    branches: [ main, master, 'claude/**' ]
+    paths:
+      - 'sekmelik/**'
+      - '.github/workflows/sekmelik-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: sekmelik/desktop
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Node 22 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Surumu yaz
+        shell: bash
+        run: npm version "1.${GITHUB_RUN_NUMBER}.0" --no-git-tag-version --allow-same-version
+
+      - name: Bagimliliklari kur
+        run: npm install --no-audit --no-fund
+
+      - name: Tarayici bulma ve bilgisayar durumu olcumu (Windows'ta gercek deneme)
+        run: node test/windows-dene.js
+
+      - name: Kurulum dosyasini derle
+        run: npx electron-builder --win nsis --publish never
+
+      - name: Yukle (Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sekmelik-windows
+          path: sekmelik/desktop/dist/Sekmelik-Kurulum.exe
+          if-no-files-found: error
+
+      # Sabit indirme baglantisi: https://github.com/<kullanici>/<depo>/releases/download/sekmelik-windows/Sekmelik-Kurulum.exe
+      - name: Yayinla
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          tag=sekmelik-windows
+          ls -la dist/*.exe
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/Sekmelik-Kurulum.exe --clobber
+          else
+            gh release create "$tag" dist/Sekmelik-Kurulum.exe --title "Sekmelik Windows (son surum)" --notes "Otomatik derleme" --target "${GITHUB_SHA}" --latest=false
+          fi
+          gh release edit "$tag" --draft=false --notes "Otomatik derleme: ${GITHUB_SHA}" --latest=false
+          # Uygulama bu dosyaya bakarak yeni surum olup olmadigini anlar
+          printf '{"code":%d,"name":"1.%s","exe":"https://github.com/%s/releases/download/sekmelik-windows/Sekmelik-Kurulum.exe"}\n' \
+            "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" "$GITHUB_REPOSITORY" > version.json
+          cat version.json
+          gh release upload "$tag" version.json --clobber

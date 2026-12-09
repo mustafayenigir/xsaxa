@@ -1,0 +1,48 @@
+{
+  "name": "sekmelik",
+  "productName": "Sekmelik",
+  "version": "1.0.0",
+  "description": "Sekmelik — tarayıcı sekmelerini gruplarda sakla, notla, tek tıkla aç",
+  "main": "main.js",
+  "author": "Sekmelik",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "37.10.3",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.sekmelik.pc",
+    "productName": "Sekmelik",
+    "artifactName": "Sekmelik-Kurulum.exe",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "tarayicilar.js",
+      "sistem.js",
+      "renderer/**",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": ["nsis"],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Sekmelik",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

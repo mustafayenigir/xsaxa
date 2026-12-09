@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+  <title>Sekmelik</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="guncel" class="guncel" hidden></div>
+  <div class="cerceve">
+    <aside class="yan">
+      <div class="marka">
+        <img src="../build/icon.png" alt="" class="logo">
+        <span>Sekmelik</span>
+      </div>
+
+      <div class="ara-kutu">
+        <span class="ara-ikon">🔎</span>
+        <input id="ara" type="search" placeholder="Ara…  (Ctrl+F)" title="Grup adlarında, link başlıklarında, adreslerde ve notlarda arar" autocomplete="off" spellcheck="false">
+      </div>
+
+      <nav class="akilli" id="akilli"></nav>
+
+      <div class="yan-baslik">
+        <span>Gruplar</span>
+        <button class="ikon-dugme" id="yeniGrup" title="Yeni grup">＋</button>
+      </div>
+      <div class="agac" id="agac"></div>
+
+      <div class="yan-alt">
+        <button class="sistem-mini" id="sistemMini" title="Bilgisayarı ne yoruyor?">
+          <span class="sm-satir"><span>💻 İşlemci</span><b id="miniCpu">–</b></span>
+          <span class="olcer"><i id="miniCpuBar"></i></span>
+          <span class="sm-satir"><span>Bellek</span><b id="miniRam">–</b></span>
+          <span class="olcer"><i id="miniRamBar"></i></span>
+        </button>
+        <button class="ayar-dugme" id="ayarlarDugme">⚙️ Ayarlar ve yedek</button>
+      </div>
+    </aside>
+
+    <main class="ana" id="ana"></main>
+  </div>
+
+  <div id="menu" class="menu" hidden></div>
+  <div id="perde" class="perde" hidden><div class="modal" id="modal"></div></div>
+  <div id="bildirimler" class="bildirimler"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

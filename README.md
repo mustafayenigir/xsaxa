@@ -74,3 +74,11 @@ https://github.com/mustafayenigir/xsaxa/releases/download/windows/Meyvem.exe
 - Sunucu: `apps_script/Code.gs` (Google Apps Script). Kurulum: `apps_script/KURULUM.md`.
 - Site listesi E-Tablodaki `web site linkleri` sayfasından gelir; kullanıcı Ayarlar'dan seçer.
 - Android'de uygulamanın sesinin ekran kaydedicilerle yakalanması engellenir (`allowAudioPlaybackCapture=false`, `ALLOW_CAPTURE_BY_NONE`). Windows'ta ses kaydını engelleyen bir mekanizma yoktur.
+
+---
+
+## Sekmelik (Windows) — tarayıcı sekmelerini grupla, notla, tek tıkla aç
+
+Ayrıntılar ve kullanım: [`sekmelik/README.md`](sekmelik/README.md)
+
+İndir: https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-windows/Sekmelik-Kurulum.exe
