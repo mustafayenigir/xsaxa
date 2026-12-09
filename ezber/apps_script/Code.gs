@@ -8,19 +8,24 @@
  *  SİZİN DOLDURDUKLARINIZ (1. satır başlıktır, bilgiler 2. satırdan başlar)
  *  1. "Kullanıcılar"  A: Kullanıcı adı | B: Şifre | C: Ad Soyad (isteğe bağlı) | D: Durum (boş/Aktif = girer, Pasif = giremez)
  *  2. "Yöneticiler"   A: Yönetici kullanıcı adı | B: Yönetici şifre | C: Ad Soyad (isteğe bağlı)
- *  3. "Metinler"      A: Tarih | B: Günün başlığı | C: Bölüm başlığı | D: Metin / Soru / Paragraf
- *                     E: Boşluklar / Cevap / Paragrafın başlığı | F: Puan
- *                     G: Tür (Boşluk / Soru / Başlıklandırma) | H: Konumlar | I: Kimlik | J: Eklenme  (G–J'yi site yazar)
+ *  3. "Metinler"      A: Tarih | B: Günün başlığı | C: Bölüm başlığı | D: Metin / Soru
+ *                     E: Boşluklar / Şıklar / Cevap | F: Puan
+ *                     G: Tür (Boşluk / Test / Soru) | H: Konumlar | I: Kimlik | J: Eklenme  (G–J'yi site yazar)
  *       - Tarih (A): içeriğin günü, ör. 08.12.2026. Site içerikleri günlere ayırır; o güne girince
  *         bölümler sırayla görünür. Aynı güne ait alt alta satırlarda A boş kalabilir: üstteki tarih geçerlidir.
+ *         Tarih yerine bir ad yazılırsa (ör. "Serbest", "Genel Kültür") içerik takvimden bağımsız olur ve
+ *         sitede "Serbest Çalışma" menüsünde o adla bir set olarak görünür.
  *       - Günün başlığı (B): o tarihin başlığı. Günün herhangi bir satırına bir kez yazmanız yeter.
- *       - Bölüm başlığı (C): günün içindeki başlıklar, ör. "1. Boşluk Doldurma", "2. Başlıklandırma".
+ *       - Bölüm başlığı (C): günün içindeki başlıklar, ör. "1. Boşluk Doldurma", "2. Test".
  *         Baştaki sayı sırayı belirler. Boşsa aynı gündeki üst satırın bölümü geçerlidir.
  *       - Boşluk doldurma: D metin; E'deki boşluklar " | " ile ayrılır → "Ankara | 1923". F = boşluk başına puan.
+ *         Boşluk kelimenin bir parçası da olabilir ("helikopterler" içinde yalnızca "helikopter"); yeri H'de tutulur.
+ *       - Test (çoktan seçmeli): D soru; E şıklar " | " ile ayrılır, doğru şıkkın başına * konur
+ *         → "İstanbul | *Ankara | İzmir | Bursa". 2–8 şık. F = sorunun puanı.
  *       - Soru: D soru, E cevap (birden fazla kabul edilecekse " | " ile ayırın; ilki asıl cevap). F = soru puanı.
- *       - Başlıklandırma: D paragraf, E o paragrafın başlığı (alternatifler " | " ile). F = puan.
- *       - Satırı elle de ekleyebilirsiniz: A–F yeterli. G boşsa tür kendiliğinden anlaşılır: bölüm adında
- *         "başlık" geçiyorsa başlıklandırma; E'deki her parça D'de geçiyorsa boşluk doldurma; değilse soru.
+ *       - Satırı elle de ekleyebilirsiniz: A–F yeterli. G boşsa tür kendiliğinden anlaşılır: E'de "|" ile
+ *         ayrılmış şıklardan biri * ile başlıyorsa test; E'deki her parça D'de geçiyorsa boşluk doldurma; değilse soru.
+ *       - Önceki sürümdeki "Başlıklandırma" satırları silinmez; soru-cevap olarak (paragraf = soru, başlık = cevap) gösterilir.
  *       - Eski düzendeki sayfa (A: Başlık, B: Metin, C: Boşluklar, D: Puan) ilk açılışta kendiliğinden
  *         yeni düzene geçer: başa "Tarih" ve "Günün Başlığı" sütunları eklenir, eski başlıklar bölüm olur.
  *
@@ -85,8 +90,8 @@ const TANIMLAR = {
   metin: {
     ad: SAYFA_METIN, sira: 2, metinSutunlari: ['A:E', 'G:I'],
     takma: ['metinler', 'metin', 'sorular', 'icerikler', 'paragraflar', 'texts'],
-    basliklar: ['Tarih', 'Günün Başlığı', 'Bölüm Başlığı', 'Metin / Soru / Paragraf', 'Boşluklar / Cevap / Paragrafın Başlığı',
-      'Puan (boşluk ya da soru başına)', 'Tür (Boşluk / Soru / Başlıklandırma)', 'Konumlar (otomatik)', 'Kimlik (otomatik)', 'Eklenme']
+    basliklar: ['Tarih (ya da set adı)', 'Günün Başlığı', 'Bölüm Başlığı', 'Metin / Soru', 'Boşluklar / Şıklar (doğrusu *) / Cevap',
+      'Puan (boşluk ya da soru başına)', 'Tür (Boşluk / Test / Soru)', 'Konumlar (otomatik)', 'Kimlik (otomatik)', 'Eklenme']
   },
   puan: {
     ad: SAYFA_PUAN,
@@ -100,10 +105,12 @@ const TANIMLAR = {
   }
 };
 
-const MOD_ADI = { yazma: 'Yazarak', surukle: 'Sürükle-Bırak' };
-const TUR_ADI = { bosluk: 'Boşluk', soru: 'Soru', baslik: 'Başlıklandırma' };
+const MOD_ADI = { yazma: 'Yazarak', surukle: 'Sürükle-Bırak', test: 'Test' };
+const TUR_ADI = { bosluk: 'Boşluk', test: 'Test', soru: 'Soru' };
 // Bölüm başlığı (C) boşsa: baştaki sayı, gün sayfasındaki sırayı belirler
-const VARSAYILAN_BOLUM = { bosluk: '1. Boşluk Doldurma', soru: '1. Soru-Cevap', baslik: '2. Başlıklandırma' };
+const VARSAYILAN_BOLUM = { bosluk: '1. Boşluk Doldurma', test: '2. Test', soru: '3. Soru-Cevap' };
+const SIK_HARFLERI = 'ABCDEFGH';
+const EN_FAZLA_SIK = 8;
 const METIN_SUTUN = 10; // A–J
 
 let KILIT_BENDE = false;              // bu çalıştırma yazma kilidini tutuyor mu
@@ -348,7 +355,7 @@ function kontrol_(b) {
 
 function tekKontrol_(m, x, durum) {
   const o = durum.o;
-  const mod = x.mod === 'surukle' ? 'surukle' : 'yazma';
+  const mod = m.tur === 'test' ? 'test' : x.mod === 'surukle' ? 'surukle' : 'yazma';
   const verilen = (Array.isArray(x.cevaplar) ? x.cevaplar : []).slice(0, 2000).map(function (v) {
     return String(v === null || v === undefined ? '' : v).slice(0, 1000);
   });
@@ -379,10 +386,12 @@ function tekKontrol_(m, x, durum) {
   const il = p.ilerleme[m.id] || { e: 0, n: 0 };
   const ayniPencere = il.w && (simdi - il.w) < TEKRAR_PUAN_ARALIGI_SAAT * 3600000;
   const oncekiEnIyi = ayniPencere ? (Number(il.b) || 0) : 0;
-  const zatenTam = ayniPencere && il.tm === 1;
+  // Testte şıklar denenerek puan toplanamasın: pencere içinde yalnızca ilk deneme puanlanır, seriyi de büyütmez
+  const testTekrari = m.tur === 'test' && ayniPencere;
+  const zatenTam = ayniPencere && (il.tm === 1 || testTekrari);
 
   const seriCarpani = tam ? Math.min(1 + SERI_ADIMI * p.seri, SERI_EN_FAZLA) : 1;
-  const kazanilan = Math.round(Math.max(0, etkin - oncekiEnIyi) * seriCarpani);
+  const kazanilan = testTekrari ? 0 : Math.round(Math.max(0, etkin - oncekiEnIyi) * seriCarpani);
   if (!tam) p.seri = 0;
   else if (!zatenTam) p.seri += 1;
   p.enIyiSeri = Math.max(p.enIyiSeri, p.seri);
@@ -407,7 +416,8 @@ function tekKontrol_(m, x, durum) {
   p.ilerleme[m.id] = il;
 
   const ozet = d.sonuclar.map(function (ok, i) {
-    const v = verilen[i] === undefined ? '' : verilen[i];
+    let v = verilen[i] === undefined ? '' : verilen[i];
+    if (m.tur === 'test') v = sikYazisi_(m, v);
     return (ok ? '✓ ' : '✗ ') + (v || '(boş)') + (ok ? '' : ' → ' + d.dogruCevaplar[i]);
   }).join(' | ').slice(0, 5000);
   durum.kayitlar.push([
@@ -418,7 +428,10 @@ function tekKontrol_(m, x, durum) {
   yanit.kaydedildi = true;
   yanit.kazanilan = kazanilan;
   yanit.seriCarpani = seriCarpani;
-  if (ayniPencere && kazanilan < Math.round(etkin * seriCarpani)) {
+  if (testTekrari) {
+    yanit.bilgi = 'Testte puan, son ' + TEKRAR_PUAN_ARALIGI_SAAT + ' saatteki ilk denemeye verilir; bu deneme puansız. ' +
+      'Daha sonra yeniden çözdüğünüzde yine puan alırsınız.';
+  } else if (ayniPencere && kazanilan < Math.round(etkin * seriCarpani)) {
     yanit.bilgi = 'Bundan son ' + TEKRAR_PUAN_ARALIGI_SAAT + ' saatte zaten puan aldınız; ' +
       'yalnızca önceki en iyi sonucunuzu geçtiğiniz kısım puanlandı. Tekrar etmeye devam edin!';
   }
@@ -437,6 +450,13 @@ function degerlendir_(m, mod, verilen, ipuclari) {
       enFazla += m.puan;
       if (ok) { dogru++; ham += m.puan * (ipuclari[i] ? IPUCU_CARPANI : 1); }
     });
+  } else if (m.tur === 'test') {
+    const secilen = String(verilen[0] === undefined ? '' : verilen[0]).trim();
+    const ok = secilen !== '' && Number(secilen) === m.dogruSik;
+    dogruCevaplar = [sikYazisi_(m, m.dogruSik)];
+    sonuclar.push(ok);
+    enFazla = m.puan;
+    if (ok) { dogru = 1; ham = m.puan * (ipuclari[0] ? IPUCU_CARPANI : 1); }
   } else if (mod === 'surukle' && m.tur === 'soru') {
     // Soru cevabı sürüklemede kelime kelime dizilir
     dogruCevaplar = kelimeler_(m.cevap);
@@ -448,7 +468,7 @@ function degerlendir_(m, mod, verilen, ipuclari) {
     });
     enFazla = m.puan;
   } else {
-    // Soru (yazarak) ve başlıklandırma: tek cevap, alternatifler kabul edilir
+    // Soru (yazarak): tek cevap, alternatifler kabul edilir
     dogruCevaplar = [m.cevap];
     const ok = m.kabul.some(function (k) { return esitCevap_(verilen[0], k); });
     sonuclar.push(ok);
@@ -513,8 +533,10 @@ function metinKaydet_(b) {
   const g = b.metin || {};
   const tur = TUR_ADI[g.tur] ? g.tur : 'bosluk';
   const a = kayitAlanlari_(g, tur);
+  // Boş A hücresi üstteki satırın tarihini alırdı; yeni içerik her zaman bir tarih ya da set adıyla yazılır
+  if (!a.tarih) return hata_('eksik', 'Tarih ya da set adı yazın.');
   const metin = String(g.metin || '').replace(/\r\n?/g, '\n');
-  if (!metin.trim()) return hata_('eksik', { bosluk: 'Metin boş olamaz.', soru: 'Soru boş olamaz.', baslik: 'Paragraf boş olamaz.' }[tur]);
+  if (!metin.trim()) return hata_('eksik', tur === 'bosluk' ? 'Metin boş olamaz.' : 'Soru boş olamaz.');
   if (metin.length > 45000) return hata_('gecersiz', 'Metin çok uzun (en fazla 45.000 karakter).');
 
   let cevapHucresi, konumHucresi = '';
@@ -523,9 +545,13 @@ function metinKaydet_(b) {
     if (!k.length) return hata_('eksik', 'En az bir boşluk işaretleyin.');
     cevapHucresi = k.map(function (x) { return metin.slice(x[0], x[1]); }).join(' | ');
     konumHucresi = JSON.stringify(k);
+  } else if (tur === 'test') {
+    const t = testHucresi_(g.siklar, g.dogru);
+    if (t.hata) return hata_('eksik', t.hata);
+    cevapHucresi = t.hucre;
   } else {
     cevapHucresi = tekSatir_(g.cevap).slice(0, 5000);
-    if (!cevapHucresi) return hata_('eksik', tur === 'baslik' ? 'Paragrafın başlığı boş olamaz.' : 'Cevap boş olamaz.');
+    if (!cevapHucresi) return hata_('eksik', 'Cevap boş olamaz.');
   }
 
   const sh = sayfa_('metin');
@@ -552,17 +578,25 @@ function metinKaydet_(b) {
 
 function topluKaydet_(b) {
   oturum_(b, 'yonetici');
-  const a = kayitAlanlari_(b, 'soru');
+  const tur = b.tur === 'test' ? 'test' : 'soru';
+  const a = kayitAlanlari_(b, tur);
+  // Boş A hücresi üstteki satırın tarihini alırdı; yeni içerik her zaman bir tarih ya da set adıyla yazılır
+  if (!a.tarih) return hata_('eksik', 'Tarih ya da set adı yazın.');
   const sorular = (Array.isArray(b.sorular) ? b.sorular : []).slice(0, 500).map(function (s) {
-    return {
-      soru: String((s && s.soru) || '').trim().slice(0, 45000),
-      cevap: tekSatir_(s && s.cevap).slice(0, 5000)
-    };
+    const soru = String((s && s.soru) || '').trim().slice(0, 45000);
+    if (tur === 'test') {
+      const t = testHucresi_(s && s.siklar, s && s.dogru);
+      return { soru: soru, cevap: t.hata ? '' : t.hucre };
+    }
+    return { soru: soru, cevap: tekSatir_(s && s.cevap).slice(0, 5000) };
   }).filter(function (s) { return s.soru && s.cevap; });
-  if (!sorular.length) return hata_('eksik', 'Eklenecek soru bulunamadı. Her satıra "Soru = Cevap" yazın.');
+  if (!sorular.length) {
+    return hata_('eksik', tur === 'test' ? 'Eklenecek test sorusu bulunamadı. Her sorunun en az iki şıkkı ve bir doğru şıkkı olmalı.'
+      : 'Eklenecek soru bulunamadı. Her satıra "Soru = Cevap" yazın.');
+  }
   const simdi = new Date();
   const satirlar = sorular.map(function (s) {
-    return [yazi_(a.tarih), yazi_(a.gunBasligi), yazi_(a.bolum), yazi_(s.soru), yazi_(s.cevap), a.puan, TUR_ADI.soru, '', yazi_(yeniKimlik_()), simdi];
+    return [yazi_(a.tarih), yazi_(a.gunBasligi), yazi_(a.bolum), yazi_(s.soru), yazi_(s.cevap), a.puan, TUR_ADI[tur], '', yazi_(yeniKimlik_()), simdi];
   });
   const sh = sayfa_('metin');
   sh.getRange(sh.getLastRow() + 1, 1, satirlar.length, METIN_SUTUN).setValues(satirlar);
@@ -637,11 +671,12 @@ function metinCoz_(r, satir, bag) {
   const eklenme = r[9] instanceof Date ? r[9].getTime() : (Date.parse(String(r[9] || '')) || 0);
   const parcalar = hucre_(r[4]).split('|').map(tekSatir_).filter(Boolean);
 
-  let tur = turHam.indexOf('soru') === 0 ? 'soru' : turHam.indexOf('bosluk') === 0 ? 'bosluk' :
-    turHam.indexOf('baslik') === 0 ? 'baslik' : '';
-  if (!tur && /basli[kg]/.test(sade_(bag.bolum))) tur = 'baslik';
+  // Önceki sürümdeki "Başlıklandırma" satırları soru-cevap olarak okunur (paragraf = soru, başlık = cevap)
+  let tur = turHam.indexOf('soru') === 0 || turHam.indexOf('baslik') === 0 ? 'soru' : turHam.indexOf('bosluk') === 0 ? 'bosluk' :
+    turHam.indexOf('test') === 0 || turHam.indexOf('coktan') === 0 ? 'test' : '';
+  if (!tur && parcalar.length >= 2 && parcalar.some(function (x) { return x.charAt(0) === '*'; })) tur = 'test';
   let k = null;
-  if (tur !== 'soru' && tur !== 'baslik' && parcalar.length) {
+  if (tur !== 'soru' && tur !== 'test' && parcalar.length) {
     k = konumlariBul_(metin, parcalar, hucre_(r[7]));
     if (!tur) tur = k.bulunamayan.length === 0 ? 'bosluk' : 'soru';
   }
@@ -651,7 +686,17 @@ function metinCoz_(r, satir, bag) {
     id: id, satir: satir, gun: bag.gun ? bag.gun.anahtar : '', gunYazi: bag.gun ? bag.gun.yazi : '', gunBasligi: '',
     bolum: bag.bolum || VARSAYILAN_BOLUM[tur], tur: tur, metin: metin, puan: yuvarla_(puan), eklenme: eklenme, uyarilar: []
   };
-  if (tur === 'bosluk') {
+  if (tur === 'test') {
+    const t = siklariCoz_(parcalar);
+    m.siklar = t.siklar;
+    m.dogruSik = t.dogru;
+    m.cevap = t.dogru >= 0 ? t.siklar[t.dogru] : '';
+    m.enFazla = m.puan;
+    if (t.siklar.length < 2) m.uyarilar.push('Testte en az iki şık olmalı (E sütununda " | " ile ayırın); katılımcılara gösterilmez.');
+    else if (t.dogru < 0) m.uyarilar.push('Doğru şık işaretli değil: doğru şıkkın başına * koyun (ör. *Ankara); katılımcılara gösterilmez.');
+    if (t.cokYildiz) m.uyarilar.push('Birden fazla şık * ile işaretli; ilki doğru sayıldı.');
+    if (t.fazla) m.uyarilar.push('En fazla ' + EN_FAZLA_SIK + ' şık gösterilir; fazlası atlandı.');
+  } else if (tur === 'bosluk') {
     m.konumlar = k ? k.konumlar : [];
     m.cevaplar = m.konumlar.map(function (x) { return metin.slice(x[0], x[1]); });
     m.enFazla = yuvarla_(m.puan * m.konumlar.length);
@@ -661,13 +706,54 @@ function metinCoz_(r, satir, bag) {
     m.kabul = parcalar;
     m.cevap = parcalar[0] || '';
     m.enFazla = m.puan;
-    if (!m.cevap) m.uyarilar.push((tur === 'baslik' ? 'Paragrafın başlığı' : 'Cevap') + ' (E sütunu) boş; katılımcılara gösterilmez.');
+    if (!m.cevap) m.uyarilar.push('Cevap (E sütunu) boş; katılımcılara gösterilmez.');
   }
   return m;
 }
 
 function kullanilabilirMi_(m) {
+  if (m.tur === 'test') return m.siklar.length >= 2 && m.dogruSik >= 0;
   return m.tur === 'bosluk' ? m.konumlar.length > 0 : !!m.cevap;
+}
+
+/** "İstanbul", "*Ankara", "İzmir" → { siklar: ['İstanbul', 'Ankara', 'İzmir'], dogru: 1 } */
+function siklariCoz_(parcalar) {
+  const siklar = [];
+  let dogru = -1, cokYildiz = false;
+  parcalar.forEach(function (p) {
+    let t = tekSatir_(p);
+    const yildiz = t.charAt(0) === '*';
+    if (yildiz) t = tekSatir_(t.slice(1));
+    t = t.replace(/^[A-Ha-h]\s*[).:-]\s+/, ''); // "B) Ankara" gibi yazılmışsa harfi at
+    if (!t) return;
+    if (yildiz) { if (dogru < 0) dogru = siklar.length; else cokYildiz = true; }
+    siklar.push(t);
+  });
+  return { siklar: siklar.slice(0, EN_FAZLA_SIK), dogru: dogru < EN_FAZLA_SIK ? dogru : -1, cokYildiz: cokYildiz, fazla: siklar.length > EN_FAZLA_SIK };
+}
+
+/** Yönetici ekranından gelen şıklar → E hücresi ("İstanbul | *Ankara | İzmir") ya da hata. */
+function testHucresi_(ham, dogru) {
+  const siklar = (Array.isArray(ham) ? ham : []).map(function (x) { return tekSatir_(x).slice(0, 1000); });
+  const d = Math.floor(Number(dogru));
+  if (siklar.filter(Boolean).length < 2) return { hata: 'En az iki şık yazın.' };
+  if (siklar.length > EN_FAZLA_SIK) return { hata: 'En fazla ' + EN_FAZLA_SIK + ' şık olabilir.' };
+  if (!(d >= 0 && d < siklar.length) || !siklar[d]) return { hata: 'Doğru şıkkı işaretleyin.' };
+  if (siklar.some(function (x) { return x.indexOf('|') >= 0; })) return { hata: 'Şıklar "|" işareti içeremez.' };
+  const dolu = [], yeniDogru = { i: -1 };
+  siklar.forEach(function (x, i) {
+    if (!x) return;
+    if (i === d) yeniDogru.i = dolu.length;
+    dolu.push(x.charAt(0) === '*' ? x.slice(1).trim() : x);
+  });
+  return { hucre: dolu.map(function (x, i) { return (i === yeniDogru.i ? '*' : '') + x; }).join(' | ') };
+}
+
+/** Test cevabını Kayıtlar'a yazmak için: 1 → "B) Ankara" */
+function sikYazisi_(m, i) {
+  const n = Number(i);
+  if (String(i) === '' || !(n >= 0 && n < m.siklar.length)) return '';
+  return SIK_HARFLERI.charAt(n) + ') ' + m.siklar[n];
 }
 
 function istemciIcin_(m) {
@@ -676,6 +762,7 @@ function istemciIcin_(m) {
     tur: m.tur, metin: m.metin, puan: m.puan, enFazla: m.enFazla, eklenme: m.eklenme
   };
   if (m.tur === 'bosluk') { x.konumlar = m.konumlar; x.cevaplar = m.cevaplar; }
+  else if (m.tur === 'test') { x.siklar = m.siklar; x.dogruSik = m.dogruSik; x.cevap = m.cevap; }
   else { x.cevap = m.cevap; x.kabul = m.kabul; }
   return x;
 }
@@ -896,7 +983,12 @@ function basliklariYaz_(sh, t) {
  */
 function metinDuzeniniGuncelle_(sh) {
   if (sh.getLastRow() === 0) { basliklariYaz_(sh, TANIMLAR.metin); return; }
-  if (!eskiDuzenMi_(sh)) return;
+  if (!eskiDuzenMi_(sh)) {
+    // Önceki sürümün başlık satırı ("… Başlıklandırma") yeni adlarla yazılır; veriye dokunulmaz
+    const g1 = sade_(hucre_(sh.getRange(1, 7).getValue()));
+    if (g1.indexOf('basliklandirma') >= 0) sh.getRange(1, 1, 1, METIN_SUTUN).setValues([TANIMLAR.metin.basliklar]);
+    return;
+  }
   let kilit = null;
   if (!KILIT_BENDE) { kilit = LockService.getScriptLock(); kilit.waitLock(25000); }
   try {

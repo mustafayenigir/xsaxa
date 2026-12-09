@@ -4,10 +4,10 @@
  */
 (function () {
   'use strict';
-  var ANAHTAR = 'ezb_demo_depo_v2';
+  var ANAHTAR = 'ezb_demo_depo_v3';
 
   var kayitli = null;
-  try { kayitli = localStorage.getItem(ANAHTAR); localStorage.removeItem('ezb_demo_depo_v1'); } catch (e) { /* yoksay */ }
+  try { kayitli = localStorage.getItem(ANAHTAR); localStorage.removeItem('ezb_demo_depo_v1'); localStorage.removeItem('ezb_demo_depo_v2'); } catch (e) { /* yoksay */ }
   var g = SahteGAS.kur({ depo: kayitli ? SahteGAS.depoOku(kayitli) : undefined });
   ['SpreadsheetApp', 'LockService', 'CacheService', 'PropertiesService', 'ContentService', 'Utilities'].forEach(function (k) {
     window[k] = g[k];
@@ -35,36 +35,37 @@
       ['mehmet', '1234', 'Mehmet Kaya', 'Aktif']);
     sayfa('Yöneticiler').veri.push(['yonetici', '1234', 'Site Yöneticisi']);
     var yt = istek({ action: 'giris', rol: 'yonetici', kullanici: 'yonetici', sifre: '1234' }).token;
+    /** parcalar: boşluk olacak yazılar; [yazı, n] verilirse yazının n. geçtiği yer (kelimenin bir parçası da olabilir). */
     function bosluk(tarih, gunBasligi, bolum, puan, metin, parcalar) {
       var konumlar = [], bas = 0;
       parcalar.forEach(function (p) { var i = metin.indexOf(p, bas); konumlar.push([i, i + p.length]); bas = i + p.length; });
       istek({ action: 'metinKaydet', token: yt, metin: { tur: 'bosluk', tarih: tarih, gunBasligi: gunBasligi, bolum: bolum, puan: puan, metin: metin, konumlar: konumlar } });
     }
-    function baslik(tarih, gunBasligi, puan, metin, cevap) {
-      istek({ action: 'metinKaydet', token: yt, metin: { tur: 'baslik', tarih: tarih, gunBasligi: gunBasligi, bolum: '2. Başlıklandırma', puan: puan, metin: metin, cevap: cevap } });
+    function test(tarih, gunBasligi, puan, soru, siklar, dogru) {
+      istek({ action: 'metinKaydet', token: yt, metin: { tur: 'test', tarih: tarih, gunBasligi: gunBasligi, bolum: '2. Test', puan: puan, metin: soru, siklar: siklar, dogru: dogru } });
     }
 
     // Bugün
     var b = gun(0), bb = 'Cumhuriyet ve Milli Marş';
     bosluk(b, bb, '1. Boşluk Doldurma', 5,
       'Korkma, sönmez bu şafaklarda yüzen al sancak;\nSönmeden yurdumun üstünde tüten en son ocak.\nO benim milletimin yıldızıdır, parlayacak;\nO benimdir, o benim milletimindir ancak.',
-      ['sönmez', 'al sancak', 'ocak', 'yıldızıdır', 'milletimindir']);
+      ['sönmez', 'al sancak', 'ocak', 'yıldız', 'milletimin']);
     bosluk(b, bb, '1. Boşluk Doldurma', 10,
       'Türkiye Cumhuriyeti 29 Ekim 1923 tarihinde ilan edildi. İlk cumhurbaşkanı Mustafa Kemal Atatürk, ilk başbakan ise İsmet İnönü oldu.',
       ['29 Ekim 1923', 'Mustafa Kemal Atatürk', 'İsmet İnönü']);
-    baslik(b, bb, 5, 'Bitkiler, yapraklarındaki klorofil sayesinde güneş ışığını yakalar. Bu enerjiyle karbondioksit ve suyu birleştirerek besin üretir, havaya da oksijen verir.', 'Fotosentez');
-    baslik(b, bb, 5, 'Denizlerden ve göllerden buharlaşan su yükselerek bulutları oluşturur. Bulutlardaki su damlacıkları ağırlaşınca yağmur ya da kar olarak yeniden yeryüzüne döner.', 'Su Döngüsü | Suyun Döngüsü');
-    baslik(b, bb, 5, 'Yer kabuğundaki levhaların ani hareketiyle açığa çıkan enerji yeryüzünde sarsıntılara yol açar. Bu sarsıntılar binalarda ağır hasara neden olabilir.', 'Deprem');
+    test(b, bb, 10, 'İstiklal Marşı hangi yıl kabul edildi?', ['1919', '1920', '1921', '1923'], 2);
+    test(b, bb, 10, 'Türkiye Büyük Millet Meclisi hangi şehirde açıldı?', ['İstanbul', 'Ankara', 'Sivas', 'Erzurum'], 1);
+    test(b, bb, 10, 'Cumhuriyet hangi tarihte ilan edildi?', ['23 Nisan 1920', '30 Ağustos 1922', '29 Ekim 1923', '3 Mart 1924'], 2);
 
     // Dün
     var d = gun(1), db = 'Fen ve Genel Kültür';
     bosluk(d, db, '1. Boşluk Doldurma', 5,
       'Fotosentez, yeşil bitkilerin güneş ışığını kullanarak karbondioksit ve sudan besin üretmesidir. Bu olay kloroplast adı verilen organelde gerçekleşir ve sonucunda oksijen açığa çıkar.',
-      ['güneş ışığını', 'karbondioksit', 'kloroplast', 'oksijen']);
-    baslik(d, db, 5, 'Okuma alışkanlığı kazanan çocukların kelime hazinesi genişler, kendini ifade etmesi kolaylaşır. Kitaplar hayal gücünü de besler.', 'Okumanın Faydaları');
-    baslik(d, db, 5, 'Düzenli egzersiz kalbi güçlendirir, uykuyu düzenler ve stresi azaltır. Haftada birkaç gün yürüyüş yapmak bile sağlığa önemli katkı sağlar.', 'Sporun Sağlığa Etkisi | Egzersizin Faydaları');
+      ['güneş ışığı', 'karbondioksit', 'kloroplast', 'oksijen']);
+    test(d, db, 10, 'Bitkilerde fotosentez hangi organelde gerçekleşir?', ['Mitokondri', 'Kloroplast', 'Ribozom', 'Çekirdek'], 1);
+    test(d, db, 10, 'Fotosentez sonucunda havaya hangi gaz verilir?', ['Oksijen', 'Karbondioksit', 'Azot'], 0);
     istek({
-      action: 'topluKaydet', token: yt, tarih: d, gunBasligi: db, bolum: '3. Sorular', puan: 10, sorular: [
+      action: 'topluKaydet', token: yt, tarih: d, gunBasligi: db, bolum: '3. Soru-Cevap', puan: 10, sorular: [
         { soru: 'Türkiye\'nin başkenti neresidir?', cevap: 'Ankara' },
         { soru: 'Suyun kimyasal formülü nedir?', cevap: 'H2O' },
         { soru: 'İstiklal Marşı\'nın şairi kimdir?', cevap: 'Mehmet Akif Ersoy' },
@@ -79,6 +80,28 @@
         { soru: 'Türkiye\'nin en uzun nehri hangisidir?', cevap: 'Kızılırmak' },
         { soru: 'Türkiye\'nin en büyük gölü hangisidir?', cevap: 'Van Gölü' },
         { soru: 'Türkiye\'nin en yüksek dağı hangisidir?', cevap: 'Ağrı Dağı' }
+      ]
+    });
+
+    // Serbest çalışma setleri: A sütununda tarih yerine set adı
+    istek({
+      action: 'topluKaydet', token: yt, tur: 'test', tarih: 'Genel Kültür', gunBasligi: '', bolum: '1. Test', puan: 10, sorular: [
+        { soru: 'Güneş sistemindeki en büyük gezegen hangisidir?', siklar: ['Mars', 'Jüpiter', 'Satürn', 'Neptün'], dogru: 1 },
+        { soru: 'Bir yılda kaç gün vardır (artık yıl değilse)?', siklar: ['360', '364', '365', '366'], dogru: 2 },
+        { soru: 'Işık hızına en yakın değer hangisidir?', siklar: ['300 km/sn', '3.000 km/sn', '300.000 km/sn', '3.000.000 km/sn'], dogru: 2 },
+        { soru: 'İnsan vücudundaki en büyük organ hangisidir?', siklar: ['Karaciğer', 'Akciğer', 'Deri', 'Beyin'], dogru: 2 }
+      ]
+    });
+    bosluk('Genel Kültür', '', '2. Boşluk Doldurma', 5,
+      'Helikopterler havada asılı kalabilir. Uçaklar ise kalkmak için piste ihtiyaç duyar.',
+      ['Helikopter', 'Uçak', 'pist']);
+    istek({
+      action: 'topluKaydet', token: yt, tarih: 'İngilizce Kelimeler', gunBasligi: '', bolum: '1. Kelimeler', puan: 5, sorular: [
+        { soru: 'apple', cevap: 'elma' },
+        { soru: 'book', cevap: 'kitap' },
+        { soru: 'window', cevap: 'pencere' },
+        { soru: 'water', cevap: 'su' },
+        { soru: 'friend', cevap: 'arkadaş' }
       ]
     });
 

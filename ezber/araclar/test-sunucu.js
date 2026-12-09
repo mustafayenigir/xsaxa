@@ -37,7 +37,8 @@ test('kurulum sayfaları başlıklarıyla oluşturur', () => {
   const r = JSON.parse(o.b.doGet().getContent());
   assert.strictEqual(r.ok, true);
   assert.deepStrictEqual(r.sayfalar, ['Kullanıcılar', 'Yöneticiler', 'Metinler', 'Puanlar', 'Kayıtlar']);
-  assert.deepStrictEqual(o.sayfa('Metinler').veri[0].slice(0, 3), ['Tarih', 'Günün Başlığı', 'Bölüm Başlığı']);
+  assert.deepStrictEqual(o.sayfa('Metinler').veri[0].slice(0, 3), ['Tarih (ya da set adı)', 'Günün Başlığı', 'Bölüm Başlığı']);
+  assert.strictEqual(o.sayfa('Metinler').veri[0][6], 'Tür (Boşluk / Test / Soru)');
 });
 
 test('boş "Sayfa1" kullanıcılar sayfası olarak adlandırılır; dolu 2. sayfa sırasıyla kullanılır', () => {
@@ -121,9 +122,11 @@ test('yönetici boşluklu metin kaydeder; E-Tabloya A–J yazılır (tarih başt
   assert.strictEqual(r.metin.gunYazi, '08.12.2026');
   assert.strictEqual(r.metin.gunBasligi, 'Cumhuriyet günü');
   // bölüm boşsa türe göre varsayılan
-  const s2 = o.istek({ action: 'metinKaydet', token: o.yt, metin: { tur: 'baslik', tarih: '08.12.2026', metin: 'Bir paragraf.', cevap: 'Başlık' } });
-  assert.strictEqual(s2.metin.bolum, '2. Başlıklandırma');
-  assert.strictEqual(o.sayfa('Metinler').veri[2][6], 'Başlıklandırma');
+  const s2 = o.istek({ action: 'metinKaydet', token: o.yt, metin: { tur: 'test', tarih: '08.12.2026', metin: 'Başkent?', siklar: ['İzmir', 'Ankara'], dogru: 1 } });
+  assert.strictEqual(s2.metin.bolum, '2. Test');
+  assert.strictEqual(o.sayfa('Metinler').veri[2][6], 'Test');
+  const s3 = o.istek({ action: 'metinKaydet', token: o.yt, metin: { tur: 'soru', tarih: '08.12.2026', metin: 'S?', cevap: 'C' } });
+  assert.strictEqual(s3.metin.bolum, '3. Soru-Cevap');
 });
 
 test('formül gibi görünen metin hücreye kesme işaretiyle yazılır', () => {
@@ -148,8 +151,8 @@ test('elle eklenen satırlar (A–F): tarih/bölüm üst satırdan gelir, günü
   const v = o.sayfa('Metinler').veri;
   v.push(['08.12.2026', '', '1. Boşluk Doldurma', 'Kediler ve köpekler evde yaşar ve oynar.', 'köpekler | ve', 3]);
   v.push(['', 'Pazartesi tekrarı', '', "Türkiye'nin başkenti neresidir?", 'Ankara | ankara şehri', '']);
-  v.push(['', '', '2. Başlıklandırma', 'Bitkiler güneş ışığıyla kendi besinini üretir.', 'Fotosentez | Bitkilerde beslenme', 4]);
-  v.push(['', '', '', 'Fotosentez yaprakta olur. Yaprak yeşildir.', 'Yaprak ve fotosentez', 4]);
+  v.push(['', '', '2. Test', 'Bitkiler besinini nasıl üretir?', 'Solunum | *Fotosentez | Terleme', 4]);
+  v.push(['', '', '', 'Önceki sürümden kalan paragraf.', 'Eski başlık', 4, 'Başlıklandırma']);
   v.push([new Date(2026, 11, 9, 12), 'Salı', '', 'Cevapsız soru?', '', 5]);
   v.push(['', '', '', 'x y z', 'y', 2]);
   v.push(['1. Hafta', '', '', 'a b c', 'b', '']);
@@ -158,13 +161,15 @@ test('elle eklenen satırlar (A–F): tarih/bölüm üst satırdan gelir, günü
   const m = r.metinler;
   assert.strictEqual(m.length, 7, 'cevapsız satır katılımcıya gösterilmez');
   assert.deepStrictEqual(m.map(x => x.gun), ['2026-12-08', '2026-12-08', '2026-12-08', '2026-12-08', '2026-12-09', m[5].gun, m[6].gun]);
-  assert.deepStrictEqual(m.map(x => x.tur), ['bosluk', 'soru', 'baslik', 'baslik', 'bosluk', 'bosluk', 'soru']);
-  assert.deepStrictEqual(m.slice(0, 5).map(x => x.bolum), ['1. Boşluk Doldurma', '1. Boşluk Doldurma', '2. Başlıklandırma', '2. Başlıklandırma', '1. Boşluk Doldurma']);
+  assert.deepStrictEqual(m.map(x => x.tur), ['bosluk', 'soru', 'test', 'soru', 'bosluk', 'bosluk', 'soru']);
+  assert.deepStrictEqual(m.slice(0, 5).map(x => x.bolum), ['1. Boşluk Doldurma', '1. Boşluk Doldurma', '2. Test', '2. Test', '1. Boşluk Doldurma']);
   assert.deepStrictEqual(m.slice(0, 5).map(x => x.gunBasligi), ['Pazartesi tekrarı', 'Pazartesi tekrarı', 'Pazartesi tekrarı', 'Pazartesi tekrarı', 'Salı']);
   assert.deepStrictEqual(m[0].konumlar, [[11, 19], [31, 33]]); // ikinci "ve" köpeklerden sonraki tam kelime
   assert.strictEqual(m[1].cevap, 'Ankara');
   assert.strictEqual(m[1].puan, 5, 'boş puan varsayılan olur');
-  assert.deepStrictEqual(m[2].kabul, ['Fotosentez', 'Bitkilerde beslenme']);
+  assert.deepStrictEqual(m[2].siklar, ['Solunum', 'Fotosentez', 'Terleme']);
+  assert.strictEqual(m[2].dogruSik, 1);
+  assert.strictEqual(m[3].cevap, 'Eski başlık', 'eski başlıklandırma satırı soru-cevap olur');
   assert.strictEqual(m[4].gunYazi, '09.12.2026', 'E-Tablo tarihi de okunur');
   assert.ok(/^e[0-9a-f]{10}$/.test(m[5].gun) && m[5].gunYazi === '1. Hafta', 'tarih olmayan yazı gün adı olur');
   assert.ok(m[6].gun !== m[5].gun && m[6].gunYazi === '31.02.2026', 'geçersiz tarih yazı olarak kalır');
@@ -186,7 +191,7 @@ test('eski düzendeki "Metinler" sayfası yeni düzene geçirilir (başa Tarih v
   const t = o.istek({ action: 'giris', kullanici: 'ayse', sifre: '1' });
   assert.strictEqual(t.ok, true, JSON.stringify(t));
   const v = o.sayfa('Metinler').veri;
-  assert.strictEqual(v[0][0], 'Tarih');
+  assert.strictEqual(v[0][0], 'Tarih (ya da set adı)');
   assert.strictEqual(v[0][9], 'Eklenme');
   assert.deepStrictEqual(v[1].slice(0, 5), ['', '', 'Cumhuriyet', METIN, '1923']);
   assert.strictEqual(v[1][9], eklenme);
@@ -198,7 +203,7 @@ test('eski düzendeki "Metinler" sayfası yeni düzene geçirilir (başa Tarih v
   assert.strictEqual(m[1].tur, 'soru');
   // ikinci kez geçirilmez
   o.istek({ action: 'baslangic', token: t.token });
-  assert.strictEqual(o.sayfa('Metinler').veri[0][0], 'Tarih');
+  assert.strictEqual(o.sayfa('Metinler').veri[0][0], 'Tarih (ya da set adı)');
   assert.strictEqual(o.sayfa('Metinler').veri[0][2], 'Bölüm Başlığı');
 
   // Kendi başlıklarıyla eski düzen ("Paragraf başlığı | Ham metin | Boşluklar | Puan") de geçirilir
@@ -314,7 +319,7 @@ test('kontrol: doğru/yanlış, ipucu yarım puan, sürükle yarım puan, seri �
 
 test('soru: alternatif cevap kabul edilir; sürüklemede kelime sırası puanlanır', () => {
   const o = hazir();
-  const id = o.istek({ action: 'metinKaydet', token: o.yt, metin: { tur: 'soru', baslik: 'S', metin: 'İlk Meclis nerede açıldı?', cevap: 'Ankara Hacı Bayram | Ankara', puan: 9 } }).metin.id;
+  const id = o.istek({ action: 'metinKaydet', token: o.yt, metin: { tarih: '2026-01-05', tur: 'soru', baslik: 'S', metin: 'İlk Meclis nerede açıldı?', cevap: 'Ankara Hacı Bayram | Ankara', puan: 9 } }).metin.id;
   const t = o.giris.token;
   let r = o.istek({ action: 'kontrol', token: t, id, mod: 'yazma', cevaplar: ['ankara'] });
   assert.strictEqual(r.tam, true);
@@ -324,19 +329,109 @@ test('soru: alternatif cevap kabul edilir; sürüklemede kelime sırası puanlan
   assert.deepStrictEqual(r.dogruCevaplar, ['Ankara', 'Hacı', 'Bayram']);
 });
 
-test('başlıklandırma: paragrafın başlığı yazılır ya da seçilir; alternatif başlık kabul edilir', () => {
+test('test (çoktan seçmeli): şıklar E sütununa yazılır, doğru şık puanlanır, 12 saatte yalnız ilk deneme puan alır', () => {
+  let simdi = Date.UTC(2026, 11, 8);
+  const o = hazir(() => simdi);
+  const RealNow = Date.now;
+  Date.now = () => simdi;
+  try {
+    const r0 = o.istek({ action: 'metinKaydet', token: o.yt, metin: { tur: 'test', tarih: '2026-12-08', metin: 'Türkiye\'nin başkenti?', siklar: ['İstanbul', ' Ankara ', '', 'İzmir'], dogru: 1, puan: 8 } });
+    assert.strictEqual(r0.ok, true, JSON.stringify(r0));
+    const v = o.sayfa('Metinler').veri;
+    assert.deepStrictEqual([...v[1].slice(2, 7)], ['2. Test', "Türkiye'nin başkenti?", 'İstanbul | *Ankara | İzmir', 8, 'Test']);
+    assert.deepStrictEqual([...r0.metin.siklar], ['İstanbul', 'Ankara', 'İzmir']);
+    assert.strictEqual(r0.metin.dogruSik, 1);
+    const id = r0.metin.id;
+    // eksik ya da hatalı şıklar
+    const hata = x => o.istek({ action: 'metinKaydet', token: o.yt, metin: Object.assign({ tarih: '2026-01-05', tur: 'test', metin: 'S?' }, x) });
+    assert.strictEqual(hata({ siklar: ['A'], dogru: 0 }).mesaj, 'En az iki şık yazın.');
+    assert.strictEqual(hata({ tarih: '  ', siklar: ['A', 'B'], dogru: 0 }).mesaj, 'Tarih ya da set adı yazın.', 'A sütunu boş kalmaz (üst satırın tarihini almasın)');
+    assert.strictEqual(hata({ siklar: ['A', 'B'] }).mesaj, 'Doğru şıkkı işaretleyin.');
+    assert.strictEqual(hata({ siklar: ['A', 'B|C'], dogru: 0 }).hata, 'eksik');
+
+    const t = o.giris.token;
+    // ilk deneme yanlış: puan yok, seri sıfır, Kayıtlar'a seçilen şık yazılır; sürükle modu ×0,5 uygulanmaz
+    let r = o.istek({ action: 'kontrol', token: t, id, mod: 'surukle', cevaplar: ['2'] });
+    assert.deepStrictEqual(r.sonuclar, [false]);
+    assert.deepStrictEqual(r.dogruCevaplar, ['B) Ankara']);
+    assert.strictEqual(r.kazanilan, 0);
+    assert.strictEqual(r.modCarpani, 1);
+    const k = o.sayfa('Kayıtlar').veri[1];
+    assert.strictEqual(k[5], 'Test');
+    assert.strictEqual(k[13], '✗ C) İzmir → B) Ankara');
+    // aynı 12 saat içinde doğru şık: şık denenerek puan toplanamaz
+    r = o.istek({ action: 'kontrol', token: t, id, mod: 'yazma', cevaplar: ['1'] });
+    assert.strictEqual(r.tam, true);
+    assert.strictEqual(r.kazanilan, 0);
+    assert.ok(/ilk denemeye/.test(r.bilgi), r.bilgi);
+    assert.strictEqual(r.profil.seri, 0, 'tekrar denemesi seriyi büyütmez');
+    // 13 saat sonra: tam puan; yarı yarıya ipucu yarım puan
+    simdi += 13 * 3600000;
+    r = o.istek({ action: 'kontrol', token: t, id, mod: 'yazma', cevaplar: ['1'], ipuclari: [0] });
+    assert.strictEqual(r.kazanilan, 4);
+    assert.strictEqual(r.profil.seri, 1);
+    assert.strictEqual(o.istek({ action: 'kontrol', token: t, id, mod: 'yazma', cevaplar: [''] }).sonuclar[0], false, 'boş seçim yanlış');
+
+    // toplu test
+    const tp = o.istek({
+      action: 'topluKaydet', token: o.yt, tur: 'test', tarih: 'Genel Kültür', bolum: '1. Test', puan: 3, sorular: [
+        { soru: 'S1?', siklar: ['a', 'b', 'c'], dogru: 2 }, { soru: 'S2?', siklar: ['x', 'y'], dogru: 0 }, { soru: 'S3?', siklar: ['tek'], dogru: 0 }
+      ]
+    });
+    assert.strictEqual(tp.eklenen, 2);
+    assert.deepStrictEqual(v[2].slice(0, 7), ['Genel Kültür', '', '1. Test', 'S1?', 'a | b | *c', 3, 'Test']);
+    const m = o.istek({ action: 'baslangic', token: t }).metinler.filter(x => x.gunYazi === 'Genel Kültür');
+    assert.strictEqual(m.length, 2);
+    assert.ok(/^e/.test(m[0].gun), 'tarih yerine ad: takvimden bağımsız set');
+  } finally {
+    Date.now = RealNow;
+  }
+});
+
+test('elle yazılan test satırları: "B) Ankara" gibi harfler atılır; yıldızsız test uyarı verir ve gösterilmez', () => {
   const o = hazir();
-  const id = o.istek({ action: 'metinKaydet', token: o.yt, metin: { tur: 'baslik', tarih: '2026-12-08', bolum: '2. Başlıklandırma', metin: 'Bitkiler güneş ışığıyla besin üretir.', cevap: 'Fotosentez | Bitkilerde beslenme', puan: 6 } }).metin.id;
-  const t = o.giris.token;
-  let r = o.istek({ action: 'kontrol', token: t, id, mod: 'yazma', cevaplar: ['bitkilerde beslenme'] });
-  assert.strictEqual(r.tam, true);
-  assert.strictEqual(r.kazanilan, 6);
-  r = o.istek({ action: 'kontrol', token: t, id, mod: 'surukle', cevaplar: ['Fotosentez'] });
-  assert.deepStrictEqual(r.dogruCevaplar, ['Fotosentez'], 'başlık sürüklemede tek parçadır');
-  assert.strictEqual(r.tam, true);
-  r = o.istek({ action: 'kontrol', token: t, id, mod: 'yazma', cevaplar: ['Solunum'] });
-  assert.deepStrictEqual(r.sonuclar, [false]);
-  assert.strictEqual(o.istek({ action: 'metinKaydet', token: o.yt, metin: { tur: 'baslik', metin: 'P', cevap: ' ' } }).hata, 'eksik');
+  const v = o.sayfa('Metinler').veri;
+  v.push(['08.12.2026', '', '', 'Başkent?', 'A) İstanbul | *B) Ankara | C) İzmir', 5, 'Test']);
+  v.push(['', '', '', 'Yıldızsız?', 'x | y', 5, 'Test']);
+  v.push(['', '', '', 'İki yıldız?', '*x | *y', 5, '']);
+  const y = o.istek({ action: 'yonetimVeri', token: o.yt }).metinler;
+  assert.deepStrictEqual(y[0].siklar, ['İstanbul', 'Ankara', 'İzmir']);
+  assert.ok(/Doğru şık işaretli değil/.test(y[1].uyarilar[0]));
+  assert.strictEqual(y[2].tur, 'test');
+  assert.strictEqual(y[2].dogruSik, 0);
+  assert.ok(/Birden fazla/.test(y[2].uyarilar[0]));
+  const m = o.istek({ action: 'baslangic', token: o.giris.token }).metinler;
+  assert.deepStrictEqual(m.map(x => x.metin), ['Başkent?', 'İki yıldız?']);
+});
+
+test('kelimenin bir parçası boşluk olabilir: "helikopterler" içinde "helikopter"', () => {
+  const o = hazir();
+  const metin = 'Helikopterler havada asılı kalabilir.';
+  const r = o.istek({ action: 'metinKaydet', token: o.yt, metin: { tur: 'bosluk', tarih: '2026-12-08', metin, konumlar: [[0, 10]] } });
+  assert.deepStrictEqual(r.metin.cevaplar, ['Helikopter']);
+  assert.strictEqual(o.sayfa('Metinler').veri[1][4], 'Helikopter');
+  // elle yazılan satırda da kelime içinde bulunur
+  o.sayfa('Metinler').veri.push(['08.12.2026', '', '', 'Uçaklar ve helikopterler uçar.', 'helikopter', 2]);
+  const m = o.istek({ action: 'baslangic', token: o.giris.token }).metinler;
+  assert.deepStrictEqual(m[1].konumlar, [[11, 21]]);
+  const k = o.istek({ action: 'kontrol', token: o.giris.token, id: m[1].id, mod: 'yazma', cevaplar: ['Helikopter'] });
+  assert.strictEqual(k.tam, true);
+});
+
+test('önceki sürümün başlık satırı ("… Başlıklandırma") yeni adlarla yazılır, veriler değişmez', () => {
+  const o = ortam();
+  o.g.depo.sayfalar.push({ ad: 'Kullanıcılar', veri: [['Kullanıcı', 'Şifre'], ['ayse', '1']] });
+  o.g.depo.sayfalar.push({ ad: 'Yöneticiler', veri: [['Yönetici', 'Şifre']] });
+  const eski = ['Tarih', 'Günün Başlığı', 'Bölüm Başlığı', 'Metin / Soru / Paragraf', 'Boşluklar / Cevap / Paragrafın Başlığı',
+    'Puan (boşluk ya da soru başına)', 'Tür (Boşluk / Soru / Başlıklandırma)', 'Konumlar (otomatik)', 'Kimlik (otomatik)', 'Eklenme'];
+  const satir = ['08.12.2026', 'G', '2. Başlıklandırma', 'Paragraf', 'Başlık', 5, 'Başlıklandırma', '', 'mxyz', ''];
+  o.g.depo.sayfalar.push({ ad: 'Metinler', veri: [eski, satir.slice()] });
+  const t = o.istek({ action: 'giris', kullanici: 'ayse', sifre: '1' });
+  const v = o.sayfa('Metinler').veri;
+  assert.strictEqual(v[0][6], 'Tür (Boşluk / Test / Soru)');
+  assert.deepStrictEqual(v[1], satir);
+  assert.strictEqual(t.veri.metinler[0].tur, 'soru');
+  assert.strictEqual(t.veri.metinler[0].id, 'mxyz');
 });
 
 test('günün tamamı tek istekte kontrol edilir: seri sırayla işler, Puanlar bir kez yazılır', () => {
@@ -381,8 +476,8 @@ test('günün tamamı tek istekte kontrol edilir: seri sırayla işler, Puanlar 
 
 test('yönetici: düzenleme kimliği korur, toplu soru ekler, siler; yönetici denemesi kaydedilmez', () => {
   const o = hazir();
-  const m = o.istek({ action: 'metinKaydet', token: o.yt, metin: { tur: 'bosluk', baslik: 'X', metin: 'a b c', konumlar: [[2, 3]] } }).metin;
-  const d = o.istek({ action: 'metinKaydet', token: o.yt, metin: { id: m.id, tur: 'bosluk', baslik: 'X2', metin: 'a b c d', konumlar: [[0, 1], [6, 7]], puan: 4 } });
+  const m = o.istek({ action: 'metinKaydet', token: o.yt, metin: { tarih: 'Set X', tur: 'bosluk', baslik: 'X', metin: 'a b c', konumlar: [[2, 3]] } }).metin;
+  const d = o.istek({ action: 'metinKaydet', token: o.yt, metin: { id: m.id, tarih: 'Set X', tur: 'bosluk', baslik: 'X2', metin: 'a b c d', konumlar: [[0, 1], [6, 7]], puan: 4 } });
   assert.strictEqual(d.metin.id, m.id);
   assert.deepStrictEqual(d.metin.cevaplar, ['a', 'd']);
   assert.strictEqual(o.sayfa('Metinler').veri.length, 2);
