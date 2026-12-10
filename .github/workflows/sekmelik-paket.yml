@@ -59,4 +59,4 @@ jobs:
           else
             tekrar gh release create "$tag" Sekmelik-Paket.zip --title "Sekmelik paylasim paketi" --notes "Otomatik paket" --target "${GITHUB_SHA}" --latest=false
           fi
-          tekrar gh release edit "$tag" --draft=false --notes "Otomatik paket: ${GITHUB_SHA}" --latest=false
+          tekrar gh release edit "$tag" --draft=false --notes "Otomatik paket: ${GITHUB_SHA}" --latest=false || echo "::warning::Yayin notu guncellenemedi (dosyalar yuklendi)"

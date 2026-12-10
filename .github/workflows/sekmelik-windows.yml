@@ -72,6 +72,6 @@ jobs:
           else
             tekrar gh release create "$tag" dist/Sekmelik-Kurulum.exe --title "Sekmelik Windows (son surum)" --notes "Otomatik derleme" --target "${GITHUB_SHA}" --latest=false
           fi
-          tekrar gh release edit "$tag" --draft=false --notes "Otomatik derleme: ${GITHUB_SHA}" --latest=false
+          tekrar gh release edit "$tag" --draft=false --notes "Otomatik derleme: ${GITHUB_SHA}" --latest=false || echo "::warning::Yayin notu guncellenemedi (dosyalar yuklendi)"
           # Paylasim paketini (Sekmelik-Paket.zip) yeniden olustur
           tekrar gh workflow run sekmelik-paket.yml --ref "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY"
