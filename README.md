@@ -77,8 +77,10 @@ https://github.com/mustafayenigir/xsaxa/releases/download/windows/Meyvem.exe
 
 ---
 
-## Sekmelik (Windows) — tarayıcı sekmelerini grupla, notla, tek tıkla aç
+## Sekmelik (Windows + Android) — tarayıcı sekmelerini grupla, notla, tek tıkla aç
 
-Ayrıntılar ve kullanım: [`sekmelik/README.md`](sekmelik/README.md)
+Ayrıntılar ve kullanım: [`sekmelik/README.md`](sekmelik/README.md). Bilgisayar ve telefon,
+Google E-Tablo üzerinden eşitlenir: [`sekmelik/apps_script/KURULUM.md`](sekmelik/apps_script/KURULUM.md)
 
-İndir: https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-windows/Sekmelik-Kurulum.exe
+- Windows: https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-windows/Sekmelik-Kurulum.exe
+- Android: https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-android/Sekmelik.apk

@@ -1270,9 +1270,9 @@ function kurulumRehberi() {
     baslik: 'Google E-Tablo kurulumu',
     govde: `<div class="rehber">
       ${adim(1, 'Yeni bir E-Tablo aç', '<button class="dugme kucuk" data-r="tablo">➕ sheets.new</button> Adını <b>Sekmelik</b> yap.')}
-      ${adim(2, 'Uzantılar › Apps Script', 'Açılan sayfadaki kodun hepsini sil. <button class="dugme kucuk" data-r="kod">📋 Sekmelik kodunu kopyala</button> ile kopyaladığın kodu yapıştır, 💾 Kaydet.')}
-      ${adim(3, 'Kurulumu çalıştır', 'Üstteki listeden <b>kurulum</b> seç, ▶ <b>Çalıştır</b>. İzin isterse: hesabını seç › <b>Gelişmiş</b> › <b>Sekmelik\'e git</b> › <b>İzin ver</b>. (Kod senin olduğu için Google bu uyarıyı gösterir.)')}
-      ${adim(4, 'Web uygulaması olarak dağıt', '<b>Dağıt › Yeni dağıtım</b> › ⚙️ <b>Web uygulaması</b>. Yürütme: <b>Ben</b>, Erişimi olanlar: <b>Herkes</b> › <b>Dağıt</b>. Çıkan <b>…/exec</b> adresini kopyala.')}
+      ${adim(2, 'Uzantılar › Apps Komut Dosyası', 'Açılan sayfadaki kodun hepsini sil. <button class="dugme kucuk" data-r="kod">📋 Sekmelik kodunu kopyala</button> ile kopyaladığın kodu yapıştır, 💾 Kaydet.')}
+      ${adim(3, 'Kurulumu çalıştır', 'Üstteki listeden <b>kurulum</b> seç, ▶ <b>Çalıştır</b>. İzin isterse: hesabını seç › <b>Gelişmiş</b> › <b>… (güvenli değil) sayfasına git</b> › <b>İzin ver</b>. (Kodu sen eklediğin için Google bu uyarıyı gösterir; veriler yalnızca senin E-Tablonda kalır.)')}
+      ${adim(4, 'Web uygulaması olarak dağıt', '<b>Dağıt › Yeni dağıtım</b> › ⚙️ › <b>Web uygulaması</b>. Şu kullanıcı olarak yürüt: <b>Ben</b>, Erişimi olan kullanıcılar: <b>Herkes</b> › <b>Dağıt</b>. Çıkan <b>…/exec</b> ile biten adresi kopyala.')}
       ${adim(5, 'Bağlantı kodunu al', 'E-Tabloya dön ve sayfayı yenile. Üstte <b>Sekmelik</b> menüsü çıkar › <b>Bağlantı kodunu göster</b> › adresi yapıştır › <b>Kopyala</b>.')}
       ${adim(6, 'Sekmelik\'e yapıştır', 'Ayarlar\'daki kutuya yapıştır ve <b>Bağlan</b>. Telefonda: bilgisayardaki "QR kodu göster"i telefonla tara.')}
       <p style="margin-top:10px">Ayrıntılı rehber: <a href="#" data-r="rehber">KURULUM.md</a></p></div>`,
