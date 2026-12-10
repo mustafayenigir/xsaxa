@@ -27,6 +27,15 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Ortak arayuzu kopyala (sekmelik/web) ve E-Tablo kodunu gom
+        shell: bash
+        run: |
+          rm -rf web && cp -r ../web web
+          node ../araclar/kod-uret.js web
+
+      - name: Esitleme testi (sahte E-Tabloyla iki cihaz)
+        run: node ../test/senkron-test.js
+
       - name: Surumu yaz
         shell: bash
         run: npm version "1.${GITHUB_RUN_NUMBER}.0" --no-git-tag-version --allow-same-version

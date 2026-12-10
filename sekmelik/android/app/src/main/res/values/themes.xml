@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Sekmelik" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/ana</item>
+        <item name="colorPrimaryDark">@color/ust</item>
+        <item name="colorAccent">@color/ana</item>
+        <item name="android:statusBarColor">@color/ust</item>
+        <item name="android:navigationBarColor">@color/arka</item>
+        <item name="android:windowBackground">@color/arka</item>
+        <item name="android:windowLightStatusBar">@bool/acik_tema</item>
+    </style>
+</resources>

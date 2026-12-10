@@ -1,0 +1,77 @@
+name: Sekmelik Android Derle
+
+# Sekmelik telefon uygulaması. Arayüz bilgisayarla ortak (sekmelik/web). Sadece sekmelik/ değişince (veya elle) çalışır.
+on:
+  push:
+    branches: [ main, master, 'claude/**' ]
+    paths:
+      - 'sekmelik/**'
+      - '!sekmelik/desktop/**'
+      - '.github/workflows/sekmelik-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sekmelik
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Node 22 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Arayuz kodunu denetle ve esitleme testini calistir
+        run: |
+          for f in web/*.js; do node --check "$f"; done
+          node test/senkron-test.js
+
+      - name: E-Tablo kodunu arayuze gom
+        run: node araclar/kod-uret.js
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: APK derle
+        working-directory: sekmelik/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk ../Sekmelik.apk
+
+      - name: Yukle (Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sekmelik-android
+          path: sekmelik/Sekmelik.apk
+          if-no-files-found: error
+
+      # Sabit indirme baglantisi: https://github.com/<kullanici>/<depo>/releases/download/sekmelik-android/Sekmelik.apk
+      - name: Yayinla
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          tag=sekmelik-android
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" Sekmelik.apk --clobber
+          else
+            gh release create "$tag" Sekmelik.apk --title "Sekmelik Android (son surum)" --notes "Otomatik derleme" --target "${GITHUB_SHA}" --latest=false
+          fi
+          gh release edit "$tag" --draft=false --notes "Otomatik derleme: ${GITHUB_SHA}" --latest=false
+          # Uygulama bu dosyaya bakarak yeni surum olup olmadigini anlar
+          printf '{"code":%d,"name":"1.%s","apk":"https://github.com/%s/releases/download/sekmelik-android/Sekmelik.apk"}\n' \
+            "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" "$GITHUB_REPOSITORY" > version.json
+          cat version.json
+          gh release upload "$tag" version.json --clobber

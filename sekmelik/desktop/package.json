@@ -28,7 +28,7 @@
       "preload.js",
       "tarayicilar.js",
       "sistem.js",
-      "renderer/**",
+      "web/**",
       "build/icon.png"
     ],
     "win": {

@@ -28,3 +28,9 @@ oku/mobilertc/mobilertc.aar
 sekmelik/desktop/node_modules/
 sekmelik/desktop/dist/
 sekmelik/desktop/package-lock.json
+sekmelik/desktop/web/
+sekmelik/web/appsscript-kodu.js
+sekmelik/android/.gradle/
+sekmelik/android/build/
+sekmelik/android/app/build/
+sekmelik/android/local.properties

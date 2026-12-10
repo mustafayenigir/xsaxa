@@ -65,6 +65,20 @@ ipcMain.handle('gorevYoneticisi', () => {
 });
 ipcMain.handle('yedekKlasoru', () => shell.openPath(YEDEK));
 
+// Google E-Tablo eşitlemesi: Apps Script web uygulamasına istek (yalnızca script.google.com).
+// Google önce 302 ile script.googleusercontent.com'a yönlendirir; fetch bunu GET olarak izler, cevap oradan gelir.
+ipcMain.handle('post', async (_e, url, govde) => {
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(String(url))) return null;
+  try {
+    const r = await fetch(url, {
+      method: 'POST', redirect: 'follow', body: String(govde || ''),
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      signal: AbortSignal.timeout(60000),
+    });
+    return await r.text();
+  } catch (_) { return null; }
+});
+
 // Sayfa başlığını getir (link eklerken başlık yazmak zorunda kalınmasın)
 ipcMain.handle('baslik', async (_e, url) => {
   if (!tarayicilar.gecerli(url)) return '';
@@ -210,7 +224,9 @@ function pencereAc(gorunur) {
     },
   });
   pencere.webContents.session.setSpellCheckerLanguages(['tr-TR', 'en-US']);
-  pencere.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  // Arayüz telefonla ortak: paketlenmiş uygulamada desktop/web, geliştirirken sekmelik/web
+  const web = fs.existsSync(path.join(__dirname, 'web', 'index.html')) ? path.join(__dirname, 'web') : path.join(__dirname, '..', 'web');
+  pencere.loadFile(path.join(web, 'index.html'));
   pencere.once('ready-to-show', () => { if (gorunur) pencere.show(); });
 
   // Sayfa içinden açılmaya çalışılan linkler varsayılan tarayıcıya gitsin, uygulama içinde açılmasın

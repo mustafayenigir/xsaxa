@@ -1,6 +1,8 @@
 // Sekmelik arayüzü. Veriler ana süreçteki veri.json dosyasında durur; burada düz JavaScript nesnesi olarak tutulur.
 'use strict';
-const api = window.sekmelik;
+const api = window.platform;
+const TELEFON = api.tur === 'telefon';
+if (TELEFON) document.documentElement.classList.add('telefon');
 
 // ==================================================================== yardımcılar
 const $ = (s, k = document) => k.querySelector(s);
@@ -35,6 +37,9 @@ function hostRenk(host) {
   return `hsl(${h % 360} 55% 52%)`;
 }
 const ilkSatir = (s) => String(s || '').split('\n').find((x) => x.trim()) || '';
+// Notlar biçimli (HTML) saklanır; önizleme ve arama için düz metne çevrilir
+const notDuz = (h) => Editor.duzMetin(h);
+const notOn = (h) => ilkSatir(notDuz(h));
 const tarihBicim = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const gunBicim = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
 const saatBicim = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' });
@@ -109,13 +114,21 @@ function duzelt(gruplar) {
 
 let veri;
 try { veri = JSON.parse(api.yukle() || 'null'); } catch (_) { veri = null; }
-if (!veri || !Array.isArray(veri.gruplar)) veri = { surum: 1, gruplar: [], notDefteri: '' };
+if (!veri || !Array.isArray(veri.gruplar)) veri = { surum: 2, gruplar: [], notDefteri: '' };
 veri.ayarlar = Object.assign(bosAyarlar(), veri.ayarlar || {});
 veri.notDefteri = veri.notDefteri || '';
 duzelt(veri.gruplar);
+if ((veri.surum || 1) < 2) {
+  // Önceki sürümde notlar düz yazıydı: biçimli nota çevir
+  for (const { g } of gez()) { g.not = Editor.metindenHtml(g.not); for (const l of g.linkler) l.not = Editor.metindenHtml(l.not); }
+  veri.notDefteri = Editor.metindenHtml(veri.notDefteri);
+  veri.surum = 2;
+}
+veri.senkron = Object.assign({ kod: '', imlec: 0, imzalar: {}, sonBasari: 0, tablo: '' }, veri.senkron || {});
 
 let kayitZamanlayici = null;
-function kaydet() {
+function kaydet() { kaydetSessiz(); senkronPlanla(); hatirlatmalariBildir(); }
+function kaydetSessiz() {
   clearTimeout(kayitZamanlayici);
   kayitZamanlayici = setTimeout(() => {
     kayitZamanlayici = null;
@@ -123,6 +136,7 @@ function kaydet() {
   }, 300);
 }
 window.addEventListener('beforeunload', () => {
+  editorleriKaydet();
   if (kayitZamanlayici) { clearTimeout(kayitZamanlayici); kayitZamanlayici = null; api.kaydetSenkron(JSON.stringify(veri)); }
 });
 
@@ -186,13 +200,14 @@ function tarayiciSecenekleri() {
       for (const p of t.profiller) s.push({ anahtar: t.id + '|' + p.dizin, ad: `${t.ad} — ${p.ad}`, kisa: `${kisaAd(t.ad)} · ${p.ad}` });
     } else s.push({ anahtar: t.id, ad: t.ad, kisa: kisaAd(t.ad) });
   }
-  s.push({ anahtar: 'varsayilan', ad: 'Windows varsayılan tarayıcısı', kisa: 'Varsayılan tarayıcı' });
+  s.push({ anahtar: 'varsayilan', ad: TELEFON ? 'Telefonun varsayılan tarayıcısı' : 'Windows varsayılan tarayıcısı', kisa: 'Varsayılan tarayıcı' });
   return s;
 }
 function secenek(anahtar) { return tarayiciSecenekleri().find((x) => x.anahtar === anahtar); }
 function varsayilanAnahtar() {
   const s = tarayiciSecenekleri();
   if (veri.ayarlar.tarayici && secenek(veri.ayarlar.tarayici)) return veri.ayarlar.tarayici;
+  if (TELEFON) return 'varsayilan';
   return (s.find((x) => x.anahtar.startsWith('chrome')) || s[0]).anahtar;
 }
 function grupTarayicisi(g) {
@@ -393,7 +408,7 @@ function grupMenusu(g, konum) {
     { ikon: '✏️', yazi: 'Yeniden adlandır', tik: () => grupAdlandir(g) },
     { ikon: '🎨', yazi: 'Rengini değiştir', tik: () => grupRenk(g) },
     { ikon: '📁', yazi: 'Başka yere taşı…', tik: () => grupTasiSor(g) },
-    { ikon: '📋', yazi: 'Tüm adresleri kopyala', pasif: !g.linkler.length, tik: () => { navigator.clipboard.writeText(g.linkler.map((l) => l.url).join('\n')); toast('Adresler kopyalandı.'); } },
+    { ikon: '📋', yazi: 'Tüm adresleri kopyala', pasif: !g.linkler.length, tik: () => { api.kopyala(g.linkler.map((l) => l.url).join('\n')); toast('Adresler kopyalandı.'); } },
     { ayirici: true },
     { ikon: '🗑', yazi: 'Grubu sil', tehlike: true, tik: () => grupSil(g) },
   ]);
@@ -480,13 +495,13 @@ function linkMenusu(l, g, konum) {
     { baslik: 'Başka tarayıcıda aç' },
     ...secs.filter((s) => s.anahtar !== grupTarayicisi(g)).map((s) => ({ ikon: '', yazi: s.ad, tik: () => linkAc(l, g, s.anahtar) })),
     { ayirici: true },
-    { ikon: '📝', yazi: 'Not yaz / düzenle', tik: () => { acikLink = l.id; cizAna(); odakla(`[data-link="${l.id}"] [data-alan="not"]`); } },
+    { ikon: '📝', yazi: 'Not yaz / düzenle', tik: () => { acikLink = l.id; cizAna(); odakla(`[data-link="${l.id}"] .zengin-alan`); } },
     { ikon: '⏰', yazi: 'Sonra yapılacak', tik: () => durumAyarla([l.id], l.durum === 'sonra' ? '' : 'sonra') },
     { ikon: '👀', yazi: 'Sonra incele', tik: () => durumAyarla([l.id], l.durum === 'incele' ? '' : 'incele') },
     { ikon: '✓', yazi: 'Bitti', tik: () => durumAyarla([l.id], l.durum === 'bitti' ? '' : 'bitti') },
     { ayirici: true },
     { ikon: '📁', yazi: 'Başka gruba taşı…', tik: () => linkTasiSor([l.id]) },
-    { ikon: '📋', yazi: 'Adresi kopyala', tik: () => { navigator.clipboard.writeText(l.url); toast('Adres kopyalandı.'); } },
+    { ikon: '📋', yazi: 'Adresi kopyala', tik: () => { api.kopyala(l.url); toast('Adres kopyalandı.'); } },
     { ikon: '🗑', yazi: 'Sil', tehlike: true, tik: () => linkSil([l.id]) },
   ]);
 }
@@ -495,6 +510,7 @@ function odakla(secici) {
   if (!e) return;
   e.focus();
   if (e.setSelectionRange && e.value != null) e.setSelectionRange(e.value.length, e.value.length);
+  else if (e.isContentEditable) { const r = document.createRange(); r.selectNodeContents(e); r.collapse(false); const sec = getSelection(); sec.removeAllRanges(); sec.addRange(r); }
   e.scrollIntoView({ block: 'nearest' });
 }
 
@@ -570,7 +586,7 @@ function linkHtml(l, g, { yolGoster } = {}) {
         <div class="link-alt">
           ${yolGoster ? `<span class="grup-cip" data-is="git-grup" data-id="${g.id}" title="Gruba git"><span class="nokta" style="display:inline-block;width:7px;height:7px;background:${renk(g.renk)}"></span> ${esc(yolMetni(g))}</span>` : ''}
           <span>${vurgula(host)}</span>
-          ${l.not ? `<span class="not-on" title="${esc(l.not)}">📝 ${vurgula(ilkSatir(l.not))}</span>` : ''}
+          ${notOn(l.not) ? `<span class="not-on" title="${esc(notDuz(l.not).slice(0, 600))}">📝 ${vurgula(notOn(l.not))}</span>` : ''}
         </div>
       </div>
       ${l.hatirlat ? `<span class="cip zil ${gecti ? 'gecti' : ''}" title="Hatırlatma: ${esc(uzunTarih(l.hatirlat))}">🔔 ${esc(kisaTarih(l.hatirlat))}</span>` : ''}
@@ -589,10 +605,10 @@ function detayHtml(l) {
     `<button class="durum-d ${d || 'yok'} ${(l.durum || '') === d ? 'secili' : ''}" data-is="durum" data-durum="${d}">${d ? DURUMLAR[d].ikon + ' ' + DURUMLAR[d].ad : 'Durum yok'}</button>`).join('');
   const bilgi = [`Eklendi: ${uzunTarih(l.olustu)}`, l.sonAcilis ? `Son açılış: ${uzunTarih(l.sonAcilis)}` : 'Henüz açılmadı'].join(' · ');
   return `<div class="detay">
-    <label class="tam">Not
-      <textarea class="alan" data-alan="not" rows="3" placeholder="Bu sekmeyle ilgili notun… Örn: Fiyat düşünce alacağım. / Fatura gelince ödeyeceğim. / Raporu yazarken kaynak olarak kullanacağım.">${esc(l.not)}</textarea>
-    </label>
-    <label>Durum<div class="durumlar">${durumlar}</div></label>
+    <div class="tam etiket">Not
+      <div data-editor="link" data-yer="Bu sekmeyle ilgili notun… Örn: Fiyat düşünce alacağım. / Fatura gelince ödeyeceğim."></div>
+    </div>
+    <div class="etiket">Durum<div class="durumlar">${durumlar}</div></div>
     <label>Hatırlat
       <div class="hatirlat-satir">
         <input class="alan" type="datetime-local" data-alan="hatirlat" value="${l.hatirlat ? yerelISO(l.hatirlat) : ''}">
@@ -624,7 +640,7 @@ function kartHtml(g) {
     <span class="serit" style="background:${renk(g.renk)}"></span>
     <div class="k-ad">${vurgula(g.ad)}</div>
     <div class="k-bilgi">${bilgi}</div>
-    ${g.not ? `<div class="k-not">📝 ${vurgula(ilkSatir(g.not))}</div>` : ''}
+    ${notOn(g.not) ? `<div class="k-not">📝 ${vurgula(notOn(g.not))}</div>` : ''}
     <div class="k-alt"><button class="dugme kucuk" data-kart-ac="${g.id}" ${ln ? '' : 'disabled'} title="${ln ? 'Bu gruptaki ve alt gruplarındaki tüm linkleri aç' : 'Grup boş'}">▶ Aç</button></div>
   </div>`;
 }
@@ -640,11 +656,14 @@ function secimCubugu() {
 
 function cizAna() {
   const ana = $('#ana');
+  editorleriKaydet();
+  bekleyenCizim = false;
   const kaydir = ana.scrollTop;
   const aktif = document.activeElement;
   let odak = null;
   if (aktif && ana.contains(aktif)) {
     if (aktif.id) odak = '#' + aktif.id;
+    else if (aktif.classList.contains('zengin-alan')) { const ln = aktif.closest('[data-link]'); const ed = aktif.closest('[data-editor]'); odak = (ln ? `[data-link="${ln.dataset.link}"] ` : `[data-editor="${ed ? ed.dataset.editor : ''}"] `) + '.zengin-alan'; }
     else if (aktif.dataset.alan) { const ln = aktif.closest('[data-link]'); odak = (ln ? `[data-link="${ln.dataset.link}"] ` : '') + `[data-alan="${aktif.dataset.alan}"]`; }
   }
   const sec = odak && aktif.selectionStart != null ? [aktif.selectionStart, aktif.selectionEnd] : null;
@@ -659,11 +678,65 @@ function cizAna() {
     case 'ayarlar': ana.innerHTML = ayarlarSayfasi(); break;
     default: ana.innerHTML = veri.gruplar.length ? kokSayfasi() : hosgeldinSayfasi();
   }
+  editorleriBagla();
   ana.scrollTop = kaydir;
-  if (odak) { const e = $(odak, ana); if (e) { e.focus(); if (sec && e.setSelectionRange) try { e.setSelectionRange(sec[0], sec[1]); } catch (_) {} } }
+  if (odak) { const e = $(odak, ana); if (e) { if (e.isContentEditable) odakla(odak); else { e.focus(); if (sec && e.setSelectionRange) try { e.setSelectionRange(sec[0], sec[1]); } catch (_) {} } } }
+  mobilBaslik();
 }
 function ciz() { cizYan(); cizAna(); }
+
+// ---------------------------------------------------------------- biçimli not editörleri
+function editorleriKaydet() { $$('#ana .editor').forEach((k) => k.__hemenKaydet && k.__hemenKaydet()); }
+function linkSor() {
+  return sor('Bağlantı ekle', 'https://', { evet: 'Ekle', metin: 'Seçili yazıya ya da imlecin olduğu yere bağlantı eklenir. Notta Ctrl + tıklayınca açılır.' }).then((u) => {
+    if (!u) return null;
+    if (/^mailto:/i.test(u)) return u;
+    return linkleriCikar(u).urller[0] || null;
+  });
+}
+function notOnizlemeGuncelle(l) {
+  const on = $(`[data-link="${l.id}"] .link-alt`);
+  if (!on) return;
+  const n = notOn(l.not);
+  let el = $('.not-on', on);
+  if (!el) { el = document.createElement('span'); el.className = 'not-on'; on.appendChild(el); }
+  el.textContent = n ? '📝 ' + n : '';
+  el.hidden = !n;
+}
+function editorleriBagla() {
+  for (const kap of $$('#ana [data-editor]')) {
+    const tur = kap.dataset.editor;
+    let html, kaydetF;
+    if (tur === 'link') {
+      const x = linkBul(kap.closest('[data-link]').dataset.link); if (!x) continue;
+      const l = x.l;
+      html = l.not;
+      kaydetF = (h) => { if (h === l.not) return; l.not = h; kaydet(); notOnizlemeGuncelle(l); };
+    } else if (tur === 'grup') {
+      const x = grupBul(gorunum.id); if (!x) continue;
+      const g = x.g;
+      html = g.not;
+      kaydetF = (h) => { if (h === g.not) return; g.not = h; kaydet(); notKaydedildi(); };
+    } else {
+      html = veri.notDefteri;
+      kaydetF = (h) => { if (h === veri.notDefteri) return; veri.notDefteri = h; kaydet(); notKaydedildi(); };
+    }
+    Editor.olustur(kap, { html, yerTutucu: kap.dataset.yer, buyuk: tur !== 'link', degisince: kaydetF, linkSor, harici: (u) => api.harici(u) });
+  }
+}
+// Başka cihazdan değişiklik geldi: yazı yazılırken ekranı yeniden çizme (yazı kaybolmasın), bitince çiz
+let bekleyenCizim = false;
+function yaziyorMu() {
+  const a = document.activeElement;
+  return !!(a && $('#ana').contains(a) && (a.isContentEditable || a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'));
+}
+function uzaktanDegisti() {
+  if (yaziyorMu() || modalCoz) { bekleyenCizim = true; cizYan(); }
+  else ciz();
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (bekleyenCizim && !modalCoz && !yaziyorMu()) ciz(); }, 250));
 function git(g) {
+  cekmece(false);
   gorunum = g;
   acikLink = null;
   secili.clear();
@@ -678,7 +751,7 @@ function git(g) {
 
 function hosgeldinSayfasi() {
   return `<div class="hosgeldin">
-    <img src="../build/icon.png" alt="" style="width:64px;height:64px;border-radius:16px">
+    <img src="icon.png" alt="" style="width:64px;height:64px;border-radius:16px">
     <h1>Sekmelik'e hoş geldin 👋</h1>
     <p class="giris">Tarayıcında açık duran sekmeleri burada gruplar ve alt gruplar hâlinde sakla.
       Sekmeleri tarayıcıda kapatabilirsin; hiçbiri kaybolmaz. Gerektiğinde tek bir sekmeyi ya da bütün bir grubu tek tıkla açarsın.</p>
@@ -718,7 +791,7 @@ function grupSayfasi() {
     g.sonAcilis ? `son açılış ${uzunTarih(g.sonAcilis)}` : ''].filter(Boolean).join(' · ');
   let govde;
   if (grupSekme === 'notlar') {
-    govde = `<textarea class="not-alani" data-alan-grup="not" placeholder="Bu grupla ilgili notların…&#10;&#10;Örn:&#10;- Ödeme sayfası için faturanın gelmesini bekliyorum.&#10;- Pazartesi toplantıdan önce bu sekmelere tekrar bak.">${esc(g.not)}</textarea>
+    govde = `<div data-editor="grup" data-yer="Bu grupla ilgili notların… Örn: Ödeme sayfası için faturanın gelmesini bekliyorum."></div>
       <div class="kaydedildi" id="notDurum">Yazdıkların otomatik kaydedilir.</div>`;
   } else {
     const kartlar = g.gruplar.length
@@ -748,12 +821,12 @@ function grupSayfasi() {
     <div class="alt-bilgi">${esc(bilgi)}</div>
     <div class="ekle-kutu">
       <span class="ikon">🔗</span>
-      <input id="ekleInput" placeholder="Link yapıştır ve Enter'a bas — birden fazla linki birlikte de yapıştırabilirsin" autocomplete="off" spellcheck="false">
+      <input id="ekleInput" placeholder="${TELEFON ? 'Link yapıştır ve ekle' : "Link yapıştır ve Enter'a bas — birden fazla linki birlikte de yapıştırabilirsin"}" autocomplete="off" spellcheck="false">
       <button class="dugme ana-d" data-is="link-ekle">Ekle</button>
     </div>
     <div class="sekmeler">
       <button class="sekme ${grupSekme === 'linkler' ? 'secili' : ''}" data-is="grup-sekme" data-sekme="linkler">🔗 Linkler (${g.linkler.length})</button>
-      <button class="sekme ${grupSekme === 'notlar' ? 'secili' : ''}" data-is="grup-sekme" data-sekme="notlar">📝 Notlar${g.not.trim() ? '<span class="isaret"></span>' : ''}</button>
+      <button class="sekme ${grupSekme === 'notlar' ? 'secili' : ''}" data-is="grup-sekme" data-sekme="notlar">📝 Notlar${notDuz(g.not).trim() ? '<span class="isaret"></span>' : ''}</button>
     </div>
     ${govde}
   </div>`;
@@ -791,14 +864,14 @@ function akilliSayfa(tur) {
 function notDefteriSayfasi() {
   return `<div class="sayfa"><div class="yol"></div><div class="baslik-satir"><h1 style="cursor:default">📒 Not defteri</h1></div>
     <div class="alt-bilgi">Hiçbir gruba ait olmayan genel notların için. Her grubun da kendi "Notlar" sekmesi var.</div>
-    <textarea class="not-alani" data-alan-genel="notDefteri" style="min-height:520px" placeholder="Aklına gelenleri buraya yaz…">${esc(veri.notDefteri)}</textarea>
+    <div data-editor="genel" data-yer="Aklına gelenleri buraya yaz…"></div>
     <div class="kaydedildi" id="notDurum">Yazdıkların otomatik kaydedilir.</div></div>`;
 }
 function aramaSayfasi() {
   const q = aramaMetni.toLocaleLowerCase('tr');
   const icer = (s) => String(s || '').toLocaleLowerCase('tr').includes(q);
-  const gruplar = [...gez()].map((x) => x.g).filter((g) => icer(g.ad) || icer(g.not));
-  const linkler = tumLinkler().filter(({ l }) => icer(l.baslik) || icer(l.url) || icer(l.not));
+  const gruplar = [...gez()].map((x) => x.g).filter((g) => icer(g.ad) || icer(notDuz(g.not)));
+  const linkler = tumLinkler().filter(({ l }) => icer(l.baslik) || icer(l.url) || icer(notDuz(l.not)));
   return `<div class="sayfa"><div class="yol"></div><div class="baslik-satir"><h1 style="cursor:default">🔎 "${esc(aramaMetni)}"</h1>
       ${linkler.length ? `<span class="bosluk"></span><button class="dugme ana-d" data-is="liste-ac">▶ Bulunanları aç (${linkler.length})</button>` : ''}</div>
     <div class="alt-bilgi">${gruplar.length} grup, ${linkler.length} link bulundu. Aramayı kapatmak için <span class="kbd">Esc</span>.</div>
@@ -910,8 +983,9 @@ api.onSistem((v) => { sistemSon = v; if (gorunum.tur === 'sistem') sistemYenile(
 
 // Yan çubuktaki küçük ölçer (çok hafif: yalnızca genel işlemci/bellek)
 async function miniOlcer() {
-  if (document.hidden) return;
+  if (document.hidden || !api.ozellik.sistem) return;
   const o = await api.sistemOzet();
+  if (!o) return;
   const bellekY = Math.round(100 * (o.toplamBellek - o.bosBellek) / o.toplamBellek);
   $('#miniCpu').textContent = '%' + o.islemci;
   $('#miniRam').textContent = '%' + bellekY;
@@ -930,27 +1004,30 @@ document.addEventListener('visibilitychange', () => {
 function anahtarHtml(ad, acik) { return `<label class="anahtar"><input type="checkbox" data-ayar="${ad}" ${acik ? 'checked' : ''}><span></span></label>`; }
 function ayarlarSayfasi() {
   const a = veri.ayarlar;
+  const oz = api.ozellik;
   const secs = tarayiciSecenekleri();
   const vars = varsayilanAnahtar();
-  const yerImiKaynak = tarayiciListesi.filter((t) => t.tur === 'chromium');
+  const yerImiKaynak = oz.yerImleri ? tarayiciListesi.filter((t) => t.tur === 'chromium') : [];
+  const cihaz = TELEFON ? 'Telefon' : 'Windows';
   return `<div class="sayfa" style="max-width:820px"><div class="yol"></div>
     <div class="baslik-satir"><h1 style="cursor:default">⚙️ Ayarlar ve yedek</h1></div><div class="alt-bilgi">Sekmelik ${esc(api.surum())}</div>
+    ${senkronAyarHtml()}
     <div class="ayar-bolum"><h3>Tarayıcı</h3>
       <div class="ayar"><div class="a-yazi"><b>Linkler hangi tarayıcıda açılsın?</b><span>Her grup için ayrıca "Hepsini aç ▾" menüsünden farklı bir tarayıcı seçebilirsin.</span></div>
-        <select class="alan" data-ayar-sec="tarayici">${secs.map((s) => `<option value="${esc(s.anahtar)}" ${s.anahtar === vars ? 'selected' : ''}>${esc(s.ad)}</option>`).join('')}</select></div>
-      <div class="ayar"><div class="a-yazi"><b>Grupları yeni pencerede aç</b><span>Bir grubu topluca açınca sekmeler ayrı bir pencerede gelir; işin bitince o pencereyi kapatman yeterli.</span></div>${anahtarHtml('yeniPencere', a.yeniPencere)}</div>
-      <div class="ayar"><div class="a-yazi"><b>Bulunan tarayıcılar</b><span>${tarayiciListesi.length ? tarayiciListesi.map((t) => esc(t.ad) + (t.profiller.length > 1 ? ` (${t.profiller.length} profil)` : '')).join(', ') : 'Hiçbiri bulunamadı; Windows varsayılan tarayıcısı kullanılacak.'}</span></div>
-        <button class="dugme kucuk" data-is="tarayici-yenile">Yeniden tara</button></div>
+        <select class="alan" data-ayar-sec="tarayici">${secs.map((x) => `<option value="${esc(x.anahtar)}" ${x.anahtar === vars ? 'selected' : ''}>${esc(x.ad)}</option>`).join('')}</select></div>
+      ${oz.yeniPencere ? `<div class="ayar"><div class="a-yazi"><b>Grupları yeni pencerede aç</b><span>Bir grubu topluca açınca sekmeler ayrı bir pencerede gelir; işin bitince o pencereyi kapatman yeterli.</span></div>${anahtarHtml('yeniPencere', a.yeniPencere)}</div>` : ''}
+      ${TELEFON ? '' : `<div class="ayar"><div class="a-yazi"><b>Bulunan tarayıcılar</b><span>${tarayiciListesi.length ? tarayiciListesi.map((t) => esc(t.ad) + (t.profiller.length > 1 ? ` (${t.profiller.length} profil)` : '')).join(', ') : 'Hiçbiri bulunamadı; Windows varsayılan tarayıcısı kullanılacak.'}</span></div>
+        <button class="dugme kucuk" data-is="tarayici-yenile">Yeniden tara</button></div>`}
     </div>
     <div class="ayar-bolum"><h3>Görünüm ve çalışma</h3>
       <div class="ayar"><div class="a-yazi"><b>Tema</b></div>
-        <select class="alan" data-ayar-sec="tema"><option value="sistem" ${a.tema === 'sistem' ? 'selected' : ''}>Windows ile aynı</option><option value="acik" ${a.tema === 'acik' ? 'selected' : ''}>Açık</option><option value="koyu" ${a.tema === 'koyu' ? 'selected' : ''}>Koyu</option></select></div>
-      <div class="ayar"><div class="a-yazi"><b>Kapatınca arka planda çalışsın</b><span>Pencereyi kapatınca saatin yanındaki simgede bekler; hatırlatmalar zamanında gelir.</span></div>${anahtarHtml('tepside', a.tepside)}</div>
-      <div class="ayar"><div class="a-yazi"><b>Windows açılınca başlat</b><span>${a.tepside ? 'Bilgisayar açılınca sessizce simge olarak başlar.' : 'Bilgisayar açılınca Sekmelik de açılır.'}</span></div>${anahtarHtml('windowsIleBaslat', a.windowsIleBaslat)}</div>
+        <select class="alan" data-ayar-sec="tema"><option value="sistem" ${a.tema === 'sistem' ? 'selected' : ''}>${cihaz} ile aynı</option><option value="acik" ${a.tema === 'acik' ? 'selected' : ''}>Açık</option><option value="koyu" ${a.tema === 'koyu' ? 'selected' : ''}>Koyu</option></select></div>
+      ${oz.tepsi ? `<div class="ayar"><div class="a-yazi"><b>Kapatınca arka planda çalışsın</b><span>Pencereyi kapatınca saatin yanındaki simgede bekler; hatırlatmalar zamanında gelir, eşitleme sürer.</span></div>${anahtarHtml('tepside', a.tepside)}</div>
+      <div class="ayar"><div class="a-yazi"><b>Windows açılınca başlat</b><span>${a.tepside ? 'Bilgisayar açılınca sessizce simge olarak başlar.' : 'Bilgisayar açılınca Sekmelik de açılır.'}</span></div>${anahtarHtml('windowsIleBaslat', a.windowsIleBaslat)}</div>` : ''}
     </div>
     <div class="ayar-bolum"><h3>Yedek ve içe aktarma</h3>
-      <div class="ayar"><div class="a-yazi"><b>Yedek al</b><span>Tüm grupları, linkleri ve notları tek dosyaya kaydeder. Ayrıca Sekmelik her gün kendiliğinden bir yedek alır (son 30 gün).</span></div>
-        <div class="dugmeler"><button class="dugme kucuk" data-is="disa-aktar">💾 Yedek dosyası kaydet</button><button class="dugme kucuk" data-is="yedek-klasoru">Otomatik yedekler</button></div></div>
+      <div class="ayar"><div class="a-yazi"><b>Yedek al</b><span>Tüm grupları, linkleri ve notları tek dosyaya kaydeder.${oz.yedekKlasoru ? ' Ayrıca Sekmelik her gün kendiliğinden bir yedek alır (son 30 gün).' : TELEFON ? ' Dosya İndirilenler klasörüne kaydedilir.' : ''}</span></div>
+        <div class="dugmeler"><button class="dugme kucuk" data-is="disa-aktar">💾 Yedek dosyası kaydet</button>${oz.yedekKlasoru ? '<button class="dugme kucuk" data-is="yedek-klasoru">Otomatik yedekler</button>' : ''}</div></div>
       <div class="ayar"><div class="a-yazi"><b>Dosyadan al</b><span>Sekmelik yedeği (.json) ya da tarayıcıdan dışa aktarılmış yer imleri (.html).</span></div>
         <button class="dugme kucuk" data-is="dosyadan-al">📂 Dosya seç</button></div>
       ${yerImiKaynak.length ? `<div class="ayar"><div class="a-yazi"><b>Tarayıcının yer imlerinden al</b><span>Yer imi klasörlerin, alt klasörleriyle birlikte yeni bir grup olarak gelir.</span></div>
@@ -1023,6 +1100,10 @@ async function dosyadanAl() {
     if (!secim) return;
     anlik();
     duzelt(j.gruplar);
+    if ((j.surum || 1) < 2) {
+      for (const { g } of gez(j.gruplar)) { g.not = Editor.metindenHtml(g.not); for (const l of g.linkler) l.not = Editor.metindenHtml(l.not); }
+      j.notDefteri = Editor.metindenHtml(j.notDefteri);
+    }
     if (secim === 'yerine') { veri.gruplar = j.gruplar; veri.notDefteri = j.notDefteri || veri.notDefteri; }
     else { const g = yeniGrup('Yedekten gelenler', 'gri'); g.gruplar = j.gruplar; veri.gruplar.push(g); }
     kaydet(); git({ tur: 'kok' });
@@ -1067,12 +1148,12 @@ function ornekOlustur() {
   const is = yeniGrup('İş', 'mavi');
   const proje = yeniGrup('Proje A', 'mavi');
   const toplanti = yeniGrup('Toplantı notları', 'mavi');
-  proje.not = 'Örnek grup notu: Teklif dosyası müşteriden gelince bu sekmelere tekrar bak.';
+  proje.not = 'Örnek grup notu: <b>Teklif dosyası</b> müşteriden gelince bu sekmelere <mark style="background-color: #fff176">tekrar bak</mark>.';
   is.gruplar.push(proje, toplanti);
   const alis = yeniGrup('Alışveriş', 'turuncu');
   const oku = yeniGrup('Okunacaklar', 'yesil');
   const w = yeniLink('https://tr.wikipedia.org/wiki/Sekme_(bilgisayar)', 'Sekme (bilgisayar) — Vikipedi');
-  w.not = 'Örnek not: Hafta sonu okuyacağım.'; w.durum = 'incele';
+  w.not = 'Örnek not: <b>Hafta sonu</b> okuyacağım.'; w.durum = 'incele';
   oku.linkler.push(w);
   veri.gruplar.push(is, alis, oku);
   kaydet();
@@ -1080,9 +1161,224 @@ function ornekOlustur() {
   toast('Örnek gruplar oluşturuldu. İstediğin gibi değiştirip silebilirsin.');
 }
 
+// ==================================================================== Google E-Tablo eşitleme
+const DAL = encodeURIComponent(window.SEKMELIK_DAL || 'main').replace(/%2F/g, '/');
+const KURULUM_URL = `https://github.com/mustafayenigir/xsaxa/blob/${DAL}/sekmelik/apps_script/KURULUM.md`;
+const KOD_URL = `https://github.com/mustafayenigir/xsaxa/blob/${DAL}/sekmelik/apps_script/Code.gs`;
+const senkronDurum = { calisiyor: false, tekrar: false, hata: '' };
+let senkronZaman = null;
+function senkronAcik() { return !!Senkron.kodCoz(veri.senkron.kod); }
+function senkronPlanla(ms) {
+  if (!senkronAcik()) return;
+  clearTimeout(senkronZaman);
+  senkronZaman = setTimeout(() => senkronEt(), ms == null ? 2500 : ms);
+}
+async function senkronEt(tam) {
+  const b = Senkron.kodCoz(veri.senkron.kod);
+  if (!b) return false;
+  if (senkronDurum.calisiyor) { senkronDurum.tekrar = true; return false; }
+  clearTimeout(senkronZaman);
+  senkronDurum.calisiyor = true;
+  senkronGoster();
+  editorleriKaydet();
+  try {
+    const { istek, baglam } = Senkron.hazirla(veri, Date.now());
+    istek.anahtar = b.anahtar;
+    istek.tam = !!tam;
+    kaydetSessiz();
+    const metin = await api.post(b.url, JSON.stringify(istek));
+    let c = null;
+    try { c = JSON.parse(metin); } catch (_) {}
+    if (!c) throw new Error(metin == null ? 'İnternete ya da E-Tabloya ulaşılamadı.' : 'E-Tablodan anlaşılmayan bir cevap geldi. Web uygulaması "Herkes" erişimiyle dağıtıldı mı?');
+    if (!c.ok) throw new Error(c.mesaj || c.hata || 'E-Tablo hatası');
+    const { degisti } = Senkron.uygula(veri, baglam, c, () => Object.assign(yeniGrup('', 'mavi'), { acik: false }));
+    veri.senkron.sonBasari = Date.now();
+    senkronDurum.hata = '';
+    kaydetSessiz();
+    if (degisti) { uzaktanDegisti(); hatirlatmalariBildir(); }
+  } catch (h) {
+    senkronDurum.hata = (h && h.message) || String(h);
+  } finally {
+    senkronDurum.calisiyor = false;
+    senkronGoster();
+    if (senkronDurum.tekrar) { senkronDurum.tekrar = false; senkronPlanla(400); }
+  }
+  return !senkronDurum.hata;
+}
+function senkronMetni() {
+  if (!senkronAcik()) return { ikon: '☁️', yazi: 'Eşitleme kapalı', sinif: 'kapali' };
+  if (senkronDurum.calisiyor) return { ikon: '⏳', yazi: 'Eşitleniyor…', sinif: 'calisiyor' };
+  if (senkronDurum.hata) return { ikon: '⚠️', yazi: 'Eşitlenemedi', sinif: 'hata' };
+  const z = veri.senkron.sonBasari;
+  return { ikon: '☁️', yazi: z ? 'Eşitlendi · ' + saatBicim.format(new Date(z)) : 'Bağlı', sinif: 'tamam' };
+}
+function senkronGoster() {
+  const m = senkronMetni();
+  for (const e of $$('.senkron-durum')) {
+    e.className = 'senkron-durum ' + m.sinif;
+    e.innerHTML = `<span>${m.ikon}</span><span class="sd-yazi">${esc(m.yazi)}</span>`;
+    e.title = senkronDurum.hata || (senkronAcik() ? 'Google E-Tablo ile eşitleniyor. Tıkla: şimdi eşitle' : 'Bilgisayar ve telefon aynı verileri görsün: Ayarlar › Google E-Tablo eşitleme');
+  }
+  const k = $('#senkronAyarDurum');
+  if (k) k.innerHTML = senkronDurumSatiri();
+}
+function senkronDurumSatiri() {
+  const z = veri.senkron.sonBasari;
+  if (senkronDurum.calisiyor) return '⏳ Eşitleniyor…';
+  if (senkronDurum.hata) return `<span style="color:var(--tehlike)">⚠️ ${esc(senkronDurum.hata)}</span>`;
+  return z ? `✅ Son eşitleme: ${esc(uzunTarih(z))}` : 'Henüz eşitlenmedi.';
+}
+function senkronAyarHtml() {
+  if (!senkronAcik()) {
+    return `<div class="ayar-bolum vurgulu"><h3>☁️ Google E-Tablo eşitleme</h3>
+      <p class="ayar-aciklama">Grupların, linklerin ve notların senin Google E-Tablonda saklanır. Bilgisayar ve telefon aynı verileri görür; birinde yaptığın değişiklik diğerine bir dakika içinde gelir. Tabloyu Google E-Tablolar'da açıp okuyabilir, düzenleyebilirsin.</p>
+      <div class="ayar"><div class="a-yazi"><b>1. E-Tabloyu hazırla (bir kerelik, ~3 dakika)</b><span>Adım adım rehberi izle.</span></div>
+        <button class="dugme kucuk" data-is="senkron-rehber">📖 Kurulum rehberi</button></div>
+      <div class="ayar" style="flex-wrap:wrap"><div class="a-yazi" style="min-width:240px"><b>2. Bağlantı kodunu yapıştır</b><span>E-Tabloda <b>Sekmelik › Bağlantı kodunu göster</b> menüsünden kopyala.${TELEFON ? ' Ya da bilgisayardaki Sekmelik\'te "Telefona aktar" QR kodunu tara.' : ''}</span></div>
+        <textarea class="alan" id="senkronKod" rows="2" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec#…" style="flex-basis:100%;font-family:monospace;font-size:12px"></textarea>
+        <div class="dugmeler" style="flex-basis:100%"><button class="dugme ana-d" data-is="senkron-baglan">Bağlan</button>${TELEFON ? '<button class="dugme" data-is="senkron-tara">📷 QR kodu tara</button>' : ''}</div></div>
+    </div>`;
+  }
+  return `<div class="ayar-bolum vurgulu"><h3>☁️ Google E-Tablo eşitleme</h3>
+    <div class="ayar"><div class="a-yazi"><b>Bağlı${veri.senkron.tabloAd ? ': ' + esc(veri.senkron.tabloAd) : ''}</b><span id="senkronAyarDurum">${senkronDurumSatiri()}</span></div>
+      <div class="dugmeler"><button class="dugme kucuk ana-d" data-is="senkron-simdi">🔄 Şimdi eşitle</button>${veri.senkron.tablo ? '<button class="dugme kucuk" data-is="senkron-tablo">📊 E-Tabloyu aç</button>' : ''}</div></div>
+    ${TELEFON ? '' : `<div class="ayar"><div class="a-yazi"><b>Telefona aktar</b><span>Telefondaki Sekmelik'te Ayarlar › "QR kodu tara" ile bu kodu okut; telefon da aynı E-Tabloya bağlanır.</span></div>
+      <button class="dugme kucuk" data-is="senkron-qr">📱 QR kodu göster</button></div>`}
+    <div class="ayar"><div class="a-yazi"><b>Bağlantıyı kes</b><span>Bu cihazdaki veriler silinmez; yalnızca eşitleme durur.</span></div>
+      <button class="dugme kucuk tehlike" data-is="senkron-kes">Bağlantıyı kes</button></div>
+  </div>`;
+}
+async function senkronBaglan(kod) {
+  const b = Senkron.kodCoz(kod);
+  if (!b) { toast('⚠️ Bu bir Sekmelik bağlantı kodu değil. Kod "…/exec#…" şeklinde olmalı.'); return; }
+  toast('⏳ E-Tabloya bağlanılıyor…', { sure: 1500 });
+  const metin = await api.post(b.url, JSON.stringify({ islem: 'dene', anahtar: b.anahtar }));
+  let c = null;
+  try { c = JSON.parse(metin); } catch (_) {}
+  if (!c) { toast(metin == null ? '⚠️ E-Tabloya ulaşılamadı. İnternet bağlantını kontrol et.' : '⚠️ E-Tablo cevap vermedi. Web uygulaması "Erişimi olanlar: Herkes" seçilerek dağıtıldı mı?', { sure: 8000 }); return; }
+  if (!c.ok) { toast('⚠️ ' + (c.mesaj || c.hata), { sure: 8000 }); return; }
+  veri.senkron = { kod: kod.trim(), imlec: 0, imzalar: {}, sonBasari: 0, tablo: c.url || '', tabloAd: c.ad || '' };
+  kaydetSessiz();
+  cizAna();
+  const ok = await senkronEt(true);
+  ciz();
+  toast(ok ? `☁️ "${c.ad}" E-Tablosuna bağlandı ve eşitlendi.` : '⚠️ Bağlandı ama eşitlenemedi: ' + senkronDurum.hata, { sure: 6000 });
+}
+function kurulumRehberi() {
+  const adim = (n, b, m) => `<div class="rehber-adim"><span class="no">${n}</span><div><b>${b}</b><div>${m}</div></div></div>`;
+  return modal({
+    baslik: 'Google E-Tablo kurulumu',
+    govde: `<div class="rehber">
+      ${adim(1, 'Yeni bir E-Tablo aç', '<button class="dugme kucuk" data-r="tablo">➕ sheets.new</button> Adını <b>Sekmelik</b> yap.')}
+      ${adim(2, 'Uzantılar › Apps Script', 'Açılan sayfadaki kodun hepsini sil. <button class="dugme kucuk" data-r="kod">📋 Sekmelik kodunu kopyala</button> ile kopyaladığın kodu yapıştır, 💾 Kaydet.')}
+      ${adim(3, 'Kurulumu çalıştır', 'Üstteki listeden <b>kurulum</b> seç, ▶ <b>Çalıştır</b>. İzin isterse: hesabını seç › <b>Gelişmiş</b> › <b>Sekmelik\'e git</b> › <b>İzin ver</b>. (Kod senin olduğu için Google bu uyarıyı gösterir.)')}
+      ${adim(4, 'Web uygulaması olarak dağıt', '<b>Dağıt › Yeni dağıtım</b> › ⚙️ <b>Web uygulaması</b>. Yürütme: <b>Ben</b>, Erişimi olanlar: <b>Herkes</b> › <b>Dağıt</b>. Çıkan <b>…/exec</b> adresini kopyala.')}
+      ${adim(5, 'Bağlantı kodunu al', 'E-Tabloya dön ve sayfayı yenile. Üstte <b>Sekmelik</b> menüsü çıkar › <b>Bağlantı kodunu göster</b> › adresi yapıştır › <b>Kopyala</b>.')}
+      ${adim(6, 'Sekmelik\'e yapıştır', 'Ayarlar\'daki kutuya yapıştır ve <b>Bağlan</b>. Telefonda: bilgisayardaki "QR kodu göster"i telefonla tara.')}
+      <p style="margin-top:10px">Ayrıntılı rehber: <a href="#" data-r="rehber">KURULUM.md</a></p></div>`,
+    dugmeler: [{ yazi: 'Tamam', tur: 'ana-d', deger: true }],
+    hazir: (m) => m.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-r]');
+      if (!b) return;
+      e.preventDefault();
+      if (b.dataset.r === 'tablo') api.harici('https://sheets.new');
+      if (b.dataset.r === 'rehber') api.harici(KURULUM_URL);
+      if (b.dataset.r === 'kod') {
+        if (window.APPS_SCRIPT_KODU) { api.kopyala(window.APPS_SCRIPT_KODU); b.textContent = '✓ Kopyalandı'; }
+        else api.harici(KOD_URL);
+      }
+    }),
+  });
+}
+function qrGoster() {
+  const q = qrcode(0, 'M');
+  q.addData(veri.senkron.kod);
+  q.make();
+  return modal({
+    baslik: '📱 Telefona aktar',
+    metin: 'Telefondaki Sekmelik\'te Ayarlar › Google E-Tablo eşitleme › "QR kodu tara" ile bu kodu okut. Kodu kimseyle paylaşma: verilerine erişim sağlar.',
+    govde: `<div class="qr-kutu">${q.createSvgTag({ cellSize: 6, margin: 3, scalable: true })}</div>`,
+    dugmeler: [{ yazi: 'Kapat', tur: 'ana-d', deger: true }],
+  });
+}
+
+// Telefonda hatırlatmaları Android'in alarmına bildir (uygulama kapalıyken de bildirim gelsin)
+let hatirlatZaman = null;
+function hatirlatmalariBildir() {
+  if (!TELEFON) return;
+  clearTimeout(hatirlatZaman);
+  hatirlatZaman = setTimeout(() => {
+    const simdi = Date.now();
+    const liste = tumLinkler().filter(({ l }) => l.hatirlat && !l.hatirlatildi && new Date(l.hatirlat).getTime() > simdi - 60000)
+      .map(({ l, g }) => ({ id: l.id, zaman: new Date(l.hatirlat).getTime(), baslik: '🔔 ' + (l.baslik || alanAdi(l.url)), metin: (notOn(l.not) ? notOn(l.not) + ' · ' : '') + yolMetni(g) }))
+      .slice(0, 200);
+    api.hatirlatmalar(liste);
+  }, 800);
+}
+
+// ==================================================================== telefon: çekmece menü, geri tuşu, paylaşılan linkler
+function cekmece(ac) { document.body.classList.toggle('cekmece-acik', ac == null ? !document.body.classList.contains('cekmece-acik') : ac); }
+function mobilBaslik() {
+  const e = $('#mobilBaslik');
+  if (!e) return;
+  let t = 'Sekmelik';
+  if (gorunum.tur === 'grup') { const x = grupBul(gorunum.id); if (x) t = x.g.ad; }
+  else if (gorunum.tur === 'sonra') t = 'Sonra yapılacak';
+  else if (gorunum.tur === 'incele') t = 'Sonra incele';
+  else if (gorunum.tur === 'hatirlat') t = 'Hatırlatmalar';
+  else if (gorunum.tur === 'son') t = 'Son açılanlar';
+  else if (gorunum.tur === 'not') t = 'Not defteri';
+  else if (gorunum.tur === 'ara') t = 'Arama';
+  else if (gorunum.tur === 'ayarlar') t = 'Ayarlar';
+  else if (gorunum.tur === 'sistem') t = 'Bilgisayar durumu';
+  e.textContent = t;
+}
+// Android geri tuşu: önce açık pencereleri kapat, sonra bir üst gruba çık. true = işlendi
+window.sekmelikGeri = () => {
+  if (modalCoz) { modalCoz(null); return true; }
+  if (!menuEl.hidden) { menuKapat(); return true; }
+  if (document.body.classList.contains('cekmece-acik')) { cekmece(false); return true; }
+  if (acikLink) { acikLink = null; cizAna(); return true; }
+  if (secili.size) { secili.clear(); cizAna(); return true; }
+  if (gorunum.tur === 'ara') { $('#ara').value = ''; $('#ara').dispatchEvent(new Event('input')); return true; }
+  if (gorunum.tur === 'grup') { const x = grupBul(gorunum.id); git(x && x.ebeveyn ? { tur: 'grup', id: x.ebeveyn.id } : { tur: 'kok' }); return true; }
+  if (gorunum.tur !== 'kok') { git({ tur: 'kok' }); return true; }
+  return false;
+};
+// Telefon: uygulama öne gelince eşitle; arka plana geçerken yazılanları kaydet ve hemen gönder
+window.sekmelikGorunur = (v) => {
+  if (v) { senkronEt(); hatirlatmaKontrol(); }
+  else { editorleriKaydet(); kaydetSessiz(); senkronEt(); }
+};
+// Başka uygulamadan (Chrome › Paylaş › Sekmelik) gelen link
+api.onPaylasim(async (metin) => {
+  const { urller } = linkleriCikar(metin);
+  if (!urller.length) { toast('Paylaşılan içerikte link bulunamadı.'); return; }
+  let hedef = gorunum.tur === 'grup' ? gorunum.id : null;
+  const secim = await modal({
+    baslik: urller.length === 1 ? '🔗 Link hangi gruba eklensin?' : `🔗 ${urller.length} link hangi gruba eklensin?`,
+    metin: urller.length === 1 ? urller[0] : '',
+    govde: `<div class="secici-liste">${veri.gruplar.length ? '' : '<div style="padding:10px;color:var(--soluk)">Henüz grup yok.</div>'}${[...gez()].map(({ g, derinlik }) => `<button data-id="${g.id}" class="${g.id === hedef ? 'secili' : ''}" style="padding-left:${10 + derinlik * 18}px"><span class="nokta" style="background:${renk(g.renk)}"></span>${esc(g.ad)}</button>`).join('')}</div>`,
+    dugmeler: [{ yazi: 'Vazgeç', deger: null }, { yazi: '＋ Yeni grup', deger: '__yeni' }],
+    hazir: (m) => $$('.secici-liste button', m).forEach((b) => { b.onclick = () => modalCoz(b.dataset.id); }),
+  });
+  if (!secim) return;
+  let g;
+  if (secim === '__yeni') { g = await grupOlustur(null); if (!g) return; }
+  else g = grupBul(secim).g;
+  // Paylaşımda gelen sayfa başlığı (Chrome: "Başlık\nadres") başlık olsun
+  linkEkle(g, urller.length === 1 ? (metin.replace(urller[0], '').replace(/https?:\/\/\S+/g, '').trim().slice(0, 300) + ' ' + urller[0]).trim() : metin);
+  if (gorunum.tur !== 'grup' || gorunum.id !== g.id) git({ tur: 'grup', id: g.id });
+});
+
 // ==================================================================== olaylar
 $('#yeniGrup').onclick = () => grupOlustur(null);
 $('#sistemMini').onclick = () => git({ tur: 'sistem' });
+$('#sistemMini').hidden = !api.ozellik.sistem;
+$$('.senkron-durum').forEach((e) => { e.onclick = () => { if (senkronAcik()) senkronEt(true).then((ok) => { if (!ok && senkronDurum.hata) toast('⚠️ ' + senkronDurum.hata, { sure: 7000 }); }); else git({ tur: 'ayarlar' }); }; });
+$('#menuDugme').onclick = () => cekmece();
+$('#cekmecePerde').onclick = () => cekmece(false);
+$('#mobilAra').onclick = () => { cekmece(true); setTimeout(() => $('#ara').focus(), 250); };
 $('#ayarlarDugme').onclick = () => git({ tur: 'ayarlar' });
 
 // Arama
@@ -1148,14 +1444,14 @@ ana.addEventListener('click', async (e) => {
     case 'grup-menu': if (g) grupMenusu(g, isEl); break;
     case 'grup-ac': if (g) linkleriAc(g.linkler.length ? g.linkler : altLinkler(g), grupTarayicisi(g), veri.ayarlar.yeniPencere, g); break;
     case 'grup-ac-menu': if (g) acmaMenusu(g, isEl); break;
-    case 'grup-sekme': grupSekme = isEl.dataset.sekme; acikLink = null; cizAna(); if (grupSekme === 'notlar') odakla('.not-alani'); break;
+    case 'grup-sekme': grupSekme = isEl.dataset.sekme; acikLink = null; cizAna(); if (grupSekme === 'notlar') odakla('[data-editor="grup"] .zengin-alan'); break;
     case 'link-ekle': { const i = $('#ekleInput'); if (g && i.value.trim() && linkEkle(g, i.value)) { const yeni = $('#ekleInput'); yeni.value = ''; yeni.focus(); } break; }
     case 'hepsini-sec': if (g) { const hepsi = g.linkler.every((l) => secili.has(l.id)); g.linkler.forEach((l) => (hepsi ? secili.delete(l.id) : secili.add(l.id))); cizAna(); } break;
     case 'liste-ac': linkleriAc(gorunenListe().map((y) => y.l), varsayilanAnahtar(), veri.ayarlar.yeniPencere); break;
     // ---- link
     case 'link-ac': e.preventDefault(); if (x) linkAc(x.l, x.g); break;
     case 'link-menu': if (x) linkMenusu(x.l, x.g, isEl); break;
-    case 'link-not': if (x) { acikLink = acikLink === x.l.id ? null : x.l.id; cizAna(); if (acikLink) odakla(`[data-link="${x.l.id}"] [data-alan="not"]`); } break;
+    case 'link-not': if (x) { acikLink = acikLink === x.l.id ? null : x.l.id; cizAna(); if (acikLink) odakla(`[data-link="${x.l.id}"] .zengin-alan`); } break;
     case 'link-tik':
       if (t.closest('input, button, a, .cip, .grup-cip')) break;
       if (x) { acikLink = acikLink === x.l.id ? null : x.l.id; cizAna(); }
@@ -1167,7 +1463,7 @@ ana.addEventListener('click', async (e) => {
     case 'durum':
       if (x) {
         x.l.durum = isEl.dataset.durum; kaydet(); ciz();
-        if ((x.l.durum === 'sonra' || x.l.durum === 'incele') && !x.l.not.trim()) { odakla(`[data-link="${x.l.id}"] [data-alan="not"]`); toast('İstersen nedenini nota yaz: ne zaman, neden bakacaksın?'); }
+        if ((x.l.durum === 'sonra' || x.l.durum === 'incele') && !notDuz(x.l.not).trim()) { odakla(`[data-link="${x.l.id}"] .zengin-alan`); toast('İstersen nedenini nota yaz: ne zaman, neden bakacaksın?'); }
       }
       break;
     case 'hatirlat-hizli':
@@ -1179,7 +1475,7 @@ ana.addEventListener('click', async (e) => {
       break;
     case 'hatirlat-sil': if (x) { x.l.hatirlat = ''; x.l.hatirlatildi = false; kaydet(); ciz(); } break;
     case 'link-tasi': if (x) linkTasiSor([x.l.id]); break;
-    case 'link-kopyala': if (x) { navigator.clipboard.writeText(x.l.url); toast('Adres kopyalandı.'); } break;
+    case 'link-kopyala': if (x) { api.kopyala(x.l.url); toast('Adres kopyalandı.'); } break;
     case 'link-sil': if (x) linkSil([x.l.id]); break;
     case 'detay-kapat': acikLink = null; cizAna(); break;
     // ---- seçim
@@ -1203,6 +1499,23 @@ ana.addEventListener('click', async (e) => {
     case 'yedek-klasoru': api.yedekKlasoru(); break;
     case 'dosyadan-al': dosyadanAl(); break;
     case 'yer-imi-al': yerImiAl(); break;
+    // ---- eşitleme
+    case 'senkron-rehber': kurulumRehberi(); break;
+    case 'senkron-baglan': senkronBaglan(($('#senkronKod') || {}).value || ''); break;
+    case 'senkron-tara': {
+      const kod = await api.qrTara();
+      if (kod) { const k = $('#senkronKod'); if (k) k.value = kod; senkronBaglan(kod); }
+      else toast('QR kod okunamadı. Bağlantı kodunu kutuya yapıştırabilirsin.');
+      break;
+    }
+    case 'senkron-simdi': if (await senkronEt(true)) toast('☁️ Eşitlendi.'); else if (senkronDurum.hata) toast('⚠️ ' + senkronDurum.hata, { sure: 7000 }); break;
+    case 'senkron-tablo': api.harici(veri.senkron.tablo); break;
+    case 'senkron-qr': qrGoster(); break;
+    case 'senkron-kes':
+      if (await onayla('Eşitleme kapatılsın mı?', 'Bu cihazdaki veriler yerinde kalır. Tekrar bağlanmak için bağlantı kodu gerekir.', { evet: 'Bağlantıyı kes', tehlike: true })) {
+        veri.senkron = { kod: '', imlec: 0, imzalar: {}, sonBasari: 0, tablo: '' }; senkronDurum.hata = ''; kaydetSessiz(); ciz(); senkronGoster();
+      }
+      break;
   }
 });
 function acmaMenusu(g, konum) {
@@ -1235,12 +1548,10 @@ function notKaydedildi() {
 }
 ana.addEventListener('input', (e) => {
   const t = e.target;
-  if (t.dataset.alanGrup) { const g = grupBul(gorunum.id); if (g) { g.g.not = t.value; kaydet(); notKaydedildi(); } return; }
-  if (t.dataset.alanGenel) { veri.notDefteri = t.value; kaydet(); notKaydedildi(); return; }
   const linkEl = t.closest('[data-link]');
   if (!linkEl || !t.dataset.alan) return;
   const x = linkBul(linkEl.dataset.link); if (!x) return;
-  if (t.dataset.alan === 'not' || t.dataset.alan === 'baslik') { x.l[t.dataset.alan] = t.value; kaydet(); }
+  if (t.dataset.alan === 'baslik') { x.l.baslik = t.value; kaydet(); }
 });
 ana.addEventListener('change', (e) => {
   const t = e.target;
@@ -1264,7 +1575,7 @@ ana.addEventListener('change', (e) => {
   } else if (t.dataset.alan === 'hatirlat') {
     const d = new Date(t.value);
     x.l.hatirlat = t.value && !isNaN(d) ? d.toISOString() : ''; x.l.hatirlatildi = false; kaydet(); ciz();
-  } else if (t.dataset.alan === 'baslik' || t.dataset.alan === 'not') {
+  } else if (t.dataset.alan === 'baslik') {
     cizYan();
     // Başlık/not satırını güncelle (detay açık kalır)
     const a = $(`[data-link="${x.l.id}"] .link-baslik a`); if (a) a.textContent = x.l.baslik || alanAdi(x.l.url);
@@ -1408,7 +1719,7 @@ function hatirlatmaKontrol() {
   for (const { l, g } of tumLinkler()) {
     if (l.hatirlat && !l.hatirlatildi && new Date(l.hatirlat).getTime() <= simdi) {
       l.hatirlatildi = true; degisti = true;
-      api.bildirim('🔔 ' + (l.baslik || alanAdi(l.url)), (l.not ? ilkSatir(l.not) + '\n' : '') + 'Grup: ' + yolMetni(g), l.id);
+      api.bildirim('🔔 ' + (l.baslik || alanAdi(l.url)), (notOn(l.not) ? notOn(l.not) + '\n' : '') + 'Grup: ' + yolMetni(g), l.id);
     }
   }
   if (degisti) { kaydet(); cizYan(); }
@@ -1423,9 +1734,17 @@ api.onGit((id) => {
 });
 
 // ==================================================================== başlangıç
+if (TELEFON) $('#ara').placeholder = 'Ara…';
 temaUygula();
 ciz();
+senkronGoster();
 api.tarayicilar(false).then((l) => { tarayiciListesi = l || []; ciz(); });
+// Açılışta tam eşitleme, sonra her 45 saniyede bir (yalnızca pencere/uygulama görünürken) ve her değişiklikten sonra
+setTimeout(() => senkronEt(true), 1200);
+setInterval(() => { if (!document.hidden) senkronEt(); }, 45000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) senkronEt(); });
+window.addEventListener('focus', () => { if (veri.senkron.sonBasari && Date.now() - veri.senkron.sonBasari > 15000) senkronEt(); });
+hatirlatmalariBildir();
 setTimeout(async () => {
   const g = await api.guncelleme();
   if (!g) return;

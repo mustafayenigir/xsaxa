@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('sekmelik', {
   tarayicilar: (yenile) => ipcRenderer.invoke('tarayicilar', yenile),
   ac: (istek) => ipcRenderer.invoke('ac', istek),
   baslik: (url) => ipcRenderer.invoke('baslik', url),
+  post: (url, govde) => ipcRenderer.invoke('post', url, govde),
   yerImleri: (t, p) => ipcRenderer.invoke('yerImleri', t, p),
   harici: (u) => ipcRenderer.invoke('harici', u),
 

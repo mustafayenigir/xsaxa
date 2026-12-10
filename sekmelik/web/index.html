@@ -2,18 +2,25 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
   <title>Sekmelik</title>
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <div id="guncel" class="guncel" hidden></div>
+  <header class="mobil-ust">
+    <button class="ikon-dugme" id="menuDugme" title="Menü" aria-label="Menü">☰</button>
+    <span id="mobilBaslik">Sekmelik</span>
+    <button class="ikon-dugme" id="mobilAra" title="Ara" aria-label="Ara">🔎</button>
+  </header>
   <div class="cerceve">
     <aside class="yan">
       <div class="marka">
-        <img src="../build/icon.png" alt="" class="logo">
+        <img src="icon.png" alt="" class="logo">
         <span>Sekmelik</span>
       </div>
+      <button class="senkron-durum kapali" id="senkronDurum"></button>
 
       <div class="ara-kutu">
         <span class="ara-ikon">🔎</span>
@@ -41,11 +48,17 @@
 
     <main class="ana" id="ana"></main>
   </div>
+  <div class="cekmece-perde" id="cekmecePerde"></div>
 
   <div id="menu" class="menu" hidden></div>
   <div id="perde" class="perde" hidden><div class="modal" id="modal"></div></div>
   <div id="bildirimler" class="bildirimler"></div>
 
+  <script src="platform.js"></script>
+  <script src="qrcode.js"></script>
+  <script src="editor.js"></script>
+  <script src="senkron.js"></script>
+  <script src="appsscript-kodu.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
