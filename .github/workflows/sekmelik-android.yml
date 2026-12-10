@@ -64,12 +64,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          tekrar() { for i in 1 2 3 4; do "$@" && return 0; echo "tekrar deneniyor ($i)"; sleep $((i*15)); done; return 1; }
           tag=sekmelik-android
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" Sekmelik.apk --clobber
+            tekrar gh release upload "$tag" Sekmelik.apk --clobber
           else
-            gh release create "$tag" Sekmelik.apk --title "Sekmelik Android (son surum)" --notes "Otomatik derleme" --target "${GITHUB_SHA}" --latest=false
+            tekrar gh release create "$tag" Sekmelik.apk --title "Sekmelik Android (son surum)" --notes "Otomatik derleme" --target "${GITHUB_SHA}" --latest=false
           fi
-          gh release edit "$tag" --draft=false --notes "Otomatik derleme: ${GITHUB_SHA}" --latest=false
+          tekrar gh release edit "$tag" --draft=false --notes "Otomatik derleme: ${GITHUB_SHA}" --latest=false
           # Paylasim paketini (Sekmelik-Paket.zip) yeniden olustur
-          gh workflow run sekmelik-paket.yml --ref "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY"
+          tekrar gh workflow run sekmelik-paket.yml --ref "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY"

@@ -52,10 +52,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          tekrar() { for i in 1 2 3 4; do "$@" && return 0; echo "tekrar deneniyor ($i)"; sleep $((i*15)); done; return 1; }
           tag=sekmelik-paket
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" Sekmelik-Paket.zip --clobber
+            tekrar gh release upload "$tag" Sekmelik-Paket.zip --clobber
           else
-            gh release create "$tag" Sekmelik-Paket.zip --title "Sekmelik paylasim paketi" --notes "Otomatik paket" --target "${GITHUB_SHA}" --latest=false
+            tekrar gh release create "$tag" Sekmelik-Paket.zip --title "Sekmelik paylasim paketi" --notes "Otomatik paket" --target "${GITHUB_SHA}" --latest=false
           fi
-          gh release edit "$tag" --draft=false --notes "Otomatik paket: ${GITHUB_SHA}" --latest=false
+          tekrar gh release edit "$tag" --draft=false --notes "Otomatik paket: ${GITHUB_SHA}" --latest=false
