@@ -136,5 +136,5 @@ sekmelik/
 - `.github/workflows/sekmelik-windows.yml`: Windows'ta deneme, `Sekmelik-Kurulum.exe`
 - `.github/workflows/sekmelik-android.yml`: eşitleme testi, `Sekmelik.apk`
 
-İkisi de dosyayı yukarıdaki sabit bağlantılara yükler ve sonra
-`.github/workflows/sekmelik-paket.yml`'i tetikler. Bu iş `Sekmelik-Paket.zip`'i en yeni exe ve apk ile yeniden oluşturur.
+İkisi de dosyayı yukarıdaki sabit bağlantılara yükler. Ardından ikisinin de `paket` işi
+(`sekmelik/araclar/paket-yap.sh`) `Sekmelik-Paket.zip`'i en yeni exe ve apk ile yeniden oluşturur.
