@@ -12,13 +12,13 @@ const SahteGAS = require('./sahte-gas.js');
 
 const KOD = fs.readFileSync(path.join(__dirname, '..', 'apps_script', 'Code.gs'), 'utf8');
 
-function ortam(saat) {
+function ortam(saat, kod) {
   const g = SahteGAS.kur({
     saat,
     hmac: (mesaj, anahtar) => Array.from(crypto.createHmac('sha256', anahtar).update(mesaj, 'utf8').digest()).map(b => (b > 127 ? b - 256 : b))
   });
   const baglam = vm.createContext(Object.assign({ console, Date, Math, JSON }, g));
-  vm.runInContext(KOD, baglam, { filename: 'Code.gs' });
+  vm.runInContext(kod || KOD, baglam, { filename: 'Code.gs' });
   const istek = govde => JSON.parse(baglam.doPost({ postData: { contents: JSON.stringify(govde) } }).getContent());
   const sayfa = ad => g.depo.sayfalar.find(s => s.ad === ad);
   return { g, b: baglam, istek, sayfa };
@@ -509,6 +509,68 @@ test('cevap karşılaştırma kuralları', () => {
   assert.ok(!e('', 'x'));
   assert.ok(e('?', '?'));
   assert.ok(!e('', '?'));
+});
+
+test('hesap oluştur: katılımcı kendi hesabını açar, satır Kullanıcılar sayfasına yazılır, hemen giriş yapılmış olur', () => {
+  const o = hazir();
+  const r = o.istek({ action: 'kayitOl', kullanici: 'zeynep.k', sifre: '0042', ad: 'Zeynep Kara' });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.ok(r.token);
+  assert.strictEqual(r.veri.kullanici.rol, 'katilimci');
+  assert.strictEqual(r.veri.kullanici.ad, 'Zeynep Kara');
+  const sh = o.sayfa('Kullanıcılar');
+  assert.strictEqual(sh.veri[0][4], 'Kayıt Tarihi');
+  const satir = sh.veri[sh.veri.length - 1];
+  assert.deepStrictEqual(satir.slice(0, 4), ['zeynep.k', '0042', 'Zeynep Kara', 'Aktif']);
+  assert.ok(/^\d\d\.\d\d\.\d{4} \d\d:\d\d$/.test(satir[4]), satir[4]);
+  // Sonradan normal girişle de girer; anahtarı geçerlidir
+  assert.strictEqual(o.istek({ action: 'giris', kullanici: 'Zeynep.K', sifre: '0042' }).ok, true);
+  assert.strictEqual(o.istek({ action: 'baslangic', token: r.token }).ok, true);
+});
+
+test('hesap oluştur: alınmış ad, yönetici adı, ayrılmış ad ve geçersiz alanlar reddedilir; yönetici hesabı açılamaz', () => {
+  const o = hazir();
+  const k = g => o.istek(Object.assign({ action: 'kayitOl', kullanici: 'yeni1', sifre: '1234', ad: 'Yeni Kişi' }, g));
+  assert.strictEqual(k({ kullanici: 'AYŞE' }).hata, 'alinmis');
+  assert.strictEqual(k({ kullanici: 'pasifkisi' }).hata, 'alinmis');
+  assert.strictEqual(k({ kullanici: 'yonetici' }).hata, 'alinmis');
+  assert.strictEqual(k({ kullanici: 'Admin' }).hata, 'alinmis');
+  assert.strictEqual(k({ kullanici: 'ab' }).hata, 'gecersiz');
+  assert.strictEqual(k({ kullanici: 'ali veli' }).hata, 'gecersiz');
+  assert.strictEqual(k({ sifre: '12' }).hata, 'gecersiz');
+  assert.strictEqual(k({ ad: '' }).hata, 'eksik');
+  assert.strictEqual(k({ ad: '=HYPERLINK("x")' }).hata, 'gecersiz');
+  // rol: yonetici gönderilse bile yalnız katılımcı açılır; Yöneticiler sayfasına dokunulmaz
+  const yon = o.sayfa('Yöneticiler').veri.length;
+  const r = k({ kullanici: 'sinsi', rol: 'yonetici' });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.veri.kullanici.rol, 'katilimci');
+  assert.strictEqual(o.sayfa('Yöneticiler').veri.length, yon);
+  assert.strictEqual(o.istek({ action: 'giris', rol: 'yonetici', kullanici: 'sinsi', sifre: '1234' }).hata, 'yanlis_giris');
+  assert.strictEqual(o.istek({ action: 'yonetimVeri', token: r.token }).hata, 'yetki');
+  // Aynı ad ikinci kez alınamaz
+  assert.strictEqual(k({ kullanici: 'Sinsi' }).hata, 'alinmis');
+  // Silinmiş hesabın puanları yeni gelene geçmesin: Puanlar'daki ad da alınmış sayılır
+  o.sayfa('Puanlar').veri.push(['eskiuye', 'Eski Üye', 120]);
+  assert.strictEqual(k({ kullanici: 'EskiUye' }).hata, 'alinmis');
+});
+
+test('hesap oluştur: onaylı modda "Onay Bekliyor" yazılır, Aktif yapılınca girer; kapalıyken açılmaz', () => {
+  const o = ortam(undefined, KOD.replace('const YENI_HESAP_ONAYLI = true;', 'const YENI_HESAP_ONAYLI = false;'));
+  o.b.kurulum();
+  const r = o.istek({ action: 'kayitOl', kullanici: 'bekleyen', sifre: '1234', ad: 'Bekleyen Kişi' });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.bekliyor, true);
+  assert.ok(!r.token);
+  const sh = o.sayfa('Kullanıcılar');
+  assert.strictEqual(sh.veri[sh.veri.length - 1][3], 'Onay Bekliyor');
+  assert.strictEqual(o.istek({ action: 'giris', kullanici: 'bekleyen', sifre: '1234' }).hata, 'bekliyor');
+  sh.veri[sh.veri.length - 1][3] = 'Aktif';
+  assert.strictEqual(o.istek({ action: 'giris', kullanici: 'bekleyen', sifre: '1234' }).ok, true);
+
+  const k = ortam(undefined, KOD.replace('const KAYIT_ACIK = true;', 'const KAYIT_ACIK = false;'));
+  k.b.kurulum();
+  assert.strictEqual(k.istek({ action: 'kayitOl', kullanici: 'birisi', sifre: '1234', ad: 'Biri Biri' }).hata, 'kayit_kapali');
 });
 
 console.log(`\n${gecen} test geçti${process.exitCode ? ', HATALAR VAR' : ''}.`);

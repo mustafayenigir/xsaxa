@@ -217,6 +217,16 @@ html[data-ezb-tema="koyu"] .ezb-etiket.test { color: #2dd4bf; }
 .ezb-giris .ezb-sekmeler button { flex: 1; }
 .ezb-giris-hata { background: var(--hata-acik); color: var(--hata); padding: 10px 14px; border-radius: 12px; font-weight: 700; margin-bottom: 14px; }
 .ezb-giris-tema { position: fixed; top: 14px; right: 14px; }
+.ezb-giris-bilgi { background: var(--basari-acik); color: var(--basari); padding: 10px 14px; border-radius: 12px; font-weight: 700; margin-bottom: 14px; }
+.ezb-giris-alt { margin-top: 14px; }
+.ezb-giris-gecis { text-align: center; margin: 0 0 6px; font-weight: 600; }
+.ezb-giris-not { text-align: center; margin: 0; }
+.ezb-bag-dugme { background: none; border: 0; padding: 2px 2px; font: inherit; font-weight: 800; color: var(--ana); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; border-radius: 6px; }
+.ezb-bag-dugme:hover { color: var(--ana-koyu, var(--ana)); }
+.ezb-bag-dugme:focus-visible { outline: 3px solid var(--ana-acik); outline-offset: 2px; }
+.ezb-kayit-baslik { text-align: center; margin: 0 0 16px; font-size: 1.2rem; }
+.ezb-kayit-formu .ezb-giris-not { margin-top: 14px; }
+.ezb-kayit-formu .ezb-giris-gecis { margin-top: 8px; }
 .ezb-sifre-sarmal { position: relative; }
 .ezb-sifre-sarmal .ezb-girdi { padding-right: 48px; }
 .ezb-sifre-goster { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; cursor: pointer; font-size: 1.1rem; padding: 6px 8px; border-radius: 8px; }

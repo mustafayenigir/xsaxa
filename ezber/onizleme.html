@@ -243,6 +243,16 @@ html[data-ezb-tema="koyu"] .ezb-etiket.test { color: #2dd4bf; }
 .ezb-giris .ezb-sekmeler button { flex: 1; }
 .ezb-giris-hata { background: var(--hata-acik); color: var(--hata); padding: 10px 14px; border-radius: 12px; font-weight: 700; margin-bottom: 14px; }
 .ezb-giris-tema { position: fixed; top: 14px; right: 14px; }
+.ezb-giris-bilgi { background: var(--basari-acik); color: var(--basari); padding: 10px 14px; border-radius: 12px; font-weight: 700; margin-bottom: 14px; }
+.ezb-giris-alt { margin-top: 14px; }
+.ezb-giris-gecis { text-align: center; margin: 0 0 6px; font-weight: 600; }
+.ezb-giris-not { text-align: center; margin: 0; }
+.ezb-bag-dugme { background: none; border: 0; padding: 2px 2px; font: inherit; font-weight: 800; color: var(--ana); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; border-radius: 6px; }
+.ezb-bag-dugme:hover { color: var(--ana-koyu, var(--ana)); }
+.ezb-bag-dugme:focus-visible { outline: 3px solid var(--ana-acik); outline-offset: 2px; }
+.ezb-kayit-baslik { text-align: center; margin: 0 0 16px; font-size: 1.2rem; }
+.ezb-kayit-formu .ezb-giris-not { margin-top: 14px; }
+.ezb-kayit-formu .ezb-giris-gecis { margin-top: 8px; }
 .ezb-sifre-sarmal { position: relative; }
 .ezb-sifre-sarmal .ezb-girdi { padding-right: 48px; }
 .ezb-sifre-goster { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; cursor: pointer; font-size: 1.1rem; padding: 6px 8px; border-radius: 8px; }
@@ -882,8 +892,13 @@ html[data-ezb-aralik="genis"] { --ezb-harf-araligi: .06em; --ezb-kelime-araligi:
  * Sayfalar (yoksa kendiliğinden oluşturulur; var olanlara dokunulmaz):
  *
  *  SİZİN DOLDURDUKLARINIZ (1. satır başlıktır, bilgiler 2. satırdan başlar)
- *  1. "Kullanıcılar"  A: Kullanıcı adı | B: Şifre | C: Ad Soyad (isteğe bağlı) | D: Durum (boş/Aktif = girer, Pasif = giremez)
+ *  1. "Kullanıcılar"  A: Kullanıcı adı | B: Şifre | C: Ad Soyad | D: Durum | E: Kayıt tarihi
+ *       - Katılımcılar sitedeki "Hesap Oluştur" ile kendi hesaplarını açabilir; satır buraya eklenir.
+ *         Siz de elle satır ekleyebilirsiniz. Şifreyi unutan olursa buradan bakıp söyleyebilirsiniz.
+ *       - Durum (D): boş ya da Aktif = girer · Pasif = giremez · Onay Bekliyor = siz Aktif yapana dek giremez.
+ *       - Yeni hesap açmayı kapatmak ya da onaya bağlamak için aşağıdaki KAYIT_ACIK / YENI_HESAP_ONAYLI ayarları.
  *  2. "Yöneticiler"   A: Yönetici kullanıcı adı | B: Yönetici şifre | C: Ad Soyad (isteğe bağlı)
+ *       - Yöneticiyi YALNIZCA siz bu sayfaya satır yazarak eklersiniz. Siteden yönetici hesabı açılamaz.
  *  3. "Metinler"      A: Tarih | B: Günün başlığı | C: Bölüm başlığı | D: Metin / Soru
  *                     E: Boşluklar / Şıklar / Cevap | F: Puan
  *                     G: Tür (Boşluk / Test / Soru) | H: Konumlar | I: Kimlik | J: Eklenme  (G–J'yi site yazar)
@@ -912,12 +927,12 @@ html[data-ezb-aralik="genis"] { --ezb-harf-araligi: .06em; --ezb-kelime-araligi:
  *                 G: Doğru | H: Toplam | I: Başarı % | J: Kazanılan puan | K: Çarpan | L: Süre (sn)
  *                 M: Toplam puan | N: Cevaplar
  *
- * Şifreler açık yazılır (siz verirsiniz, siz değiştirirsiniz). Şifre değişince eski oturumlar kapanır.
+ * Şifreler açık yazılır (unutan olursa bakabilesiniz diye; E-Tabloyu kimseyle paylaşmayın). Şifre değişince eski oturumlar kapanır.
  * Başında 0 olan şifreleri (ör. 0123) hücreye '0123 diye, başına kesme işaretiyle yazın.
  */
 
 // ======================= AYARLAR (isterseniz değiştirin) =======================
-const SURUM = '1.1.0';
+const SURUM = '1.2.0';
 
 // Betik E-Tablonun içinden (Uzantılar ▸ Apps Script) açıldıysa boş bırakın.
 // Ayrı bir betikse E-Tablonun adresindeki /d/ ile /edit arasındaki kimliği yazın.
@@ -946,6 +961,12 @@ const BUYUK_KUCUK_HARF_ONEMLI = false;  // false: "ankara" = "Ankara"
 const NOKTALAMA_ONEMSIZ = true;         // true: "Ankara." = "Ankara"
 const TURKCE_KARAKTER_ESNEK = false;    // true: "sehir" = "şehir"
 
+// Hesap açma
+const KAYIT_ACIK = true;          // false: sitede "Hesap Oluştur" çalışmaz, hesapları yalnız siz eklersiniz
+const YENI_HESAP_ONAYLI = true;   // false: yeni hesap "Onay Bekliyor" yazılır; Durum'u Aktif yapınca girebilir
+const KAYIT_SAATLIK_SINIR = 60;   // Bir saatte en fazla bu kadar yeni hesap açılır (kötüye kullanıma karşı)
+const SIFRE_EN_AZ = 4;            // Yeni hesaplarda şifre en az kaç karakter
+
 // Güvenlik
 const OTURUM_GUN = 30;            // Giriş kaç gün hatırlansın
 const HATALI_GIRIS_SINIRI = 8;    // Bu kadar hatalı denemeden sonra…
@@ -956,7 +977,7 @@ const TANIMLAR = {
   kullanici: {
     ad: SAYFA_KULLANICI, sira: 0,
     takma: ['kullanicilar', 'kullanici', 'katilimcilar', 'katilimci', 'uyeler', 'ogrenciler', 'users'],
-    basliklar: ['Kullanıcı Adı', 'Şifre', 'Ad Soyad (isteğe bağlı)', 'Durum (Aktif / Pasif)']
+    basliklar: ['Kullanıcı Adı', 'Şifre', 'Ad Soyad', 'Durum (Aktif / Pasif / Onay Bekliyor)', 'Kayıt Tarihi']
   },
   yonetici: {
     ad: SAYFA_YONETICI, sira: 1,
@@ -1037,6 +1058,7 @@ function doPost(e) {
 function yonlendir_(islem, b) {
   switch (islem) {
     case 'giris': return giris_(b);
+    case 'kayitOl': return kayitOl_(b);
     case 'baslangic': return baslangic_(b);
     case 'kontrol': return kontrol_(b);
     case 'profil': return profil_(b);
@@ -1070,6 +1092,7 @@ function giris_(b) {
       ? 'Yönetici kullanıcı adı veya şifresi hatalı.'
       : 'Kullanıcı adı veya şifre hatalı.');
   }
+  if (kisi.bekliyor) return hata_('bekliyor', 'Hesabınız yönetici onayı bekliyor. Onaylanınca giriş yapabilirsiniz.');
   if (kisi.pasif) return hata_('pasif', 'Hesabınız kapalı. Yöneticinize başvurun.');
   onb.remove(anahtar);
   const o = { rol: rol, kullanici: kisi.kullanici, ad: kisi.ad || kisi.kullanici, kisi: kisi };
@@ -1093,7 +1116,7 @@ function oturum_(b, gerekenRol) {
   try { ad = decodeURIComponent(p[1]); } catch (err) { dur_('oturum', tekrar); }
   if (!(Number(p[2]) > Date.now())) dur_('oturum', 'Oturumun süresi doldu. Lütfen tekrar giriş yapın.');
   const kisi = kisiBul_(rol, ad);
-  if (!kisi || kisi.pasif) dur_('oturum', tekrar);
+  if (!kisi || kisi.pasif || kisi.bekliyor) dur_('oturum', tekrar);
   if (!esitMi_(imza_(p[0] + '|' + p[1] + '|' + p[2] + '|' + kisi.sifre), p[3])) dur_('oturum', tekrar);
   if (gerekenRol === 'yonetici' && rol !== 'yonetici') dur_('yetki', 'Bu işlem için yönetici girişi gerekir.');
   return { rol: rol, kullanici: kisi.kullanici, ad: kisi.ad || kisi.kullanici, kisi: kisi };
@@ -1127,11 +1150,13 @@ function kisiler_(rol) {
   const son = sh.getLastRow();
   if (son < 2) return [];
   return sh.getRange(2, 1, son - 1, 4).getValues().map(function (r) {
+    const durum = rol === 'yonetici' ? '' : sade_(hucre_(r[3]));
     return {
       kullanici: hucre_(r[0]).trim(),
       sifre: hucre_(r[1]).trim(),
       ad: hucre_(r[2]).trim(),
-      pasif: rol !== 'yonetici' && sade_(hucre_(r[3])).indexOf('pasif') === 0
+      pasif: durum.indexOf('pasif') === 0,
+      bekliyor: durum.indexOf('onay') === 0 || durum.indexOf('bekl') === 0
     };
   }).filter(function (k) { return k.kullanici && k.sifre; });
 }
@@ -1142,6 +1167,66 @@ function kisiBul_(rol, ad) {
   const liste = kisiler_(rol);
   for (let i = 0; i < liste.length; i++) if (sade_(liste[i].kullanici) === aranan) return liste[i];
   return null;
+}
+
+/**
+ * Sitedeki "Hesap Oluştur": yalnızca KATILIMCI hesabı açar ("Kullanıcılar" sayfasına satır ekler).
+ * Yönetici hesabı buradan hiçbir şekilde açılamaz; "Yöneticiler" sayfasına yalnızca siz yazarsınız.
+ */
+function kayitOl_(b) {
+  if (!KAYIT_ACIK) return hata_('kayit_kapali', 'Yeni hesap açma şu an kapalı. Hesap için yöneticinize başvurun.');
+  const ad = String(b.kullanici || '').trim();
+  const sifre = String(b.sifre || '').trim();
+  const adSoyad = tekSatir_(b.ad);
+  if (!ad || !sifre || !adSoyad) return hata_('eksik', 'Ad soyad, kullanıcı adı ve şifre gerekli.');
+  if (ad.length < 3 || ad.length > 30) return hata_('gecersiz', 'Kullanıcı adı 3–30 karakter olmalı.');
+  if (!/^[A-Za-z0-9ÇĞİÖŞÜçğıöşü._-]+$/.test(ad)) {
+    return hata_('gecersiz', 'Kullanıcı adında yalnızca harf, rakam, nokta, alt çizgi ve tire olabilir (boşluk olmaz).');
+  }
+  if (sifre.length < SIFRE_EN_AZ) return hata_('gecersiz', 'Şifre en az ' + SIFRE_EN_AZ + ' karakter olmalı.');
+  if (sifre.length > 50) return hata_('gecersiz', 'Şifre en fazla 50 karakter olabilir.');
+  if (adSoyad.length < 3 || adSoyad.length > 60) return hata_('gecersiz', 'Ad soyad 3–60 karakter olmalı.');
+  if (/^[=+\-@]/.test(adSoyad)) return hata_('gecersiz', 'Ad soyad bir harfle başlamalı.');
+
+  const ayrik = ['admin', 'administrator', 'yonetici', 'yonetim', 'root', 'sistem'];
+  const sAd = sade_(ad);
+  if (ayrik.indexOf(sAd) >= 0 || kisiBul_('katilimci', ad) || kisiBul_('yonetici', ad) || kayitliAdVar_(sAd)) {
+    return hata_('alinmis', 'Bu kullanıcı adı alınmış. Başka bir ad deneyin.');
+  }
+
+  const onb = CacheService.getScriptCache();
+  const sayacAnahtari = 'kayit|' + Utilities.formatDate(new Date(), SAAT_DILIMI, 'yyyyMMddHH');
+  const sayi = Number(onb.get(sayacAnahtari) || 0);
+  if (sayi >= KAYIT_SAATLIK_SINIR) return hata_('cok', 'Şu an çok fazla hesap açılıyor. Biraz sonra tekrar deneyin.');
+  onb.put(sayacAnahtari, String(sayi + 1), 3600);
+
+  const sh = sayfa_('kullanici');
+  if (!hucre_(sh.getRange(1, 5).getValue())) sh.getRange(1, 5).setValue(TANIMLAR.kullanici.basliklar[4]).setFontWeight('bold');
+  const durum = YENI_HESAP_ONAYLI ? 'Aktif' : 'Onay Bekliyor';
+  sh.getRange(sh.getLastRow() + 1, 1, 1, 5).setValues([[
+    yazi_(ad), yazi_(sifre), yazi_(adSoyad), durum,
+    Utilities.formatDate(new Date(), SAAT_DILIMI, 'dd.MM.yyyy HH:mm')
+  ]]);
+
+  if (!YENI_HESAP_ONAYLI) {
+    return { ok: true, bekliyor: true, mesaj: 'Hesabınız oluşturuldu. Yönetici onaylayınca giriş yapabilirsiniz.' };
+  }
+  const kisi = kisiBul_('katilimci', ad);
+  const o = { rol: 'katilimci', kullanici: kisi.kullanici, ad: kisi.ad || kisi.kullanici, kisi: kisi };
+  return { ok: true, token: tokenUret_('katilimci', kisi), veri: baslangicVerisi_(o) };
+}
+
+/**
+ * Şifresi boş satırlar (kisiler_ onları atlar) ve Puanlar sayfasındaki adlar da alınmış sayılır:
+ * silinmiş bir hesabın adını alan yeni kişi eski puanları devralmasın.
+ */
+function kayitliAdVar_(sAd) {
+  return ['kullanici', 'puan'].some(function (k) {
+    const sh = sayfa_(k);
+    const son = sh.getLastRow();
+    if (son < 2) return false;
+    return sh.getRange(2, 1, son - 1, 1).getValues().some(function (r) { return sade_(hucre_(r[0]).trim()) === sAd; });
+  });
 }
 
 // ------------------------------------------------------------------ katılımcı işlemleri
@@ -2695,10 +2780,100 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Boşluk doldurma, test ve soru-c
   }
 
   // ------------------------------------------------------------------ giriş
+  function oturumAc(j, karsilama) {
+    S.oturum = { token: j.token, kullanici: j.veri.kullanici.kullanici, ad: j.veri.kullanici.ad, rol: j.veri.kullanici.rol };
+    S.veri = j.veri;
+    depoYaz('ezb_oturum', S.oturum);
+    veriKaydet();
+    bildir(karsilama || 'Hoş geldin, ' + S.oturum.ad + '! 👋', 'basari');
+    if (location.hash && location.hash !== '#/') location.hash = '#/'; else ciz();
+  }
+
+  function sifreGosterDugmesi(sifre) {
+    return h('button', {
+      type: 'button', class: 'ezb-sifre-goster', 'aria-label': 'Şifreyi göster', onclick: function () {
+        const goster = sifre.type === 'password';
+        sifre.type = goster ? 'text' : 'password';
+        this.textContent = goster ? '🙈' : '👁️';
+        this.setAttribute('aria-label', goster ? 'Şifreyi gizle' : 'Şifreyi göster');
+      }
+    }, '👁️');
+  }
+
+  function girisKabugu(icerik) {
+    kok.appendChild(h('div', { class: 'ezb-giris-sarmal' },
+      h('div', { class: 'ezb-giris-tema' }, temaDugmesi()),
+      h('div', { class: 'ezb-kart ezb-giris' },
+        h('div', { class: 'ezb-logo' }, h('span', { class: 'ezb-logo-isaret', 'aria-hidden': 'true' }, '🧠'), AYAR.SITE_ADI),
+        h('p', { class: 'ezb-giris-slogan' }, AYAR.SLOGAN),
+        icerik)));
+  }
+
+  function girisKipi(kip) { S.girisKip = kip; S.girisMesaji = null; ciz(); }
+
+  // ------------------------------------------------------------------ hesap oluştur (yalnız katılımcı)
+  function kayitEkrani() {
+    const hata = h('div', { class: 'ezb-giris-hata', role: 'alert', style: { display: 'none' } });
+    const alan = function (id, etiket, girdi, not) {
+      return h('div', { class: 'ezb-alan' }, h('label', { for: id }, etiket), girdi, not ? h('small', { class: 'ezb-ipucu-yazi' }, not) : null);
+    };
+    const adSoyad = h('input', { class: 'ezb-girdi', id: 'ezb-k-ad', name: 'name', autocomplete: 'name', maxlength: '60' });
+    const kAd = h('input', { class: 'ezb-girdi', id: 'ezb-k-kullanici', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: '30' });
+    const sifre = h('input', { class: 'ezb-girdi', id: 'ezb-k-sifre', name: 'new-password', type: 'password', autocomplete: 'new-password', maxlength: '50' });
+    const sifre2 = h('input', { class: 'ezb-girdi', id: 'ezb-k-sifre2', type: 'password', autocomplete: 'new-password', maxlength: '50' });
+    const dugme = h('button', { class: 'ezb-dugme ana genis', type: 'submit' }, 'Hesabımı Oluştur');
+    const goster = function (m) { hata.textContent = m; hata.style.display = ''; };
+    const form = h('form', {
+      class: 'ezb-kayit-formu',
+      onsubmit: function (e) {
+        e.preventDefault();
+        hata.style.display = 'none';
+        const v = { ad: adSoyad.value.trim().replace(/\s+/g, ' '), kullanici: kAd.value.trim(), sifre: sifre.value.trim() };
+        if (!v.ad || !v.kullanici || !v.sifre) return goster('Tüm alanları doldurun.');
+        if (v.ad.length < 3) { adSoyad.focus(); return goster('Ad soyadınızı yazın.'); }
+        if (v.kullanici.length < 3) { kAd.focus(); return goster('Kullanıcı adı en az 3 karakter olmalı.'); }
+        if (!/^[A-Za-z0-9ÇĞİÖŞÜçğıöşü._-]+$/.test(v.kullanici)) { kAd.focus(); return goster('Kullanıcı adında boşluk olmasın; harf, rakam, nokta, alt çizgi ve tire kullanabilirsiniz.'); }
+        if (v.sifre.length < 4) { sifre.focus(); return goster('Şifre en az 4 karakter olmalı.'); }
+        if (v.sifre !== sifre2.value.trim()) { sifre2.focus(); sifre2.select(); return goster('Şifreler aynı değil.'); }
+        mesgul(dugme, true, 'Hesap oluşturuluyor…');
+        api('kayitOl', v).then(function (j) {
+          if (j.bekliyor) {
+            S.girisKip = 'giris';
+            S.girisRol = 'katilimci';
+            S.girisMesaji = null;
+            S.girisBilgi = j.mesaj;
+            ciz();
+            return;
+          }
+          S.girisKip = 'giris';
+          oturumAc(j, 'Hesabın hazır, hoş geldin ' + j.veri.kullanici.ad + '! 🎉');
+        }).catch(function (e) {
+          mesgul(dugme, false);
+          goster(e.message);
+          if (e.kod === 'alinmis') { kAd.focus(); kAd.select(); }
+        });
+      }
+    },
+      hata,
+      alan('ezb-k-ad', 'Ad Soyad', adSoyad, 'Puan tablosunda bu ad görünür.'),
+      alan('ezb-k-kullanici', 'Kullanıcı adı', kAd, 'Boşluksuz; harf, rakam, nokta, alt çizgi, tire.'),
+      alan('ezb-k-sifre', 'Şifre', h('div', { class: 'ezb-sifre-sarmal' }, sifre, sifreGosterDugmesi(sifre)), 'En az 4 karakter.'),
+      alan('ezb-k-sifre2', 'Şifre (tekrar)', sifre2),
+      dugme,
+      h('p', { class: 'ezb-soluk ezb-kucuk ezb-giris-not' }, 'Bu ekran yalnızca katılımcı hesabı açar. Yönetici hesaplarını site sahibi verir.'),
+      h('p', { class: 'ezb-giris-gecis' }, 'Zaten hesabınız var mı? ',
+        h('button', { type: 'button', class: 'ezb-bag-dugme', onclick: function () { girisKipi('giris'); } }, 'Giriş yapın')));
+    girisKabugu(h('div', null, h('h2', { class: 'ezb-kayit-baslik' }, '✨ Hesap Oluştur'), form));
+    setTimeout(function () { adSoyad.focus(); }, 30);
+  }
+
   function girisEkrani() {
+    if (S.girisKip === 'kayit') { kayitEkrani(); return; }
     let rol = S.girisRol || 'katilimci';
     const hata = h('div', { class: 'ezb-giris-hata', role: 'alert', style: { display: S.girisMesaji ? '' : 'none' } }, S.girisMesaji || '');
+    const bilgi = h('div', { class: 'ezb-giris-bilgi', role: 'status', style: { display: S.girisBilgi ? '' : 'none' } }, S.girisBilgi || '');
     S.girisMesaji = null;
+    S.girisBilgi = null;
     const kAd = h('input', { class: 'ezb-girdi', id: 'ezb-kullanici', name: 'username', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' });
     const sifre = h('input', { class: 'ezb-girdi', id: 'ezb-sifre', name: 'password', type: 'password', autocomplete: 'current-password' });
     const dugme = h('button', { class: 'ezb-dugme ana genis', type: 'submit' }, 'Giriş Yap');
@@ -2716,10 +2891,20 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Boşluk doldurma, test ve soru-c
             });
             etiketK.textContent = rol === 'yonetici' ? 'Yönetici kullanıcı adı' : 'Kullanıcı adı';
             etiketS.textContent = rol === 'yonetici' ? 'Yönetici şifre' : 'Şifre';
+            altBilgi.replaceChildren.apply(altBilgi, altYazi());
             kAd.focus();
           }
         }, x[1]);
       }));
+    const altBilgi = h('div', { class: 'ezb-giris-alt' });
+    function altYazi() {
+      return rol === 'yonetici'
+        ? [h('p', { class: 'ezb-soluk ezb-kucuk ezb-giris-not' }, '🛡️ Yönetici hesaplarını yalnızca site sahibi verir; buradan yönetici hesabı açılamaz.')]
+        : [h('p', { class: 'ezb-giris-gecis' }, 'Hesabınız yok mu? ',
+          h('button', { type: 'button', class: 'ezb-bag-dugme', onclick: function () { girisKipi('kayit'); } }, 'Hesap oluşturun')),
+          h('p', { class: 'ezb-soluk ezb-kucuk ezb-giris-not' }, 'Şifrenizi unuttuysanız yöneticinize başvurun.')];
+    }
+    altBilgi.replaceChildren.apply(altBilgi, altYazi());
     if (rol === 'yonetici') { etiketK.textContent = 'Yönetici kullanıcı adı'; etiketS.textContent = 'Yönetici şifre'; }
     const form = h('form', {
       onsubmit: function (e) {
@@ -2727,13 +2912,9 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Boşluk doldurma, test ve soru-c
         hata.style.display = 'none';
         if (!kAd.value.trim() || !sifre.value.trim()) { hata.textContent = 'Kullanıcı adı ve şifreyi yazın.'; hata.style.display = ''; return; }
         mesgul(dugme, true, 'Giriş yapılıyor…');
+        bilgi.style.display = 'none';
         api('giris', { rol: rol, kullanici: kAd.value.trim(), sifre: sifre.value }).then(function (j) {
-          S.oturum = { token: j.token, kullanici: j.veri.kullanici.kullanici, ad: j.veri.kullanici.ad, rol: j.veri.kullanici.rol };
-          S.veri = j.veri;
-          depoYaz('ezb_oturum', S.oturum);
-          veriKaydet();
-          bildir('Hoş geldin, ' + S.oturum.ad + '! 👋', 'basari');
-          if (location.hash && location.hash !== '#/') location.hash = '#/'; else ciz();
+          oturumAc(j);
         }).catch(function (e) {
           mesgul(dugme, false);
           hata.textContent = e.message;
@@ -2742,25 +2923,13 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Boşluk doldurma, test ve soru-c
         });
       }
     },
+      bilgi,
       hata,
       h('div', { class: 'ezb-alan' }, etiketK, kAd),
-      h('div', { class: 'ezb-alan' }, etiketS, h('div', { class: 'ezb-sifre-sarmal' }, sifre,
-        h('button', {
-          type: 'button', class: 'ezb-sifre-goster', 'aria-label': 'Şifreyi göster', onclick: function () {
-            const goster = sifre.type === 'password';
-            sifre.type = goster ? 'text' : 'password';
-            this.textContent = goster ? '🙈' : '👁️';
-            this.setAttribute('aria-label', goster ? 'Şifreyi gizle' : 'Şifreyi göster');
-          }
-        }, '👁️'))),
+      h('div', { class: 'ezb-alan' }, etiketS, h('div', { class: 'ezb-sifre-sarmal' }, sifre, sifreGosterDugmesi(sifre))),
       dugme,
-      h('p', { class: 'ezb-soluk ezb-kucuk', style: { textAlign: 'center', marginBottom: '0' } }, 'Kullanıcı adınızı ve şifrenizi yöneticiniz verir.'));
-    kok.appendChild(h('div', { class: 'ezb-giris-sarmal' },
-      h('div', { class: 'ezb-giris-tema' }, temaDugmesi()),
-      h('div', { class: 'ezb-kart ezb-giris' },
-        h('div', { class: 'ezb-logo' }, h('span', { class: 'ezb-logo-isaret', 'aria-hidden': 'true' }, '🧠'), AYAR.SITE_ADI),
-        h('p', { class: 'ezb-giris-slogan' }, AYAR.SLOGAN),
-        sekmeler, form)));
+      altBilgi);
+    girisKabugu(h('div', null, sekmeler, form));
     setTimeout(function () { kAd.focus(); }, 30);
   }
 

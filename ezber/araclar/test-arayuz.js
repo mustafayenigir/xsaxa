@@ -47,6 +47,50 @@ if (GORUNTU) fs.mkdirSync(GORUNTU, { recursive: true });
   assert.ok(yazi.includes('Atkinson Hyperlegible Next'), yazi);
   await foto('01-giris');
 
+  // ---- katılımcı kendi hesabını açar
+  adim('hesap oluştur: doğrulama, alınmış ad, başarılı kayıt, Kullanıcılar sayfasına yazılır');
+  assert.ok(await s.locator('.ezb-giris-not:has-text("unuttuysanız")').count(), 'şifremi unuttum notu');
+  await s.click('button[role=tab]:has-text("Yönetici")');
+  assert.strictEqual(await s.locator('.ezb-bag-dugme:has-text("Hesap oluşturun")').count(), 0, 'yönetici sekmesinde hesap oluşturma yok');
+  assert.ok(await s.locator('.ezb-giris-not:has-text("site sahibi")').count());
+  await s.click('button[role=tab]:has-text("Katılımcı")');
+  await s.click('.ezb-bag-dugme:has-text("Hesap oluşturun")');
+  await s.waitForSelector('h2:has-text("Hesap Oluştur")');
+  await s.fill('#ezb-k-ad', 'Zeynep Kara');
+  await s.fill('#ezb-k-kullanici', 'zeynep k');
+  await s.fill('#ezb-k-sifre', '4321');
+  await s.fill('#ezb-k-sifre2', '4321');
+  await s.click('button[type=submit]');
+  await s.waitForSelector('.ezb-giris-hata:has-text("boşluk olmasın")');
+  await s.fill('#ezb-k-kullanici', 'Ogrenci');
+  await s.fill('#ezb-k-sifre2', '4322');
+  await s.click('button[type=submit]');
+  await s.waitForSelector('.ezb-giris-hata:has-text("aynı değil")');
+  await s.fill('#ezb-k-sifre2', '4321');
+  await s.click('button[type=submit]');
+  await s.waitForSelector('.ezb-giris-hata:has-text("alınmış")');
+  await foto('01b-hesap-olustur');
+  await s.fill('#ezb-k-kullanici', 'zeynep');
+  await s.click('button[type=submit]');
+  await s.waitForSelector('.ezb-ust');
+  await s.waitForSelector('.ezb-bildirim:has-text("Hesabın hazır")');
+  {
+    const k = (await depo()).sayfalar.find(x => x.ad === 'Kullanıcılar').veri;
+    const son = k[k.length - 1].map(x => typeof x === 'string' ? x.replace(/^'/, '') : x);
+    assert.deepStrictEqual(son.slice(0, 4), ['zeynep', '4321', 'Zeynep Kara', 'Aktif']);
+    assert.strictEqual(k[0][4], 'Kayıt Tarihi');
+  }
+  await s.click('button[title="Çıkış yap"]');
+  await s.click('.ezb-pencere button:has-text("Çıkış yap")');
+  await s.waitForSelector('.ezb-giris');
+  await s.fill('#ezb-kullanici', 'Zeynep');
+  await s.fill('#ezb-sifre', '4321');
+  await s.click('button[type=submit]');
+  await s.waitForSelector('.ezb-ust');
+  await s.click('button[title="Çıkış yap"]');
+  await s.click('.ezb-pencere button:has-text("Çıkış yap")');
+  await s.waitForSelector('.ezb-giris');
+
   // ---- yönetici girişi
   adim('yönetici girişi');
   await s.click('button[role=tab]:has-text("Yönetici")');

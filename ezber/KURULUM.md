@@ -33,14 +33,15 @@ yalnızca blog başlığını değiştirmeniz yeter.
      Çıkan yeni adresi `blogger-tema.xml` içindeki `API_URL:` satırına yazın.
 4. Adresi tarayıcıda bir kez açın. `{"ok":true,"servis":"ezber",…}` görmelisiniz; sayfalar kendiliğinden oluşur.
 5. **Yöneticiler** sayfasına kendinizi yazın (A: kullanıcı adı, B: şifre).
-   **Kullanıcılar** sayfasına katılımcıları yazın (A: kullanıcı adı, B: şifre, C: ad soyad isteğe bağlı).
+   Katılımcılar sitedeki **Hesap Oluştur** ile kendi hesaplarını açar ve **Kullanıcılar** sayfasına kendiliğinden
+   eklenir. İsterseniz siz de elle satır ekleyebilirsiniz (A: kullanıcı adı, B: şifre, C: ad soyad).
 
 ### Sayfalar (1. satır başlıktır, bilgiler 2. satırdan başlar)
 
 | Sayfa | Sütunlar | Kim doldurur |
 |---|---|---|
-| **Kullanıcılar** | A: Kullanıcı adı · B: Şifre · C: Ad Soyad · D: Durum (`Pasif` yazarsanız giremez) | Siz |
-| **Yöneticiler** | A: Yönetici kullanıcı adı · B: Yönetici şifre · C: Ad Soyad | Siz |
+| **Kullanıcılar** | A: Kullanıcı adı · B: Şifre · C: Ad Soyad · D: Durum (`Pasif` = giremez, `Onay Bekliyor` = siz `Aktif` yapana dek giremez) · E: Kayıt tarihi | Katılımcı kendisi (Hesap Oluştur) ya da siz |
+| **Yöneticiler** | A: Yönetici kullanıcı adı · B: Yönetici şifre · C: Ad Soyad | **Yalnızca siz** |
 | **Metinler** | A: **Tarih ya da set adı** · B: **Günün Başlığı** · C: Bölüm Başlığı · D: Metin / Soru · E: Boşluklar / Şıklar (doğrusu `*`) / Cevap · F: Puan · G: Tür · H–J: site yazar | Site (siz de elle ekleyebilirsiniz) |
 | **Puanlar** | Kullanıcı, ad, toplam puan, çözüm, doğru, yanlış, seri, en iyi seri, son etkinlik | Site |
 | **Kayıtlar** | Tarih-saat, kim, hangi içerik (`gün · bölüm · metnin başı`), mod, kaç doğru, kazanılan puan, çarpan, süre, verdiği cevaplar | Site |
@@ -134,6 +135,22 @@ günün içindeki başlıklardır ve baştaki sayıya göre sıralanır.
   (yönetici denemesi puan yazmaz), **➕ Bu güne ekle** o güne içerik ekler, ✏️ düzenler, 🗑️ siler.
 - **🕒 Son Kayıtlar** ve **🏆 Puanlar** sekmeleri E-Tablodaki bilgileri gösterir.
 
+### Hesap açma (katılımcılar kendi hesabını açar)
+- Giriş ekranında **🎓 Katılımcı** sekmesinin altındaki **Hesap oluşturun** bağlantısı açar: ad soyad, kullanıcı adı,
+  şifre ve şifre tekrarı istenir. Hesap açılınca katılımcı hemen giriş yapmış olur.
+- Bilgiler **Kullanıcılar** sayfasına yeni bir satır olarak yazılır: kullanıcı adı, şifre (açık), ad soyad,
+  `Aktif` ve kayıt tarihi. **Şifresini unutan olursa** B sütunundan bakıp söyleyebilir ya da değiştirebilirsiniz.
+  Giriş ekranında da "Şifrenizi unuttuysanız yöneticinize başvurun." yazar.
+- Kurallar: kullanıcı adı 3–30 karakter, boşluksuz (harf, rakam, `.` `_` `-`); büyük/küçük harf ve Türkçe karakter
+  farkı yok sayılır (`Ayşe` ile `ayse` aynı kişidir), alınmış ad ikinci kez alınamaz. Şifre en az 4 karakter.
+- **Yöneticiler siteden hesap açamaz.** Hesap Oluştur yalnızca katılımcı hesabı açar; Yöneticiler sayfasının adlarını,
+  `admin`, `yonetici` gibi adları da alamaz. Birini yönetici yapmak için onu **Yöneticiler** sayfasına siz yazarsınız.
+- `Code.gs`'nin başındaki ayarlar:
+  - `KAYIT_ACIK = false` → Hesap Oluştur kapanır; hesapları yalnız siz eklersiniz.
+  - `YENI_HESAP_ONAYLI = false` → yeni hesaplar `Onay Bekliyor` yazılır; siz D sütununu `Aktif` yapınca girebilirler.
+  - `SIFRE_EN_AZ` (en kısa şifre), `KAYIT_SAATLIK_SINIR` (saatte en fazla kaç hesap; kötüye kullanıma karşı).
+- Bir hesabı kapatmak için D sütununa `Pasif` yazın; satırı silseniz de o ad (Puanlar sayfasında kaldığı için) başkası tarafından alınamaz.
+
 ### Katılımcı
 Ana sayfada günler takvim kartları olarak sıralanır (en yeni gün en üstte, bugünün kartı işaretli). Her kartta
 günün başlığı, bölümleri ve ilerlemesi görünür. Gün açılınca o günün bütün bölümleri sırayla tek sayfadadır.
@@ -215,7 +232,9 @@ Kısaca: **hiçbir yazı tipinin ezberi doğrudan artırdığı güvenilir biçi
 
 ## 7. Güvenlik notları
 
-- Şifreler E-Tabloda açık yazılır; E-Tabloyu kimseyle paylaşmayın. Şifre değişince o kişinin açık oturumları kapanır.
+- Şifreler E-Tabloda açık yazılır (unutanlara bakabilesiniz diye); E-Tabloyu kimseyle paylaşmayın.
+  Katılımcılara başka sitelerde kullandıkları şifreyi kullanmamalarını söyleyin.
+- Hesap Oluştur yalnızca katılımcı hesabı açar; yönetici yetkisi yalnızca Yöneticiler sayfasına sizin yazdığınız kişilerdedir. Şifre değişince o kişinin açık oturumları kapanır.
 - 15 dakikada 8 hatalı denemeden sonra o kullanıcı adıyla giriş 15 dakika kapanır.
 - Ezber ve sürükle-bırak modları için cevaplar katılımcının tarayıcısına gelir; puanı ise her zaman sunucu
   (Code.gs) hesaplar, tarayıcıdan puan gönderilemez.

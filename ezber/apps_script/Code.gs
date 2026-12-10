@@ -6,8 +6,13 @@
  * Sayfalar (yoksa kendiliğinden oluşturulur; var olanlara dokunulmaz):
  *
  *  SİZİN DOLDURDUKLARINIZ (1. satır başlıktır, bilgiler 2. satırdan başlar)
- *  1. "Kullanıcılar"  A: Kullanıcı adı | B: Şifre | C: Ad Soyad (isteğe bağlı) | D: Durum (boş/Aktif = girer, Pasif = giremez)
+ *  1. "Kullanıcılar"  A: Kullanıcı adı | B: Şifre | C: Ad Soyad | D: Durum | E: Kayıt tarihi
+ *       - Katılımcılar sitedeki "Hesap Oluştur" ile kendi hesaplarını açabilir; satır buraya eklenir.
+ *         Siz de elle satır ekleyebilirsiniz. Şifreyi unutan olursa buradan bakıp söyleyebilirsiniz.
+ *       - Durum (D): boş ya da Aktif = girer · Pasif = giremez · Onay Bekliyor = siz Aktif yapana dek giremez.
+ *       - Yeni hesap açmayı kapatmak ya da onaya bağlamak için aşağıdaki KAYIT_ACIK / YENI_HESAP_ONAYLI ayarları.
  *  2. "Yöneticiler"   A: Yönetici kullanıcı adı | B: Yönetici şifre | C: Ad Soyad (isteğe bağlı)
+ *       - Yöneticiyi YALNIZCA siz bu sayfaya satır yazarak eklersiniz. Siteden yönetici hesabı açılamaz.
  *  3. "Metinler"      A: Tarih | B: Günün başlığı | C: Bölüm başlığı | D: Metin / Soru
  *                     E: Boşluklar / Şıklar / Cevap | F: Puan
  *                     G: Tür (Boşluk / Test / Soru) | H: Konumlar | I: Kimlik | J: Eklenme  (G–J'yi site yazar)
@@ -36,12 +41,12 @@
  *                 G: Doğru | H: Toplam | I: Başarı % | J: Kazanılan puan | K: Çarpan | L: Süre (sn)
  *                 M: Toplam puan | N: Cevaplar
  *
- * Şifreler açık yazılır (siz verirsiniz, siz değiştirirsiniz). Şifre değişince eski oturumlar kapanır.
+ * Şifreler açık yazılır (unutan olursa bakabilesiniz diye; E-Tabloyu kimseyle paylaşmayın). Şifre değişince eski oturumlar kapanır.
  * Başında 0 olan şifreleri (ör. 0123) hücreye '0123 diye, başına kesme işaretiyle yazın.
  */
 
 // ======================= AYARLAR (isterseniz değiştirin) =======================
-const SURUM = '1.1.0';
+const SURUM = '1.2.0';
 
 // Betik E-Tablonun içinden (Uzantılar ▸ Apps Script) açıldıysa boş bırakın.
 // Ayrı bir betikse E-Tablonun adresindeki /d/ ile /edit arasındaki kimliği yazın.
@@ -70,6 +75,12 @@ const BUYUK_KUCUK_HARF_ONEMLI = false;  // false: "ankara" = "Ankara"
 const NOKTALAMA_ONEMSIZ = true;         // true: "Ankara." = "Ankara"
 const TURKCE_KARAKTER_ESNEK = false;    // true: "sehir" = "şehir"
 
+// Hesap açma
+const KAYIT_ACIK = true;          // false: sitede "Hesap Oluştur" çalışmaz, hesapları yalnız siz eklersiniz
+const YENI_HESAP_ONAYLI = true;   // false: yeni hesap "Onay Bekliyor" yazılır; Durum'u Aktif yapınca girebilir
+const KAYIT_SAATLIK_SINIR = 60;   // Bir saatte en fazla bu kadar yeni hesap açılır (kötüye kullanıma karşı)
+const SIFRE_EN_AZ = 4;            // Yeni hesaplarda şifre en az kaç karakter
+
 // Güvenlik
 const OTURUM_GUN = 30;            // Giriş kaç gün hatırlansın
 const HATALI_GIRIS_SINIRI = 8;    // Bu kadar hatalı denemeden sonra…
@@ -80,7 +91,7 @@ const TANIMLAR = {
   kullanici: {
     ad: SAYFA_KULLANICI, sira: 0,
     takma: ['kullanicilar', 'kullanici', 'katilimcilar', 'katilimci', 'uyeler', 'ogrenciler', 'users'],
-    basliklar: ['Kullanıcı Adı', 'Şifre', 'Ad Soyad (isteğe bağlı)', 'Durum (Aktif / Pasif)']
+    basliklar: ['Kullanıcı Adı', 'Şifre', 'Ad Soyad', 'Durum (Aktif / Pasif / Onay Bekliyor)', 'Kayıt Tarihi']
   },
   yonetici: {
     ad: SAYFA_YONETICI, sira: 1,
@@ -161,6 +172,7 @@ function doPost(e) {
 function yonlendir_(islem, b) {
   switch (islem) {
     case 'giris': return giris_(b);
+    case 'kayitOl': return kayitOl_(b);
     case 'baslangic': return baslangic_(b);
     case 'kontrol': return kontrol_(b);
     case 'profil': return profil_(b);
@@ -194,6 +206,7 @@ function giris_(b) {
       ? 'Yönetici kullanıcı adı veya şifresi hatalı.'
       : 'Kullanıcı adı veya şifre hatalı.');
   }
+  if (kisi.bekliyor) return hata_('bekliyor', 'Hesabınız yönetici onayı bekliyor. Onaylanınca giriş yapabilirsiniz.');
   if (kisi.pasif) return hata_('pasif', 'Hesabınız kapalı. Yöneticinize başvurun.');
   onb.remove(anahtar);
   const o = { rol: rol, kullanici: kisi.kullanici, ad: kisi.ad || kisi.kullanici, kisi: kisi };
@@ -217,7 +230,7 @@ function oturum_(b, gerekenRol) {
   try { ad = decodeURIComponent(p[1]); } catch (err) { dur_('oturum', tekrar); }
   if (!(Number(p[2]) > Date.now())) dur_('oturum', 'Oturumun süresi doldu. Lütfen tekrar giriş yapın.');
   const kisi = kisiBul_(rol, ad);
-  if (!kisi || kisi.pasif) dur_('oturum', tekrar);
+  if (!kisi || kisi.pasif || kisi.bekliyor) dur_('oturum', tekrar);
   if (!esitMi_(imza_(p[0] + '|' + p[1] + '|' + p[2] + '|' + kisi.sifre), p[3])) dur_('oturum', tekrar);
   if (gerekenRol === 'yonetici' && rol !== 'yonetici') dur_('yetki', 'Bu işlem için yönetici girişi gerekir.');
   return { rol: rol, kullanici: kisi.kullanici, ad: kisi.ad || kisi.kullanici, kisi: kisi };
@@ -251,11 +264,13 @@ function kisiler_(rol) {
   const son = sh.getLastRow();
   if (son < 2) return [];
   return sh.getRange(2, 1, son - 1, 4).getValues().map(function (r) {
+    const durum = rol === 'yonetici' ? '' : sade_(hucre_(r[3]));
     return {
       kullanici: hucre_(r[0]).trim(),
       sifre: hucre_(r[1]).trim(),
       ad: hucre_(r[2]).trim(),
-      pasif: rol !== 'yonetici' && sade_(hucre_(r[3])).indexOf('pasif') === 0
+      pasif: durum.indexOf('pasif') === 0,
+      bekliyor: durum.indexOf('onay') === 0 || durum.indexOf('bekl') === 0
     };
   }).filter(function (k) { return k.kullanici && k.sifre; });
 }
@@ -266,6 +281,66 @@ function kisiBul_(rol, ad) {
   const liste = kisiler_(rol);
   for (let i = 0; i < liste.length; i++) if (sade_(liste[i].kullanici) === aranan) return liste[i];
   return null;
+}
+
+/**
+ * Sitedeki "Hesap Oluştur": yalnızca KATILIMCI hesabı açar ("Kullanıcılar" sayfasına satır ekler).
+ * Yönetici hesabı buradan hiçbir şekilde açılamaz; "Yöneticiler" sayfasına yalnızca siz yazarsınız.
+ */
+function kayitOl_(b) {
+  if (!KAYIT_ACIK) return hata_('kayit_kapali', 'Yeni hesap açma şu an kapalı. Hesap için yöneticinize başvurun.');
+  const ad = String(b.kullanici || '').trim();
+  const sifre = String(b.sifre || '').trim();
+  const adSoyad = tekSatir_(b.ad);
+  if (!ad || !sifre || !adSoyad) return hata_('eksik', 'Ad soyad, kullanıcı adı ve şifre gerekli.');
+  if (ad.length < 3 || ad.length > 30) return hata_('gecersiz', 'Kullanıcı adı 3–30 karakter olmalı.');
+  if (!/^[A-Za-z0-9ÇĞİÖŞÜçğıöşü._-]+$/.test(ad)) {
+    return hata_('gecersiz', 'Kullanıcı adında yalnızca harf, rakam, nokta, alt çizgi ve tire olabilir (boşluk olmaz).');
+  }
+  if (sifre.length < SIFRE_EN_AZ) return hata_('gecersiz', 'Şifre en az ' + SIFRE_EN_AZ + ' karakter olmalı.');
+  if (sifre.length > 50) return hata_('gecersiz', 'Şifre en fazla 50 karakter olabilir.');
+  if (adSoyad.length < 3 || adSoyad.length > 60) return hata_('gecersiz', 'Ad soyad 3–60 karakter olmalı.');
+  if (/^[=+\-@]/.test(adSoyad)) return hata_('gecersiz', 'Ad soyad bir harfle başlamalı.');
+
+  const ayrik = ['admin', 'administrator', 'yonetici', 'yonetim', 'root', 'sistem'];
+  const sAd = sade_(ad);
+  if (ayrik.indexOf(sAd) >= 0 || kisiBul_('katilimci', ad) || kisiBul_('yonetici', ad) || kayitliAdVar_(sAd)) {
+    return hata_('alinmis', 'Bu kullanıcı adı alınmış. Başka bir ad deneyin.');
+  }
+
+  const onb = CacheService.getScriptCache();
+  const sayacAnahtari = 'kayit|' + Utilities.formatDate(new Date(), SAAT_DILIMI, 'yyyyMMddHH');
+  const sayi = Number(onb.get(sayacAnahtari) || 0);
+  if (sayi >= KAYIT_SAATLIK_SINIR) return hata_('cok', 'Şu an çok fazla hesap açılıyor. Biraz sonra tekrar deneyin.');
+  onb.put(sayacAnahtari, String(sayi + 1), 3600);
+
+  const sh = sayfa_('kullanici');
+  if (!hucre_(sh.getRange(1, 5).getValue())) sh.getRange(1, 5).setValue(TANIMLAR.kullanici.basliklar[4]).setFontWeight('bold');
+  const durum = YENI_HESAP_ONAYLI ? 'Aktif' : 'Onay Bekliyor';
+  sh.getRange(sh.getLastRow() + 1, 1, 1, 5).setValues([[
+    yazi_(ad), yazi_(sifre), yazi_(adSoyad), durum,
+    Utilities.formatDate(new Date(), SAAT_DILIMI, 'dd.MM.yyyy HH:mm')
+  ]]);
+
+  if (!YENI_HESAP_ONAYLI) {
+    return { ok: true, bekliyor: true, mesaj: 'Hesabınız oluşturuldu. Yönetici onaylayınca giriş yapabilirsiniz.' };
+  }
+  const kisi = kisiBul_('katilimci', ad);
+  const o = { rol: 'katilimci', kullanici: kisi.kullanici, ad: kisi.ad || kisi.kullanici, kisi: kisi };
+  return { ok: true, token: tokenUret_('katilimci', kisi), veri: baslangicVerisi_(o) };
+}
+
+/**
+ * Şifresi boş satırlar (kisiler_ onları atlar) ve Puanlar sayfasındaki adlar da alınmış sayılır:
+ * silinmiş bir hesabın adını alan yeni kişi eski puanları devralmasın.
+ */
+function kayitliAdVar_(sAd) {
+  return ['kullanici', 'puan'].some(function (k) {
+    const sh = sayfa_(k);
+    const son = sh.getLastRow();
+    if (son < 2) return false;
+    return sh.getRange(2, 1, son - 1, 1).getValues().some(function (r) { return sade_(hucre_(r[0]).trim()) === sAd; });
+  });
 }
 
 // ------------------------------------------------------------------ katılımcı işlemleri
