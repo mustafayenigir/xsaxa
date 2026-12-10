@@ -8,7 +8,6 @@ const { spawn } = require('child_process');
 const tarayicilar = require('./tarayicilar.js');
 const { Izleyici, ozet, baslangicProgramlari } = require('./sistem.js');
 
-const SURUM_URL = 'https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-windows/version.json';
 const ICON = path.join(__dirname, 'build', 'icon.png');
 
 app.setPath('userData', path.join(app.getPath('appData'), 'Sekmelik'));
@@ -181,17 +180,6 @@ function ayarlariUygula() {
   }
 }
 ipcMain.handle('ayarlarDegisti', () => { ayarlariUygula(); return true; });
-
-// ---------------------------------------------------------------- güncelleme kontrolü
-ipcMain.handle('guncelleme', async () => {
-  try {
-    const r = await fetch(SURUM_URL, { signal: AbortSignal.timeout(10000) });
-    if (!r.ok) return null;
-    const j = await r.json();
-    const benim = Number(String(app.getVersion()).split('.')[1]) || 0;
-    return j.code > benim ? { surum: j.name, url: j.exe } : null;
-  } catch (_) { return null; }
-});
 
 // ---------------------------------------------------------------- pencere
 let pencere = null;

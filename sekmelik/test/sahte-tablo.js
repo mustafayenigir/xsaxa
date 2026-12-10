@@ -32,7 +32,7 @@ function ortam() {
   const ozellik = {};
   const g = {
     SpreadsheetApp: { getActive: () => ss, WrapStrategy: { CLIP: 'CLIP' }, newDataValidation: () => ({ requireValueInList() { return this; }, setAllowInvalid() { return this; }, build() { return {}; } }), getUi: () => ({}) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in ozellik ? ozellik[k] : null), setProperty: (k, v) => { ozellik[k] = String(v); } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in ozellik ? ozellik[k] : null), setProperty: (k, v) => { ozellik[k] = String(v); }, deleteProperty: (k) => { delete ozellik[k]; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
     Utilities: { getUuid: () => crypto.randomUUID() },
     ContentService: { createTextOutput: (t) => ({ setMimeType() { return this; }, metin: t }), MimeType: { JSON: 'json' } },

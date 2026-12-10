@@ -12,6 +12,12 @@ Sekmeler kapalıyken bilgisayar rahatlar: işlemci ve bellek boşalır, ısınma
 |---|---|
 | 💻 **Windows** | **https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-windows/Sekmelik-Kurulum.exe** |
 | 📱 **Android telefon** | **https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-android/Sekmelik.apk** |
+| 📦 **Paylaşım paketi** | **https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-paket/Sekmelik-Paket.zip** |
+
+**Paylaşım paketi**, bir arkadaşına tek dosya olarak gönderebileceğin "üçlü" pakettir. İçinde resimli
+kurulum rehberi (PDF), Windows kurulumu, Android APK, E-Tablo kodu (`.txt`) ve rehber resimleri var.
+Arkadaşın kendi E-Tablosunu kurar ve kendi bilgisayarını ve telefonunu ona bağlar; senin verilerine erişemez.
+Uygulamaların içinde GitHub bağlantısı ya da güncelleme denetimi yoktur.
 
 **Windows:** İndirdiğin dosyayı çalıştır, kurulum kendiliğinden biter. Masaüstünde **Sekmelik** simgesi oluşur.
 
@@ -102,7 +108,7 @@ E-Tablo eşitlemesini açarsan ayrıca **senin** Google E-Tablonda. Başka hiçb
 - **Ayarlar → Yer imlerini al** Chrome / Edge / Brave / Vivaldi yer imlerini klasörleriyle birlikte grup olarak getirir.
 
 Uygulama yalnızca şu durumlarda internete bağlanır: eklediğin linkin sayfa başlığını almak için o
-siteye, yeni sürüm var mı diye GitHub'a bakmak için, ve eşitleme açıksa kendi Google E-Tablona.
+siteye, ve eşitleme açıksa kendi Google E-Tablona.
 
 ## Geliştirici notları
 
@@ -116,15 +122,19 @@ sekmelik/
   desktop/         Electron: pencere, veri dosyası, bildirimler, tepsi, tarayıcılar, bilgisayar durumu
   android/         Android (Kotlin): WebView + köprü, tarayıcıda açma, hatırlatma, paylaşım, QR
   araclar/         kod-uret.js: Code.gs'yi arayüze gömer ("Kodu kopyala" düğmesi için)
+                   rehber-uret.js: rehber resimlerini (web/rehber/) ve PDF'i (paket/) üretir
+  paket/           Paylaşım paketine giren rehber PDF'i ve BENI-OKU.txt
   test/            senkron-test.js: sahte E-Tablo ile iki cihaz eşitleme denemesi
 ```
 
 - Bilgisayarda çalıştırmak: `cd sekmelik/desktop && npm install && npm start`
 - Eşitleme testi: `node sekmelik/test/senkron-test.js`
+- Rehberi yeniden üretmek (Playwright gerekir): `node sekmelik/araclar/rehber-uret.js`
 
 `sekmelik/` klasörü değişince GitHub Actions iki derleme yapar:
 
 - `.github/workflows/sekmelik-windows.yml`: Windows'ta deneme, `Sekmelik-Kurulum.exe`
 - `.github/workflows/sekmelik-android.yml`: eşitleme testi, `Sekmelik.apk`
 
-İkisi de dosyayı yukarıdaki sabit bağlantılara yükler.
+İkisi de dosyayı yukarıdaki sabit bağlantılara yükler ve sonra
+`.github/workflows/sekmelik-paket.yml`'i tetikler. Bu iş `Sekmelik-Paket.zip`'i en yeni exe ve apk ile yeniden oluşturur.

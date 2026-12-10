@@ -150,20 +150,6 @@ class Kopru(private val a: MainActivity) {
     }
 
     @JavascriptInterface
-    fun guncelleme(id: String, @Suppress("UNUSED_PARAMETER") arg: String) {
-        a.io.execute {
-            val m = Ag.metinAl("$SURUM_URL?t=${System.currentTimeMillis() / 60000}")
-            val sonuc = try {
-                val j = JSONObject(m ?: "")
-                val url = j.optString("apk")
-                JSONObject().put("yeni", j.optInt("code") > BuildConfig.VERSION_CODE && url.startsWith("https://"))
-                    .put("ad", j.optString("name")).put("url", url)
-            } catch (_: Throwable) { JSONObject().put("yeni", false) }
-            a.cevap(id, sonuc.toString())
-        }
-    }
-
-    @JavascriptInterface
     fun disaAktar(id: String, metin: String) {
         a.runOnUiThread { a.yedekKaydet(id, metin) }
     }
@@ -199,9 +185,5 @@ class Kopru(private val a: MainActivity) {
         val p = a.bekleyenPaylasim ?: ""
         a.bekleyenPaylasim = null
         return p
-    }
-
-    companion object {
-        const val SURUM_URL = "https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-android/version.json"
     }
 }

@@ -14,6 +14,11 @@
 
 const ANAHTAR_OZ = 'SEKMELIK_ANAHTAR';
 const IMLEC_OZ = 'SEKMELIK_IMLEC';
+const SAHIP_OZ = 'SEKMELIK_SAHIPLENDI';      // ilk cihaz bağlandı mı
+const KURULUM_Z_OZ = 'SEKMELIK_KURULUM_Z';   // kurulumun çalıştığı an
+// Kurulumdan sonraki bu süre içinde, YALNIZCA İLK cihaz sadece web uygulaması adresiyle bağlanabilir
+// (adres tahmin edilemez ve yeni oluşturulmuştur). Sonraki cihazlar QR kodu ya da bağlantı kodunu kullanır.
+const SAHIPLENME_SURE = 24 * 3600 * 1000;
 const SATIR_YUK = 24;                       // sabit satır yüksekliği (piksel)
 const SILINEN_SAKLA_GUN = 120;              // silinen kayıt bilgisi bu kadar gün tutulur
 const HUCRE_SINIR = 49000;                  // Google E-Tablo hücre sınırı 50.000 karakter
@@ -46,7 +51,7 @@ const sx = (sayfa, ad) => SAYFALAR[sayfa].sutun.indexOf(ad);
 
 // ===================================================================== giriş noktaları
 function doGet() {
-  return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width"><div style="font:16px system-ui;padding:24px">✅ Sekmelik bağlantısı çalışıyor. Bu adresi değil, E-Tablodaki <b>Sekmelik › Bağlantı kodunu göster</b> menüsündeki kodu uygulamaya yapıştırın.</div>')
+  return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width"><div style="font:16px system-ui;padding:24px">✅ Sekmelik bağlantısı çalışıyor. Bu sayfanın adresini Sekmelik uygulamasında <b>Ayarlar › Google E-Tablo eşitleme</b> kutusuna yapıştır.</div>')
     .setTitle('Sekmelik');
 }
 
@@ -54,7 +59,8 @@ function doPost(e) {
   let istek;
   try { istek = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (_) { return cevap({ ok: false, hata: 'bozuk_istek' }); }
   const anahtar = PropertiesService.getScriptProperties().getProperty(ANAHTAR_OZ);
-  if (!anahtar) return cevap({ ok: false, hata: 'kurulum_yok', mesaj: 'E-Tabloda Sekmelik › Kurulum çalıştırılmamış.' });
+  if (!anahtar) return cevap({ ok: false, hata: 'kurulum_yok', mesaj: 'E-Tabloda kurulum çalıştırılmamış: Apps Komut Dosyası sayfasında "kurulum" seçip ▶ Çalıştır\'a bas.' });
+  if (istek.islem === 'sahiplen') return cevap(sahiplen());
   if (String(istek.anahtar || '') !== anahtar) return cevap({ ok: false, hata: 'anahtar', mesaj: 'Bağlantı kodu yanlış.' });
   try {
     if (istek.islem === 'dene') {
@@ -65,6 +71,24 @@ function doPost(e) {
     return cevap({ ok: false, hata: 'bilinmeyen_islem' });
   } catch (h) {
     return cevap({ ok: false, hata: 'sunucu', mesaj: String(h && h.message || h) });
+  }
+}
+
+// İlk cihaz: yalnızca web uygulaması adresiyle bağlanır, bağlantı anahtarını bir kereliğine alır
+function sahiplen() {
+  const kilit = LockService.getScriptLock();
+  kilit.waitLock(20000);
+  try {
+    const p = PropertiesService.getScriptProperties();
+    const z = Number(p.getProperty(KURULUM_Z_OZ) || 0);
+    if (p.getProperty(SAHIP_OZ) || !z || Date.now() - z > SAHIPLENME_SURE) {
+      return { ok: false, hata: 'kod_gerekli', mesaj: 'Bu E-Tabloya daha önce bir cihaz bağlandı. Bu cihazı bağlamak için diğer cihazdaki Sekmelik\'te "QR kodu göster"i kullan ya da E-Tabloda Sekmelik › Bağlantı kodunu göster menüsündeki kodu yapıştır.' };
+    }
+    p.setProperty(SAHIP_OZ, String(Date.now()));
+    const ss = SpreadsheetApp.getActive();
+    return { ok: true, anahtar: p.getProperty(ANAHTAR_OZ), ad: ss.getName(), url: ss.getUrl() };
+  } finally {
+    kilit.releaseLock();
   }
 }
 
@@ -83,7 +107,11 @@ function onOpen() {
 function kurulum() {
   const ss = SpreadsheetApp.getActive();
   const props = PropertiesService.getScriptProperties();
-  if (!props.getProperty(ANAHTAR_OZ)) props.setProperty(ANAHTAR_OZ, Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8));
+  if (!props.getProperty(ANAHTAR_OZ)) {
+    props.setProperty(ANAHTAR_OZ, Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8));
+    props.deleteProperty(SAHIP_OZ);   // yeni anahtar: ilk cihaz yeniden adresle bağlanabilsin
+  }
+  if (!props.getProperty(SAHIP_OZ)) props.setProperty(KURULUM_Z_OZ, String(Date.now()));
   if (!props.getProperty(IMLEC_OZ)) props.setProperty(IMLEC_OZ, '0');
 
   // Boş ilk sayfayı (Sayfa1 / Sheet1) Gruplar yap
@@ -159,16 +187,26 @@ function baglantiKodu() {
     <style>body{font:14px system-ui;margin:0;padding:4px 2px}input,textarea{width:100%;box-sizing:border-box;font:13px monospace;padding:8px;border:1px solid #ccc;border-radius:6px}
     button{background:#4f5bd5;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-weight:600;cursor:pointer;margin-top:8px}
     .k{color:#555;margin:6px 0 4px}.ok{color:#1e8e3e;font-weight:600;margin-left:8px}</style>
-    <div class="k">1) Web uygulaması adresi (<b>Dağıt › Dağıtımları yönet</b>'teki, sonu <b>/exec</b> olan adres):</div>
-    <input id="u" value="${url}" placeholder="https://script.google.com/macros/s/.../exec" oninput="yap()">
+    <div class="k">1) <b>Dağıt › Yeni dağıtım</b> sonunda çıkan <b>Web uygulaması URL'si</b> (sonu <b>/exec</b>). <i>Dağıtım Kimliği</i> de olur:</div>
+    <input id="u" value="${url}" placeholder="https://script.google.com/macros/s/.../exec" oninput="yap()" onpaste="setTimeout(yap,0)">
+    <div id="uyari" class="k" style="color:#c5221f"></div>
     <div class="k">2) Bu kodu kopyala ve Sekmelik'te <b>Ayarlar › Google E-Tablo eşitleme</b> kutusuna yapıştır:</div>
     <textarea id="kod" rows="4" readonly></textarea>
     <button onclick="kopya()">Kopyala</button><span id="d" class="ok"></span>
     <script>
-      function yap(){var u=document.getElementById('u').value.trim();document.getElementById('kod').value=/\\/exec$/.test(u)?u+'#${anahtar}':'(Önce yukarıya /exec ile biten adresi yapıştır)';}
-      function kopya(){var t=document.getElementById('kod');t.select();document.execCommand('copy');document.getElementById('d').textContent='Kopyalandı ✓';}
+      function duzelt(u){
+        u=u.replace(/\\s+/g,'');
+        if(/^AKfyc[\\w-]{20,}$/.test(u)) return {u:'https://script.google.com/macros/s/'+u+'/exec'};
+        var m=u.match(/^(https:\\/\\/script\\.google\\.com\\/(?:a\\/[^\\/]+\\/)?macros\\/s\\/[\\w-]+)\\/(exec|dev)/);
+        if(m&&m[2]==='exec') return {u:m[1]+'/exec'};
+        if(m) return {h:'Bu bir test adresi (/dev). Dağıt › Yeni dağıtım ile çıkan, sonu /exec olan adresi yapıştır.'};
+        return {h:u?'Bu bir web uygulaması adresi değil. Sonu /exec olan adresi ya da Dağıtım Kimliği\\'ni yapıştır.':''};
+      }
+      function yap(){var r=duzelt(document.getElementById('u').value);document.getElementById('uyari').textContent=r.h||'';
+        document.getElementById('kod').value=r.u?r.u+'#${anahtar}':'(Önce yukarıya /exec ile biten adresi yapıştır)';}
+      function kopya(){var t=document.getElementById('kod');if(t.value.charAt(0)==='(')return;t.select();document.execCommand('copy');document.getElementById('d').textContent='Kopyalandı ✓';}
       yap();
-    </script>`).setWidth(560).setHeight(330);
+    </script>`).setWidth(580).setHeight(380);
   SpreadsheetApp.getUi().showModalDialog(h, 'Sekmelik bağlantı kodu');
 }
 

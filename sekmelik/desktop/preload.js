@@ -29,5 +29,4 @@ contextBridge.exposeInMainWorld('sekmelik', {
   bildirim: (b, g, id) => ipcRenderer.invoke('bildirim', b, g, id),
   onGit: (f) => ipcRenderer.on('git', (_e, id) => f(id)),
   ayarlarDegisti: () => ipcRenderer.invoke('ayarlarDegisti'),
-  guncelleme: () => ipcRenderer.invoke('guncelleme'),
 });

@@ -107,4 +107,23 @@ for (const ad of ['Gruplar', 'Linkler', 'Genel']) {
   console.log('--', ad, '| gizli sütunlar:', sh.gizli, '| satır yüksekliği:', sh.yuk, '| kırp:', sh.kirpik);
   sh.v.slice(0, sh.getLastRow()).forEach((r) => console.log('   ', r.slice(0, n).map((x) => x instanceof Date ? x.toISOString().slice(0, 16) : String(x).replace(/\n/g, '⏎')).join(' | ')));
 }
+// 11) İlk cihaz yalnızca adresle bağlanır (anahtarı bir kez alır); ikinci deneme reddedilir
+{
+  const o2 = ortam();
+  const c1 = o2.post(JSON.stringify({ islem: 'sahiplen' }));
+  assert(c1.ok && c1.anahtar === o2.ozellik.SEKMELIK_ANAHTAR, JSON.stringify(c1));
+  const c2 = o2.post(JSON.stringify({ islem: 'sahiplen' }));
+  assert(!c2.ok && c2.hata === 'kod_gerekli');
+  assert(!o2.post(JSON.stringify({ islem: 'dene', anahtar: 'yanlis-anahtar-1234567' })).ok);
+  assert(o2.post(JSON.stringify({ islem: 'dene', anahtar: c1.anahtar })).ok);
+  // süre dolmuşsa ilk cihaz da adresle bağlanamaz
+  const o3 = ortam();
+  o3.ozellik.SEKMELIK_KURULUM_Z = String(Date.now() - 25 * 3600 * 1000);
+  assert(!o3.post(JSON.stringify({ islem: 'sahiplen' })).ok);
+  // adres çözümleme
+  assert.strictEqual(S.adresCoz(' https://script.google.com/macros/s/AKfycbXYZ_abc-1234567890abcdef/exec '), 'https://script.google.com/macros/s/AKfycbXYZ_abc-1234567890abcdef/exec');
+  assert.strictEqual(S.adresCoz('AKfycbXYZ_abc-1234567890abcdef'), 'https://script.google.com/macros/s/AKfycbXYZ_abc-1234567890abcdef/exec');
+  assert.strictEqual(S.adresCoz('https://example.com/exec'), null);
+  console.log('11) ilk cihaz adresle bağlandı, ikinci deneme reddedildi');
+}
 console.log('\nTÜM TESTLER GEÇTİ');

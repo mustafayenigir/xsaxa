@@ -84,3 +84,4 @@ Google E-Tablo üzerinden eşitlenir: [`sekmelik/apps_script/KURULUM.md`](sekmel
 
 - Windows: https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-windows/Sekmelik-Kurulum.exe
 - Android: https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-android/Sekmelik.apk
+- Paylaşım paketi (rehber PDF + exe + apk + E-Tablo kodu): https://github.com/mustafayenigir/xsaxa/releases/download/sekmelik-paket/Sekmelik-Paket.zip

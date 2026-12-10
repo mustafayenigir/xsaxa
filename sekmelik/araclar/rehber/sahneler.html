@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Sekmelik rehber sahneleri</title>
+<!--
+  Kurulum rehberindeki TEMSİLİ ekran görüntüleri. Google E-Tablolar / Apps Script / Windows / Android
+  ekranlarının sadeleştirilmiş taklitleridir (gerçek ekran görüntüsü değildir); kullanıcıya nereye
+  basacağını göstermek içindir. araclar/rehber-uret.js her sahneyi #ad ile açıp resme çevirir.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px Roboto, "Segoe UI", Arial, sans-serif; color: #202124; background: #fff; }
+  .sahne { width: 1000px; height: 620px; position: relative; overflow: hidden; display: none; background: #fff; }
+  .sahne.goster { display: block; }
+  /* tarayıcı çerçevesi */
+  .tarayici { position: absolute; inset: 0; display: flex; flex-direction: column; background: #fff; }
+  .t-ust { height: 74px; background: #dee1e6; flex-shrink: 0; }
+  .t-sekme { position: absolute; left: 70px; top: 8px; height: 30px; width: 230px; background: #fff; border-radius: 9px 9px 0 0; padding: 7px 12px; font-size: 12px; display: flex; gap: 8px; align-items: center; }
+  .t-sekme i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+  .t-adres { position: absolute; left: 12px; right: 12px; top: 40px; height: 28px; background: #fff; border-radius: 14px; padding: 5px 16px; font-size: 13px; color: #5f6368; }
+  .t-nokta { position: absolute; top: 18px; width: 12px; height: 12px; border-radius: 50%; }
+  .t-govde { flex: 1; position: relative; overflow: hidden; }
+  /* E-Tablo */
+  .tablo-bas { height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+  .tablo-ikon { width: 26px; height: 34px; background: #0f9d58; border-radius: 3px; position: relative; }
+  .tablo-ikon::after { content: ''; position: absolute; left: 6px; top: 12px; width: 14px; height: 12px; border: 2px solid #fff; border-radius: 1px; background: linear-gradient(#fff,#fff) 6px 0/2px 100% no-repeat, linear-gradient(#fff,#fff) 0 4px/100% 2px no-repeat; }
+  .tablo-ad { font-size: 18px; padding: 2px 6px; border-radius: 4px; }
+  .tablo-ad.duzenle { border: 2px solid #1a73e8; }
+  .menu-cubugu { display: flex; gap: 2px; font-size: 14px; margin-top: 2px; }
+  .menu-cubugu span { padding: 2px 7px; border-radius: 4px; }
+  .menu-cubugu span.acik { background: #e8f0fe; }
+  .tablo-ad-blok { display: flex; flex-direction: column; }
+  .arac-cubugu { height: 38px; margin: 0 10px; background: #edf2fa; border-radius: 20px; display: flex; align-items: center; gap: 18px; padding: 0 16px; color: #444; font-size: 13px; }
+  .formul { height: 28px; border-bottom: 1px solid #e0e0e0; display: flex; align-items: center; font-size: 13px; color: #5f6368; }
+  .formul .ad-kutu { width: 90px; padding-left: 10px; border-right: 1px solid #e0e0e0; }
+  .formul .fx { padding-left: 10px; }
+  .izgara { position: absolute; left: 0; right: 0; top: 168px; bottom: 34px; overflow: hidden; }
+  .izgara table { border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  .izgara td, .izgara th { border: 1px solid #e2e3e3; height: 24px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .izgara th { background: #f8f9fa; color: #5f6368; font-weight: 400; font-size: 11px; text-align: center; }
+  .izgara td.bas { background: #e8eaf6; font-weight: 700; }
+  .sayfa-sekmeleri { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: #f8f9fa; border-top: 1px solid #e0e0e0; display: flex; align-items: center; gap: 4px; padding-left: 60px; font-size: 13px; }
+  .sayfa-sekmeleri span { padding: 6px 14px; border-radius: 6px 6px 0 0; color: #444; }
+  .sayfa-sekmeleri span.secili { background: #e1e9f7; color: #0b57d0; font-weight: 500; }
+  .acilir { position: absolute; background: #fff; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.25), 0 6px 18px rgba(0,0,0,.12); padding: 6px 0; font-size: 14px; min-width: 240px; z-index: 5; }
+  .acilir div { padding: 8px 18px; display: flex; gap: 12px; align-items: center; }
+  .acilir div.sec { background: #e8f0fe; }
+  .acilir hr { border: 0; border-top: 1px solid #e0e0e0; margin: 5px 0; }
+  /* Apps Script */
+  .as-ust { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #e0e0e0; }
+  .as-logo { width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(#4285f4 0 25%, #34a853 0 50%, #fbbc04 0 75%, #ea4335 0); position: relative; }
+  .as-logo::after { content: ''; position: absolute; inset: 8px; background: #fff; border-radius: 50%; }
+  .as-proje { font-size: 18px; }
+  .dagit-d { margin-left: auto; background: #0b57d0; color: #fff; border-radius: 18px; padding: 8px 18px; font-weight: 500; }
+  .as-yan { position: absolute; left: 0; top: 56px; bottom: 0; width: 52px; border-right: 1px solid #e0e0e0; display: flex; flex-direction: column; align-items: center; gap: 22px; padding-top: 16px; color: #5f6368; font-size: 18px; }
+  .as-dosyalar { position: absolute; left: 52px; top: 56px; bottom: 0; width: 200px; border-right: 1px solid #e0e0e0; padding: 12px; font-size: 13px; }
+  .as-dosyalar .d { padding: 6px 10px; border-radius: 0 16px 16px 0; background: #e8f0fe; color: #0b57d0; margin-top: 8px; }
+  .as-arac { position: absolute; left: 252px; right: 0; top: 56px; height: 44px; border-bottom: 1px solid #e0e0e0; display: flex; align-items: center; gap: 14px; padding: 0 12px; color: #444; }
+  .as-arac .k { border: 1px solid #c4c7c5; border-radius: 6px; padding: 4px 12px; font-size: 13px; background: #fff; }
+  .as-arac .calistir { color: #0b57d0; font-weight: 500; }
+  .as-kod { position: absolute; left: 252px; right: 0; top: 100px; bottom: 0; font: 13px/21px Consolas, "Roboto Mono", monospace; padding: 10px 0; }
+  .as-kod .s { display: flex; }
+  .as-kod .n { width: 46px; text-align: right; padding-right: 14px; color: #999; }
+  .as-kod .y { color: #188038; } .as-kod .m { color: #a142f4; } .as-kod .k2 { color: #1967d2; }
+  .gunluk { position: absolute; left: 252px; right: 0; bottom: 0; height: 120px; border-top: 1px solid #e0e0e0; background: #fff; font: 13px monospace; padding: 10px 16px; }
+  .gunluk b { font-family: Roboto, Arial; }
+  /* pencereler */
+  .perde { position: absolute; inset: 0; background: rgba(0,0,0,.42); z-index: 8; }
+  .pencere { position: absolute; z-index: 9; background: #fff; border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  .g-izin { left: 250px; top: 40px; width: 500px; padding: 28px 34px; }
+  .g-izin h2 { font-weight: 400; font-size: 22px; margin: 0 0 12px; }
+  .g-izin p { color: #5f6368; line-height: 1.5; margin: 0 0 12px; }
+  .mavi-l { color: #0b57d0; font-weight: 500; }
+  .mavi-d { background: #0b57d0; color: #fff; border-radius: 18px; padding: 9px 22px; font-weight: 500; display: inline-block; }
+  .gri-d { border: 1px solid #747775; border-radius: 18px; padding: 8px 20px; color: #0b57d0; font-weight: 500; display: inline-block; }
+  .alan-kutu { border: 1px solid #747775; border-radius: 4px; padding: 10px 12px; margin: 4px 0 14px; position: relative; }
+  .alan-kutu small { position: absolute; top: -9px; left: 10px; background: #fff; padding: 0 4px; font-size: 12px; color: #444; }
+  /* vurgu */
+  .vurgu { position: absolute; border: 4px solid #e53935; border-radius: 10px; z-index: 20; box-shadow: 0 0 0 4px rgba(229,57,53,.18); }
+  .no { position: absolute; z-index: 21; width: 34px; height: 34px; border-radius: 50%; background: #e53935; color: #fff; font: 700 18px/34px Arial; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+  .ok { position: absolute; z-index: 21; color: #e53935; font: 700 34px Arial; }
+  .not-kutusu { position: absolute; z-index: 21; background: #fff8e1; border: 2px solid #f9a825; border-radius: 10px; padding: 10px 14px; font-size: 14px; line-height: 1.45; box-shadow: 0 4px 14px rgba(0,0,0,.15); max-width: 330px; }
+  .temsili { position: absolute; right: 8px; bottom: 6px; z-index: 30; font-size: 11px; color: #999; background: rgba(255,255,255,.85); padding: 1px 6px; border-radius: 4px; }
+  /* windows */
+  .masaustu { position: absolute; inset: 0; background: linear-gradient(135deg, #0b3d91, #2d7dd2 60%, #74b9ff); }
+  .ss { position: absolute; left: 150px; top: 70px; width: 700px; height: 460px; background: #0063b1; color: #fff; padding: 34px 40px; font-family: "Segoe UI", Arial; }
+  .ss h2 { font-weight: 300; font-size: 30px; margin: 0 0 18px; }
+  .ss p { font-size: 15px; line-height: 1.5; margin: 0 0 10px; }
+  .ss .dugmeler { position: absolute; right: 30px; bottom: 26px; display: flex; gap: 10px; }
+  .ss .dugmeler span { border: 2px solid #fff; padding: 7px 22px; font-size: 15px; }
+  /* telefon */
+  .telefon-zemin { position: absolute; inset: 0; background: #eef1f6; }
+  .telefon { position: absolute; top: 18px; width: 290px; height: 584px; border: 10px solid #1f1f1f; border-radius: 34px; background: #fff; overflow: hidden; }
+  .telefon .durum { height: 24px; font-size: 11px; padding: 5px 16px; display: flex; justify-content: space-between; color: #333; }
+  .tel-baslik { font-size: 20px; padding: 18px 18px 8px; }
+  .tel-satir { padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  .anahtar-a { width: 40px; height: 22px; border-radius: 11px; background: #0b57d0; position: relative; }
+  .anahtar-a::after { content: ''; position: absolute; right: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+  .tel-alt { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 22px 22px 0 0; box-shadow: 0 -4px 20px rgba(0,0,0,.2); padding: 22px 20px; }
+  .bas-ok { position: absolute; z-index: 21; font: 700 44px Arial; color: #e53935; }
+</style>
+</head>
+<body>
+
+<!-- ======================================================= Windows kurulum -->
+<div class="sahne" id="windows-kur">
+  <div class="masaustu"></div>
+  <div class="ss">
+    <h2>Windows bilgisayarınızı korudu</h2>
+    <p>Microsoft Defender SmartScreen, tanınmayan bir uygulamanın başlatılmasını engelledi. Bu uygulamayı çalıştırmak bilgisayarınızı riske atabilir.</p>
+    <p style="text-decoration:underline;display:inline-block" data-v="1">Ek bilgi</p>
+    <p style="margin-top:22px">Uygulama: Sekmelik-Kurulum.exe<br>Yayımcı: Bilinmeyen yayımcı</p>
+    <div class="dugmeler"><span data-v="2" data-vy="sol">Yine de çalıştır</span><span style="background:#fff;color:#0063b1">Çalıştırma</span></div>
+  </div>
+  <div class="not-kutusu" style="left:620px;top:250px;width:300px">Sekmelik ücretli bir imza sertifikasıyla imzalanmadığı için bu uyarı çıkar. Önce <b>Ek bilgi</b>, sonra <b>Yine de çalıştır</b>.</div>
+  <div class="temsili">temsili görüntü</div>
+</div>
+
+<!-- ======================================================= Android kurulum -->
+<div class="sahne" id="android-kur">
+  <div class="telefon-zemin"></div>
+  <div class="telefon" style="left:150px">
+    <div class="durum"><span>10:41</span><span>▾ ▮ 92%</span></div>
+    <div class="tel-baslik">← Bilinmeyen uygulamaları yükle</div>
+    <div style="display:flex;gap:12px;align-items:center;padding:10px 18px"><div style="width:40px;height:40px;border-radius:50%;background:conic-gradient(#4285f4 0 25%,#34a853 0 50%,#fbbc04 0 75%,#ea4335 0)"></div><b>Chrome</b></div>
+    <div class="tel-satir" data-v="1" data-vy="sol"><span>Bu kaynaktan izin ver</span><span class="anahtar-a"></span></div>
+    <div style="padding:6px 18px;color:#666;font-size:12px;line-height:1.5">Bu kaynaktan uygulama yüklemek telefonunuzu ve verilerinizi saldırılara karşı daha savunmasız hâle getirebilir.</div>
+  </div>
+  <div class="telefon" style="left:560px">
+    <div class="durum"><span>10:41</span><span>▾ ▮ 92%</span></div>
+    <div style="position:absolute;inset:24px 0 0;background:rgba(0,0,0,.35)"></div>
+    <div class="tel-alt">
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px"><img src="../../web/icon.png" style="width:40px;height:40px;border-radius:10px"><b style="font-size:17px">Sekmelik</b></div>
+      <div style="color:#444;margin-bottom:22px">Bu uygulamayı yüklemek istiyor musunuz?</div>
+      <div style="display:flex;justify-content:flex-end;gap:26px;font-weight:600;color:#0b57d0"><span>İptal</span><span data-v="2">Yükle</span></div>
+    </div>
+  </div>
+  <div class="not-kutusu" style="left:30px;top:420px;width:300px">İndirilen <b>Sekmelik.apk</b> dosyasına dokun. Telefon izin isterse <b>Ayarlar › Bu kaynaktan izin ver</b>, sonra <b>Yükle</b>.</div>
+  <div class="temsili">temsili görüntü</div>
+</div>
+
+<!-- ======================================================= 01 yeni tablo -->
+<div class="sahne" id="01-yeni-tablo">
+  <div class="tarayici"><div class="t-ust"><span class="t-nokta" style="left:12px;background:#ff5f57"></span><span class="t-nokta" style="left:30px;background:#febc2e"></span><span class="t-nokta" style="left:48px;background:#28c840"></span>
+    <div class="t-sekme"><i style="background:#0f9d58"></i>Sekmelik - E-Tablolar</div><div class="t-adres">🔒 <b style="color:#202124" data-v="1">sheets.new</b></div></div>
+    <div class="t-govde" data-tablo="bos" data-ad="Sekmelik" data-duzenle="1"></div></div>
+  <div class="not-kutusu" style="left:420px;top:300px"><b>1.</b> Tarayıcının adres çubuğuna <b>sheets.new</b> yaz (Google hesabınla), yeni bir E-Tablo açılır.<br><b>2.</b> Sol üstteki <b>Adsız e-tablo</b> yazısına tıkla, adını <b>Sekmelik</b> yap.</div>
+  <div class="temsili">temsili görüntü</div>
+</div>
+
+<!-- ======================================================= 02 uzantılar -->
+<div class="sahne" id="02-uzantilar">
+  <div class="tarayici"><div class="t-ust"><span class="t-nokta" style="left:12px;background:#ff5f57"></span><span class="t-nokta" style="left:30px;background:#febc2e"></span><span class="t-nokta" style="left:48px;background:#28c840"></span>
+    <div class="t-sekme"><i style="background:#0f9d58"></i>Sekmelik - E-Tablolar</div><div class="t-adres">🔒 docs.google.com/spreadsheets/d/…/edit</div></div>
+    <div class="t-govde" data-tablo="bos" data-ad="Sekmelik" data-acik="Uzantılar"></div></div>
+  <div class="acilir" style="left:400px;top:132px">
+    <div>🧩 Eklentiler ›</div><div>⚡ Makrolar ›</div><hr>
+    <div class="sec">📜 Apps Komut Dosyası</div><div>🗂 AppSheet ›</div>
+  </div>
+  <div class="temsili">temsili görüntü</div>
+</div>
+
+<!-- ======================================================= 03 kod -->
+<div class="sahne" id="03-kod">
+  <div class="tarayici"><div class="t-ust"><span class="t-nokta" style="left:12px;background:#ff5f57"></span><span class="t-nokta" style="left:30px;background:#febc2e"></span><span class="t-nokta" style="left:48px;background:#28c840"></span>
+    <div class="t-sekme"><i style="background:#4285f4"></i>Adsız proje - Apps Komut D…</div><div class="t-adres">🔒 script.google.com/u/0/home/projects/…/edit</div></div>
+    <div class="t-govde" data-as="kod"></div></div>
+  <div class="not-kutusu" style="left:420px;top:450px"><b>1.</b> Buradaki kodun hepsini sil (<b>Ctrl+A</b>, <b>Delete</b>) ve <b>Sekmelik kodunu</b> yapıştır (<b>Ctrl+V</b>).<br><b>2.</b> 💾 <b>Kaydet</b>'e bas.</div>
+  <div class="temsili">temsili görüntü</div>
+</div>
+
+<!-- ======================================================= 04 çalıştır -->
+<div class="sahne" id="04-calistir">
+  <div class="tarayici"><div class="t-ust"><span class="t-nokta" style="left:12px;background:#ff5f57"></span><span class="t-nokta" style="left:30px;background:#febc2e"></span><span class="t-nokta" style="left:48px;background:#28c840"></span>
+    <div class="t-sekme"><i style="background:#4285f4"></i>Adsız proje - Apps Komut D…</div><div class="t-adres">🔒 script.google.com/u/0/home/projects/…/edit</div></div>
+    <div class="t-govde" data-as="calistir"></div></div>
+  <div class="not-kutusu" style="left:560px;top:330px"><b>1.</b> Listeden <b>kurulum</b>'u seç.<br><b>2.</b> ▶ <b>Çalıştır</b>'a bas.<br>Aşağıda "Yürütme tamamlandı" yazınca E-Tabloda <b>Gruplar</b>, <b>Linkler</b>, <b>Genel</b> ve <b>Bilgi</b> sayfaları oluşur.</div>
+  <div class="temsili">temsili görüntü</div>
+</div>
+
+<!-- ======================================================= 05 izin -->
+<div class="sahne" id="05-izin">
+  <div class="tarayici"><div class="t-ust"><span class="t-nokta" style="left:12px;background:#ff5f57"></span><span class="t-nokta" style="left:30px;background:#febc2e"></span><span class="t-nokta" style="left:48px;background:#28c840"></span>
+    <div class="t-sekme"><i style="background:#4285f4"></i>Google hesapları</div><div class="t-adres">🔒 accounts.google.com/…</div></div>
+    <div class="t-govde" style="background:#f0f4f9"></div></div>
+  <div class="pencere g-izin" style="top:92px;left:40px;width:450px;height:470px">
+    <div style="font-size:30px;color:#ea4335">⚠</div>
+    <h2>Google bu uygulamayı doğrulamadı</h2>
+    <p>Uygulama, Google Hesabınızdaki hassas bilgilere erişim istiyor. Geliştiriciyi tanıyıp ona güvenene kadar bu uygulamayı kullanmayın.</p>
+    <p class="mavi-l" style="margin-top:18px;display:inline-block" data-v="1">Gelişmiş</p>
+    <p style="font-size:13px">Riskleri anladıysanız ve geliştiriciye güveniyorsanız devam edin.</p>
+    <p class="mavi-l" style="text-decoration:underline;display:inline-block" data-v="2">Adsız proje (güvenli değil) sayfasına git</p>
+    <div style="position:absolute;right:30px;bottom:26px"><span class="mavi-d">Güvenli sayfaya dön</span></div>
+  </div>
+  <div class="pencere g-izin" style="top:92px;left:520px;width:450px;height:470px">
+    <h2 style="font-size:19px">Adsız proje, Google Hesabınıza erişmek istiyor</h2>
+    <p>Bu işlem, Adsız proje uygulamasının şunları yapmasına izin verir:</p>
+    <p>📊 Google E-Tablolar e-tablolarınızı görme, düzenleme, oluşturma ve silme</p>
+    <p>🔗 Harici bir hizmete bağlanma</p>
+    <div style="position:absolute;right:30px;bottom:26px;display:flex;gap:10px"><span class="gri-d">İptal</span><span class="mavi-d" data-v="3" data-vy="ust">İzin ver</span></div>
+  </div>
+  <div class="not-kutusu" style="left:540px;top:350px;max-width:390px">Önce <b>İzinleri incele</b> › Google hesabını seç. Uyarı çıkarsa: <b>Gelişmiş</b> › <b>… (güvenli değil) sayfasına git</b> › <b>İzin ver</b>.<br><small>Kodu kendin eklediğin için Google bu uyarıyı gösterir. Kod yalnızca bu E-Tabloyu kullanır.</small></div>
+  <div class="temsili">temsili görüntü</div>
+</div>
+
+<!-- ======================================================= 06 dağıt -->
+<div class="sahne" id="06-dagit">
+  <div class="tarayici"><div class="t-ust"><span class="t-nokta" style="left:12px;background:#ff5f57"></span><span class="t-nokta" style="left:30px;background:#febc2e"></span><span class="t-nokta" style="left:48px;background:#28c840"></span>
+    <div class="t-sekme"><i style="background:#4285f4"></i>Adsız proje - Apps Komut D…</div><div class="t-adres">🔒 script.google.com/u/0/home/projects/…/edit</div></div>
+    <div class="t-govde" data-as="kod"></div></div>
+  <div class="perde" style="top:130px"></div>
+  <div class="pencere" style="left:240px;top:140px;width:620px;height:470px;padding:22px 26px">
+    <div style="font-size:22px;margin-bottom:18px">Yeni dağıtım</div>
+    <div style="display:flex;gap:24px">
+      <div style="width:170px;font-size:13px;color:#444">Tür seçin <span style="font-size:18px;margin-left:6px">⚙️</span><div style="margin-top:10px;padding:8px 10px;background:#e8f0fe;border-radius:0 16px 16px 0;color:#0b57d0" data-v="2" data-vy="alt">🌐 Web uygulaması</div></div>
+      <div style="flex:1">
+        <div style="font-weight:500;margin-bottom:10px">Yapılandırma</div>
+        <div class="alan-kutu"><small>Açıklama</small>Sekmelik</div>
+        <div style="font-size:13px;color:#444;margin-bottom:8px">Web uygulaması</div>
+        <div class="alan-kutu" data-v="3"><small>Şu kullanıcı olarak yürüt</small>Ben (…@gmail.com) ▾</div>
+        <div class="alan-kutu" data-v="4"><small>Erişimi olan kullanıcılar</small>Herkes ▾</div>
+      </div>
+    </div>
+    <div style="position:absolute;right:24px;bottom:20px;display:flex;gap:10px"><span class="gri-d">İptal</span><span class="mavi-d" data-v="5" data-vy="ust">Dağıt</span></div>
+  </div>
+  <div class="not-kutusu" style="left:16px;top:300px;width:210px;font-size:13px"><b>1.</b> Sağ üstte <b>Dağıt › Yeni dağıtım</b><br><b>2.</b> ⚙️ › <b>Web uygulaması</b><br><b>3.</b> Yürüt: <b>Ben</b><br><b>4.</b> Erişim: <b>Herkes</b> (önemli!)<br><b>5.</b> <b>Dağıt</b></div>
+  <div class="temsili">temsili görüntü</div>
+</div>
+
+<!-- ======================================================= 07 adres -->
+<div class="sahne" id="07-adres">
+  <div class="tarayici"><div class="t-ust"><span class="t-nokta" style="left:12px;background:#ff5f57"></span><span class="t-nokta" style="left:30px;background:#febc2e"></span><span class="t-nokta" style="left:48px;background:#28c840"></span>
+    <div class="t-sekme"><i style="background:#4285f4"></i>Adsız proje - Apps Komut D…</div><div class="t-adres">🔒 script.google.com/u/0/home/projects/…/edit</div></div>
+    <div class="t-govde" data-as="kod"></div></div>
+  <div class="perde"></div>
+  <div class="pencere" style="left:200px;top:96px;width:700px;height:470px;padding:22px 26px">
+    <div style="font-size:22px;margin-bottom:22px">Yeni dağıtım</div>
+    <div style="color:#444;margin-bottom:22px">Dağıtım başarıyla güncellendi.</div>
+    <div style="font-weight:500;margin-bottom:14px">Sürüm 1</div>
+    <div style="color:#444;font-size:13px">Dağıtım Kimliği</div>
+    <div style="color:#5f6368;font-size:13px;margin:6px 0">AKfycbx3Sekmelik0rnek9Adres7Tamamen4Temsilidir2Kendi8Adresin6Farkli</div>
+    <div class="mavi-l" style="margin-bottom:26px">⧉ Kopyala</div>
+    <div style="font-weight:500;margin-bottom:10px">Web uygulaması</div>
+    <div style="color:#444;font-size:13px">URL</div>
+    <div class="mavi-l" style="font-size:13px;margin:6px 0;text-decoration:underline">https://script.google.com/macros/s/AKfycbx3Sekmelik0rnek…/exec</div>
+    <div class="mavi-l" style="display:inline-block" data-v="1">⧉ Kopyala</div>
+    <div style="position:absolute;right:24px;bottom:20px"><span class="mavi-d">Bitti</span></div>
+  </div>
+  <div class="not-kutusu" style="left:560px;top:300px;width:320px">Bu ekran çıktıysa her şey yolunda! <b>Web uygulaması › URL</b>'nin altındaki <b>Kopyala</b>'ya bas. Adresin sonu <b>/exec</b> ile biter.<br><small>(Üstteki "Dağıtım Kimliği" değil, alttaki URL.)</small></div>
+  <div class="temsili">temsili görüntü</div>
+</div>
+
+<!-- ======================================================= 10 tablo (kullanım) -->
+<div class="sahne" id="10-tablo">
+  <div class="tarayici"><div class="t-ust"><span class="t-nokta" style="left:12px;background:#ff5f57"></span><span class="t-nokta" style="left:30px;background:#febc2e"></span><span class="t-nokta" style="left:48px;background:#28c840"></span>
+    <div class="t-sekme"><i style="background:#0f9d58"></i>Sekmelik - E-Tablolar</div><div class="t-adres">🔒 docs.google.com/spreadsheets/d/…/edit</div></div>
+    <div class="t-govde" data-tablo="linkler" data-ad="Sekmelik"></div></div>
+  <div class="not-kutusu" style="left:500px;top:420px;width:440px"><b>1.</b> Uzun notlar satırı büyütmez, hücrede kırpılır. Hücreye tıklayınca tamamı üstteki çubukta görünür.<br><b>2.</b> Bir satırı silmek için <b>Sil</b> kutusunu işaretle. Tabloda yaptığın değişiklik uygulamaya da gelir.</div>
+  <div class="temsili">temsili görüntü</div>
+</div>
+
+<script>
+  // ---- E-Tablo gövdesi
+  const MENU = ['Dosya', 'Düzenle', 'Görüntüle', 'Ekle', 'Biçim', 'Veri', 'Araçlar', 'Uzantılar', 'Yardım'];
+  const harf = 'ABCDEFGHIJ'.split('');
+  function tablo(el) {
+    const acik = el.dataset.acik || '';
+    const tur = el.dataset.tablo;
+    let satirlar = [], genis = [100, 100, 100, 100, 100, 100, 100, 100, 100, 100], sekmeler = ['Sayfa1'], secili = 'Sayfa1', formul = '';
+    if (tur === 'linkler') {
+      genis = [140, 170, 100, 230, 60, 80, 80, 40];
+      sekmeler = ['Gruplar', 'Linkler', 'Genel', 'Bilgi']; secili = 'Linkler';
+      formul = 'Fatura gelince ödeyeceğim. Muhasebeden dönüş bekliyorum; gelmezse cuma günü tekrar sor…';
+      satirlar = [
+        ['Başlık', 'Adres', 'Grup', 'Not', 'Durum', 'Hatırlat', 'Eklendi', 'Sil'],
+        ['Fatura sayfası', 'https://ornek.com/fatura', 'İş › Proje A', 'Fatura gelince ödeyeceğim. Muhasebeden dönüş bekliyorum; gelmezse', 'Sonra', '12.12.2026', '10.12.2026', '☐'],
+        ['Teklif dosyası', 'https://ornek.com/teklif', 'İş › Proje A', '• Fiyatları kontrol et • Müşteriye gönder', 'İncele', '', '10.12.2026', '☐'],
+        ['Kulaklık', 'https://magaza.ornek/kulaklik', 'Alışveriş', 'İndirime girince alacağım', '', '', '09.12.2026', '☐'],
+        ['Sekme (bilgisayar)', 'https://tr.wikipedia.org/wiki/…', 'Okunacaklar', 'Hafta sonu okuyacağım', 'İncele', '', '08.12.2026', '☐'],
+        ['Toplantı notu', 'https://ornek.com/toplanti', 'İş › Toplantı', '', 'Bitti', '', '07.12.2026', '☐'],
+      ];
+    } else {
+      satirlar = Array.from({ length: 16 }, () => Array(10).fill(''));
+    }
+    const sutunlar = genis.map((w, i) => `<th style="width:${w}px">${harf[i]}</th>`).join('');
+    const govde = (satirlar.length ? satirlar : []).map((r, i) => `<tr><th style="width:46px">${i + 1}</th>${genis.map((_, j) => `<td class="${tur === 'linkler' && i === 0 ? 'bas' : ''}" ${tur === 'linkler' && j === 3 && i === 1 ? 'style="outline:2px solid #1a73e8;outline-offset:-2px"' : ''}>${r[j] || ''}</td>`).join('')}</tr>`).join('')
+      + Array.from({ length: 20 }, (_, i) => `<tr><th>${satirlar.length + i + 1}</th>${genis.map(() => '<td></td>').join('')}</tr>`).join('');
+    el.innerHTML = `
+      <div class="tablo-bas"><div class="tablo-ikon"></div><div class="tablo-ad-blok"><span class="tablo-ad ${el.dataset.duzenle ? 'duzenle' : ''}">${el.dataset.ad}${el.dataset.duzenle ? '|' : ''}</span>
+        <div class="menu-cubugu">${MENU.map((m) => `<span class="${m === acik ? 'acik' : ''}">${m}</span>`).join('')}</div></div>
+        <span style="margin-left:auto;background:#c2e7ff;border-radius:18px;padding:8px 18px;font-weight:500">🔒 Paylaş</span></div>
+      <div class="arac-cubugu"><span>↶ ↷ 🖨</span><span>100% ▾</span><span>₺ % .0</span><span>Varsayılan ▾</span><span>— 10 +</span><span><b>B</b> <i>I</i> <s>S</s> A</span></div>
+      <div class="formul"><span class="ad-kutu">${tur === 'linkler' ? 'D2' : 'A1'}</span><span class="fx">fx&nbsp;&nbsp; ${formul}</span></div>
+      <div class="izgara" style="top:132px"><table style="width:${46 + genis.reduce((a, b) => a + b, 0)}px"><tr><th style="width:46px"></th>${sutunlar}</tr>${govde}</table></div>
+      <div class="sayfa-sekmeleri"><span>＋ ☰</span>${sekmeler.map((x) => `<span class="${x === secili ? 'secili' : ''}">${x}</span>`).join('')}</div>`;
+  }
+  // ---- Apps Script gövdesi
+  function appsScript(el) {
+    const kod = [
+      ['<span class="y">// Sekmelik — Google E-Tablo eşitleme (Apps Script)</span>'],
+      ['<span class="y">// Bu kod senin E-Tablonda çalışır. Kurulum: "kurulum"u seç ve ▶ Çalıştır.</span>'],
+      ['<span class="k2">const</span> ANAHTAR_OZ = <span class="m">\'SEKMELIK_ANAHTAR\'</span>;'],
+      ['<span class="k2">const</span> IMLEC_OZ = <span class="m">\'SEKMELIK_IMLEC\'</span>;'],
+      [''],
+      ['<span class="k2">function</span> doGet() {'],
+      ['  <span class="k2">return</span> HtmlService.createHtmlOutput(…);'],
+      ['}'],
+      [''],
+      ['<span class="k2">function</span> doPost(e) {'],
+      ['  …'],
+    ];
+    el.innerHTML = `
+      <div class="as-ust"><div class="as-logo"></div><span style="font-size:18px;color:#444">Apps Komut Dosyası</span><span class="as-proje">Adsız proje</span><span class="dagit-d" data-as-dagit>Dağıt ▾</span></div>
+      <div class="as-yan"><span>ⓘ</span><span style="color:#0b57d0">‹›</span><span>⏰</span><span>≡</span><span>⚙</span></div>
+      <div class="as-dosyalar"><b>Dosyalar</b> <span style="float:right">AZ ＋</span><div class="d">Kod.gs</div><div style="margin-top:20px"><b>Kitaplıklar</b> <span style="float:right">＋</span></div><div style="margin-top:20px"><b>Hizmetler</b> <span style="float:right">＋</span></div></div>
+      <div class="as-arac"><span>↶</span><span>↷</span><span style="font-size:18px">💾</span><span class="k calistir">▶ Çalıştır</span><span class="k">⟳ Hata ayıkla</span><span class="k fn-sec" style="min-width:140px">${el.dataset.as === 'calistir' ? 'kurulum' : 'doGet'} ▾</span><span class="k">Yürütme günlüğü</span></div>
+      <div class="as-kod">${kod.map((s, i) => `<div class="s"><span class="n">${i + 1}</span><span>${s[0] || '&nbsp;'}</span></div>`).join('')}</div>
+      ${el.dataset.as === 'calistir' ? `<div class="gunluk"><b>Yürütme günlüğü</b><br><br>10:42:07 &nbsp; Bildirim &nbsp; Yürütme başlatıldı<br>10:42:11 &nbsp; Bildirim &nbsp; Yürütme tamamlandı</div>` : ''}`;
+  }
+  // Sahneye özgü hedefler (oluşturulan içerikte)
+  const HEDEF = {
+    '01-yeni-tablo': [['.tablo-ad', 2, 'sag']],
+    '02-uzantilar': [['.menu-cubugu span.acik', 1, 'sol'], ['.acilir .sec', 2, 'sag']],
+    '03-kod': [['.as-kod', 1, 'ic'], ['.as-arac span:nth-child(3)', 2, 'alt']],
+    '04-calistir': [['.as-arac .fn-sec', 1, 'alt'], ['.as-arac .calistir', 2, 'alt']],
+    '06-dagit': [['[data-as-dagit]', 1, 'sol']],
+    '10-tablo': [['.izgara tr:nth-child(3) td:nth-child(5)', 1, 'alt'], ['', 2, 'sag', '.izgara tr:nth-child(3) td:nth-child(9)', '.izgara tr:nth-child(7) td:nth-child(9)']],
+  };
+  function vurgula(sahne) {
+    if (sahne.dataset.cizildi) return;
+    sahne.dataset.cizildi = 1;
+    const kok = sahne.getBoundingClientRect();
+    const liste = [...sahne.querySelectorAll('[data-v]')].map((e) => [e, +e.dataset.v, e.dataset.vy || 'sag']);
+    for (const [sec, n, yer, bas, son] of HEDEF[sahne.id] || []) {
+      if (bas) { liste.push([[sahne.querySelector(bas), sahne.querySelector(son)], n, yer]); continue; }
+      const e = sahne.querySelector(sec); if (e) liste.push([e, n, yer]);
+    }
+    for (const [e, n, yer] of liste) {
+      let r;
+      if (Array.isArray(e)) { const a = e[0].getBoundingClientRect(), z = e[1].getBoundingClientRect(); r = { left: a.left, top: a.top, right: z.right, bottom: z.bottom }; }
+      else r = e.getBoundingClientRect();
+      const p = 5, x = r.left - kok.left - p, y = r.top - kok.top - p, w = r.right - r.left + 2 * p, h = r.bottom - r.top + 2 * p;
+      const v = document.createElement('div'); v.className = 'vurgu';
+      Object.assign(v.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+      const no = document.createElement('div'); no.className = 'no'; no.textContent = n;
+      const k = { sag: [x + w + 8, y + h / 2 - 17], sol: [x - 42, y + h / 2 - 17], ust: [x + w / 2 - 17, y - 42], alt: [x + w / 2 - 17, y + h + 8], ic: [x + w - 46, y + 8] }[yer];
+      Object.assign(no.style, { left: k[0] + 'px', top: k[1] + 'px' });
+      sahne.append(v, no);
+    }
+  }
+  document.querySelectorAll('[data-tablo]').forEach(tablo);
+  document.querySelectorAll('[data-as]').forEach(appsScript);
+  const goster = () => { document.querySelectorAll('.sahne').forEach((s) => { s.classList.toggle('goster', '#' + s.id === location.hash); if ('#' + s.id === location.hash) vurgula(s); }); };
+  addEventListener('hashchange', goster); goster();
+</script>
+</body>
+</html>

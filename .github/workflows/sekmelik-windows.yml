@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -71,8 +72,5 @@ jobs:
             gh release create "$tag" dist/Sekmelik-Kurulum.exe --title "Sekmelik Windows (son surum)" --notes "Otomatik derleme" --target "${GITHUB_SHA}" --latest=false
           fi
           gh release edit "$tag" --draft=false --notes "Otomatik derleme: ${GITHUB_SHA}" --latest=false
-          # Uygulama bu dosyaya bakarak yeni surum olup olmadigini anlar
-          printf '{"code":%d,"name":"1.%s","exe":"https://github.com/%s/releases/download/sekmelik-windows/Sekmelik-Kurulum.exe"}\n' \
-            "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_NUMBER" "$GITHUB_REPOSITORY" > version.json
-          cat version.json
-          gh release upload "$tag" version.json --clobber
+          # Paylasim paketini (Sekmelik-Paket.zip) yeniden olustur
+          gh workflow run sekmelik-paket.yml --ref "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY"

@@ -75,7 +75,6 @@
       onGit: (f) => { gitF = f; },
       onPaylasim: (f) => { paylasimF = f; const b = A.bekleyenPaylasim(); if (b) setTimeout(() => f(b), 300); },
       qrTara: () => iste('qrTara').then((v) => (typeof v === 'string' && v ? v : null)),
-      guncelleme: () => iste('guncelleme').then((v) => (v && v.yeni ? { surum: v.ad, url: v.url } : null)),
       ayarlarDegisti: () => sozVer(true),
       // telefonda olmayanlar
       yerImleri: () => sozVer(null), yedekKlasoru: bos, sistemBasla: bos, sistemDur: bos,
@@ -101,7 +100,7 @@
     kopyala: (t) => navigator.clipboard.writeText(t),
     disaAktar: () => sozVer(false), dosyaSec: () => sozVer(null), yerImleri: () => sozVer(null), yedekKlasoru: bos,
     sistemBasla: bos, sistemDur: bos, sistemOzet: () => sozVer(null), baslangic: () => sozVer([]), gorevYoneticisi: bos, onSistem: bos,
-    bildirim: () => sozVer(true), hatirlatmalar: bos, onGit: bos, onPaylasim: bos, guncelleme: () => sozVer(null), ayarlarDegisti: () => sozVer(true),
+    bildirim: () => sozVer(true), hatirlatmalar: bos, onGit: bos, onPaylasim: bos, ayarlarDegisti: () => sozVer(true),
     qrTara: () => sozVer(null),
   };
 })();

@@ -200,15 +200,26 @@
 
   // Bağlantı kodu: "https://script.google.com/macros/s/.../exec#anahtar"
   function kodCoz(kod) {
-    const s = String(kod || '').trim();
+    const s = String(kod || '').replace(/\s+/g, '');
     const i = s.lastIndexOf('#');
     if (i < 0) return null;
-    const url = s.slice(0, i).trim(), anahtar = s.slice(i + 1).trim();
+    let url = s.slice(0, i), anahtar = s.slice(i + 1);
+    if (/^AKfyc[\w-]{20,}$/.test(url)) url = 'https://script.google.com/macros/s/' + url + '/exec';   // yalnızca Dağıtım Kimliği
+    url = url.replace(/(\/exec)\?.*$/, '$1');
     if (!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url) || anahtar.length < 16) return null;
     return { url, anahtar };
   }
 
-  const api = { hazirla, uygula, degisiklikVar, kodCoz, cikar, imza };
+  // Yalnızca web uygulaması adresi (Dağıt'tan sonra çıkan …/exec) ya da Dağıtım Kimliği: anahtar ilk bağlanışta alınır
+  function adresCoz(kod) {
+    let s = String(kod || '').replace(/\s+/g, '');
+    if (!s || s.includes('#')) return null;
+    if (/^AKfyc[\w-]{20,}$/.test(s)) s = 'https://script.google.com/macros/s/' + s + '/exec';
+    s = s.replace(/(\/exec)\?.*$/, '$1');
+    return /^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(s) ? s : null;
+  }
+
+  const api = { hazirla, uygula, degisiklikVar, kodCoz, adresCoz, cikar, imza };
   kok.Senkron = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

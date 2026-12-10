@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Sekmelik — Kurulum Rehberi</title>
+<style>
+  @page { size: A4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 11.5pt/1.55 "Segoe UI", Roboto, Arial, sans-serif; color: #1d2133; }
+  h1 { font-size: 30pt; margin: 0 0 4px; letter-spacing: -.5px; }
+  h2 { font-size: 17pt; margin: 0 0 6px; color: #4f5bd5; break-after: avoid; }
+  h3 { font-size: 13pt; margin: 14px 0 4px; break-after: avoid; }
+  p { margin: 0 0 8px; }
+  .kapak { text-align: center; padding-top: 10mm; }
+  .kapak img.logo { width: 70px; height: 70px; border-radius: 16px; }
+  .kapak .alt { font-size: 14pt; color: #6b7189; margin-bottom: 18px; }
+  .uclu { display: flex; gap: 10px; justify-content: center; margin: 16px 0; }
+  .uclu div { flex: 1; border: 1px solid #e4e6ef; border-radius: 12px; padding: 12px; background: #f8f9fc; }
+  .uclu b { display: block; font-size: 12.5pt; }
+  .uclu span { font-size: 10pt; color: #6b7189; }
+  img.ekran { width: 72%; border: 1px solid #e4e6ef; border-radius: 10px; display: block; margin: 6px auto 4px; }
+  .kapak img.ekran { width: 100%; }
+  .bolum { break-before: page; }
+  .adim { break-inside: avoid; margin: 0 0 14px; }
+  .adim .bas { display: flex; gap: 10px; align-items: baseline; }
+  .no { display: inline-block; min-width: 28px; height: 28px; border-radius: 50%; background: #4f5bd5; color: #fff; font-weight: 700; text-align: center; line-height: 28px; font-size: 12pt; }
+  .kutu { border-radius: 10px; padding: 10px 14px; margin: 8px 0; break-inside: avoid; }
+  .bilgi { background: #eceefd; }
+  .uyari { background: #fff4e0; }
+  table { border-collapse: collapse; width: 100%; font-size: 10.5pt; break-inside: avoid; }
+  td, th { border: 1px solid #e4e6ef; padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: #f4f5f9; }
+  code { background: #f4f5f9; border-radius: 4px; padding: 0 4px; font-size: 10pt; }
+  .kucuk { font-size: 9.5pt; color: #6b7189; }
+</style>
+</head>
+<body>
+
+<div class="kapak">
+  <img class="logo" src="../../web/icon.png" alt="">
+  <h1>Sekmelik</h1>
+  <div class="alt">Tarayıcı sekmelerini gruplarda sakla, not al, tek dokunuşla aç.<br>Bilgisayar ve telefon birlikte çalışır.</div>
+  <img class="ekran" src="../../web/rehber/00-sekmelik.png" alt="">
+  <div class="uclu">
+    <div>💻<b>Windows uygulaması</b><span>Sekmelik-Kurulum.exe</span></div>
+    <div>📱<b>Android uygulaması</b><span>Sekmelik.apk</span></div>
+    <div>☁️<b>Senin Google E-Tablon</b><span>Veriler senin Drive'ında durur</span></div>
+  </div>
+  <p>Bu rehberle üçünü kendin kurarsın. Toplam <b>~10 dakika</b> sürer.<br>
+  Gerekenler: bir <b>Google hesabı</b> (Gmail), <b>Windows</b> bilgisayar, <b>Android</b> telefon.</p>
+</div>
+
+<h3>Paketin içinde</h3>
+<table>
+  <tr><th>Dosya</th><th>Ne işe yarar</th></tr>
+  <tr><td><code>0 - BENI OKU.txt</code></td><td>Tek sayfalık kısa özet</td></tr>
+  <tr><td><code>1 - Kurulum Rehberi.pdf</code></td><td>Bu rehber</td></tr>
+  <tr><td><code>2 - Sekmelik-Kurulum.exe</code></td><td>Bilgisayar uygulaması (Windows 10/11)</td></tr>
+  <tr><td><code>3 - Sekmelik.apk</code></td><td>Telefon uygulaması (Android 8 ve üzeri)</td></tr>
+  <tr><td><code>4 - Sekmelik-E-Tablo-Kodu.txt</code></td><td>Google E-Tabloya yapıştırılacak kod (uygulamadaki "Kodu kopyala" düğmesiyle de alınır)</td></tr>
+  <tr><td><code>Resimler/</code></td><td>Bu rehberdeki ekran resimleri, tek tek</td></tr>
+</table>
+<p class="kucuk">Google, Windows ve Android ekranlarının resimleri temsilidir: senin ekranın biraz farklı görünebilir, ama düğmelerin adları aynıdır.</p>
+
+<!-- ======================================================= A -->
+<div style="margin-top:18px">
+  <h2>A. Bilgisayara kur</h2>
+  <div class="adim">
+    <p><b>2 - Sekmelik-Kurulum.exe</b> dosyasına çift tıkla. Kurulum kendiliğinden biter ve masaüstünde <b>Sekmelik</b> simgesi oluşur.</p>
+    <p>Windows mavi bir uyarı gösterirse: <b>Ek bilgi</b>'ye, sonra <b>Yine de çalıştır</b>'a bas.</p>
+    <img class="ekran" src="../../web/rehber/windows-kur.png" alt="">
+  </div>
+
+  <h2 style="margin-top:18px">B. Telefona kur</h2>
+  <div class="adim">
+    <p><b>3 - Sekmelik.apk</b> dosyasını telefona gönder (WhatsApp'ta kendine, Google Drive, e-posta…) ve telefonda dosyaya dokun.
+    Android, dosyayı açtığın uygulamaya izin vermeni ister: <b>Ayarlar › Bu kaynaktan izin ver</b>, geri dön, <b>Yükle</b>.</p>
+    <img class="ekran" src="../../web/rehber/android-kur.png" alt="">
+    <div class="kutu bilgi">Sekmelik Play Store'dan gelmediği için bu izin istenir. Bir kere verdikten sonra kapatabilirsin.
+    "Play Protect" uyarısı çıkarsa <b>Yine de yükle</b> de.</div>
+  </div>
+</div>
+
+<!-- ======================================================= C -->
+<div class="bolum">
+  <h2>C. Kendi Google E-Tablonu hazırla (bir kerelik)</h2>
+  <p>Grupların, linklerin ve notların bu E-Tabloda saklanır. Bilgisayar ve telefon buradan eşitlenir. Bu adımları <b>bilgisayarda</b> yap.</p>
+
+  <div class="adim"><div class="bas"><span class="no">1</span><h3>Yeni bir E-Tablo aç</h3></div>
+    <p>Tarayıcının adres çubuğuna <b>sheets.new</b> yaz ve Enter'a bas (Google hesabınla giriş yapmış ol). Sol üstteki <b>Adsız e-tablo</b> yazısına tıkla ve adını <b>Sekmelik</b> yap.</p>
+    <img class="ekran" src="../../web/rehber/01-yeni-tablo.png" alt=""></div>
+
+  <div class="adim"><div class="bas"><span class="no">2</span><h3>Uzantılar › Apps Komut Dosyası</h3></div>
+    <p>Üst menüden <b>Uzantılar</b>'a, açılan listede <b>Apps Komut Dosyası</b>'na tıkla. Yeni bir sekmede kod sayfası açılır.</p>
+    <img class="ekran" src="../../web/rehber/02-uzantilar.png" alt=""></div>
+
+  <div class="adim"><div class="bas"><span class="no">3</span><h3>Sekmelik kodunu yapıştır ve kaydet</h3></div>
+    <p>Kod sayfasında yazanların hepsini sil (<b>Ctrl+A</b>, sonra <b>Delete</b>). Sekmelik kodunu yapıştır (<b>Ctrl+V</b>) ve 💾 <b>Kaydet</b>'e bas.</p>
+    <div class="kutu bilgi"><b>Kodu nereden alırım?</b> En kolayı: Sekmelik uygulamasında <b>⚙️ Ayarlar › 📖 Kurulum rehberi › 📋 Sekmelik kodunu kopyala</b>.
+    Ya da paketteki <b>4 - Sekmelik-E-Tablo-Kodu.txt</b> dosyasını Not Defteri ile aç, hepsini seç (Ctrl+A) ve kopyala (Ctrl+C).</div>
+    <img class="ekran" src="../../web/rehber/03-kod.png" alt=""></div>
+
+  <div class="adim"><div class="bas"><span class="no">4</span><h3>Kurulumu çalıştır</h3></div>
+    <p>Üstteki listeden <b>kurulum</b>'u seç ve ▶ <b>Çalıştır</b>'a bas. İlk seferde Google izin ister (5. adım).
+    Aşağıda <b>"Yürütme tamamlandı"</b> yazınca E-Tabloda <b>Gruplar</b>, <b>Linkler</b>, <b>Genel</b> ve <b>Bilgi</b> sayfaları oluşur.</p>
+    <img class="ekran" src="../../web/rehber/04-calistir.png" alt=""></div>
+
+  <div class="adim"><div class="bas"><span class="no">5</span><h3>İzin ver</h3></div>
+    <p><b>İzinleri incele</b> › Google hesabını seç. "Google bu uygulamayı doğrulamadı" uyarısı çıkar:
+    <b>Gelişmiş</b> › <b>… (güvenli değil) sayfasına git</b> › <b>İzin ver</b>.</p>
+    <img class="ekran" src="../../web/rehber/05-izin.png" alt="">
+    <div class="kutu uyari">Bu uyarı korkutucu görünür ama normaldir: kodu Google'ın mağazasından değil, <b>kendin</b> eklediğin için çıkar.
+    Kod yalnızca bu E-Tabloyu okur ve yazar. Verilerin başka hiçbir yere gitmez.</div></div>
+
+  <div class="adim"><div class="bas"><span class="no">6</span><h3>Web uygulaması olarak dağıt</h3></div>
+    <p>Sağ üstteki mavi <b>Dağıt</b> › <b>Yeni dağıtım</b>. Sol üstteki ⚙️ simgesine bas › <b>Web uygulaması</b>. Ayarlar:</p>
+    <ul><li><b>Şu kullanıcı olarak yürüt:</b> Ben</li><li><b>Erişimi olan kullanıcılar:</b> <b>Herkes</b> ← önemli</li></ul>
+    <p>Sonra <b>Dağıt</b>'a bas.</p>
+    <img class="ekran" src="../../web/rehber/06-dagit.png" alt=""></div>
+
+  <div class="adim"><div class="bas"><span class="no">7</span><h3>Adresi kopyala</h3></div>
+    <p><b>"Dağıtım başarıyla güncellendi"</b> yazan pencere çıkar. Her şey yolunda demektir!
+    <b>Web uygulaması › URL</b>'nin altındaki <b>Kopyala</b>'ya bas. Adresin sonu <b>/exec</b> ile biter.</p>
+    <img class="ekran" src="../../web/rehber/07-adres.png" alt="">
+    <div class="kutu bilgi">"Herkes" seçmek güvenlidir: adres tahmin edilemez, ayrıca her bağlantı için yalnızca senin cihazlarının bildiği gizli bir anahtar gerekir.</div></div>
+</div>
+
+<!-- ======================================================= D -->
+<div class="bolum">
+  <h2>D. Bilgisayarı bağla</h2>
+  <div class="adim">
+    <p>Sekmelik'i aç › sol alttaki <b>⚙️ Ayarlar</b> › <b>Google E-Tablo eşitleme</b> kutusuna kopyaladığın adresi yapıştır (<b>Ctrl+V</b>) › <b>Bağlan</b>.</p>
+    <img class="ekran" src="../../web/rehber/08-baglan.png" alt="">
+    <p>Sol üstte <b>☁️ Eşitlendi</b> yazar. Bilgisayardaki grupların E-Tabloya gönderilir.</p>
+  </div>
+
+  <h2 style="margin-top:18px">E. Telefonu bağla</h2>
+  <div class="adim">
+    <p><b>Bilgisayarda:</b> Ayarlar › <b>📱 QR kodu göster</b>. <b>Telefonda:</b> Sekmelik › ☰ › Ayarlar › <b>📷 QR kodu tara</b> ve bilgisayar ekranındaki kodu okut. Bitti!</p>
+    <img class="ekran" src="../../web/rehber/09-telefon.png" alt="">
+    <div class="kutu uyari">QR kodu, E-Tablona yazma yetkisi verir. Kimseyle paylaşma, fotoğrafını gönderme.</div>
+  </div>
+</div>
+
+<!-- ======================================================= kullanım -->
+<div class="bolum">
+  <h2>Günlük kullanım</h2>
+  <ul>
+    <li><b>Link ekle:</b> Tarayıcıdaki adresi kopyala ve Sekmelik'te gruba yapıştır. Telefonda: Chrome › <b>Paylaş › Sekmelik'e ekle</b>.</li>
+    <li><b>Aç:</b> Linke tıkla ya da <b>▶ Hepsini aç</b> ile bütün grubu aç. İşin bitince tarayıcıdaki sekmeleri kapat; Sekmelik'teki kayıtlar yerinde kalır.</li>
+    <li><b>Not:</b> Linkin 📝 düğmesi. Word gibi: kalın, vurgu (fosforlu kalem), renk, listeler, ☑ yapılacaklar.</li>
+    <li><b>Hatırlat:</b> Bir tarih seç; zamanı gelince bilgisayara ve telefona bildirim gelir.</li>
+    <li><b>Eşitleme:</b> Kendiliğinden olur. Bir cihazda yaptığın değişiklik diğerine en geç bir dakikada gelir. İnternet yokken de çalışır.</li>
+  </ul>
+  <h3>E-Tabloda</h3>
+  <img class="ekran" src="../../web/rehber/10-tablo.png" alt="">
+  <ul>
+    <li>Uzun notlar satırı büyütmez. Hücreye tıklayınca notun tamamı üstteki çubukta görünür.</li>
+    <li>Tabloda başlığı, notu, durumu değiştirebilir, yeni satır ekleyebilirsin. Değişiklik uygulamaya gelir.</li>
+    <li>Silmek için satırdaki <b>Sil</b> kutusunu işaretle.</li>
+    <li>Gri ve gizli sütunlar Sekmelik'in kendi bilgileridir, onlara dokunma.</li>
+  </ul>
+
+  <h2 style="margin-top:18px">Sorun giderme</h2>
+  <table>
+    <tr><th>Ne oldu</th><th>Ne yapmalı</th></tr>
+    <tr><td>"E-Tablo cevap vermedi"</td><td>6. adımda <b>Erişimi olan kullanıcılar: Herkes</b> seçilmemiş. Apps Komut Dosyası › <b>Dağıt › Dağıtımları yönet › ✏️</b> › Herkes › Dağıt.</td></tr>
+    <tr><td>"Bu E-Tabloya daha önce bir cihaz bağlanmış"</td><td>Adresle yalnızca ilk cihaz bağlanır. Diğer cihaz için ilk cihazdaki <b>QR kodu göster</b>'i kullan. Ya da E-Tabloda <b>Sekmelik › Bağlantı kodunu göster</b> menüsündeki kodu yapıştır (menü görünmüyorsa E-Tablo sayfasını yenile).</td></tr>
+    <tr><td>"Kurulum çalıştırılmamış"</td><td>4. adımı yap: listeden <b>kurulum</b>'u seç, ▶ Çalıştır.</td></tr>
+    <tr><td>"E-Tabloya ulaşılamadı"</td><td>İnternet bağlantısını kontrol et. Sol üstteki ☁️ düğmesine basınca yeniden dener.</td></tr>
+    <tr><td>Telefonda QR okunmuyor</td><td>Bilgisayarda Ayarlar › QR kodu göster ekranını büyüt ya da E-Tablodaki bağlantı kodunu telefonda kutuya yapıştır.</td></tr>
+    <tr><td>Hatırlatma bildirimi gelmiyor (telefon)</td><td>Telefon Ayarlar › Uygulamalar › Sekmelik › <b>Bildirimler</b>'e izin ver.</td></tr>
+  </table>
+
+  <h2 style="margin-top:18px">Gizlilik</h2>
+  <p>Verilerin yalnızca senin bilgisayarında, telefonunda ve <b>senin</b> Google E-Tablonda durur. Sekmelik'in bir sunucusu yoktur. Kimse senin verini görmez.</p>
+</div>
+
+</body>
+</html>

@@ -268,7 +268,11 @@ window.addEventListener('resize', menuKapat);
 let modalCoz = null;
 function modal({ baslik, metin, govde, dugmeler, hazir }) {
   return new Promise((coz) => {
-    const m = $('#modal');
+    // Her pencere temiz başlasın (önceki pencerenin dinleyicileri ve sınıfları kalmasın)
+    const eski = $('#modal');
+    const m = document.createElement('div');
+    m.className = 'modal'; m.id = 'modal';
+    eski.replaceWith(m);
     m.innerHTML = `${baslik ? `<h2>${esc(baslik)}</h2>` : ''}${metin ? `<p>${esc(metin)}</p>` : ''}${govde || ''}
       <div class="m-dugmeler">${(dugmeler || []).map((d, i) => `<button class="dugme ${d.tur || ''}" data-i="${i}">${esc(d.yazi)}</button>`).join('')}</div>`;
     $('#perde').hidden = false;
@@ -590,7 +594,7 @@ function linkHtml(l, g, { yolGoster } = {}) {
         </div>
       </div>
       ${l.hatirlat ? `<span class="cip zil ${gecti ? 'gecti' : ''}" title="Hatırlatma: ${esc(uzunTarih(l.hatirlat))}">🔔 ${esc(kisaTarih(l.hatirlat))}</span>` : ''}
-      ${d ? `<span class="cip ${l.durum}">${d.ikon} ${d.ad}</span>` : ''}
+      ${d ? `<span class="cip ${l.durum}" title="${d.ad}">${d.ikon}<span class="cip-yazi"> ${d.ad}</span></span>` : ''}
       <div class="link-eylem">
         <button class="ikon-dugme" data-is="link-not" title="Not ve ayrıntılar">📝</button>
         <button class="ikon-dugme ac-d" data-is="link-ac" title="Tarayıcıda aç">↗</button>
@@ -1162,9 +1166,6 @@ function ornekOlustur() {
 }
 
 // ==================================================================== Google E-Tablo eşitleme
-const DAL = encodeURIComponent(window.SEKMELIK_DAL || 'main').replace(/%2F/g, '/');
-const KURULUM_URL = `https://github.com/mustafayenigir/xsaxa/blob/${DAL}/sekmelik/apps_script/KURULUM.md`;
-const KOD_URL = `https://github.com/mustafayenigir/xsaxa/blob/${DAL}/sekmelik/apps_script/Code.gs`;
 const senkronDurum = { calisiyor: false, tekrar: false, hata: '' };
 let senkronZaman = null;
 function senkronAcik() { return !!Senkron.kodCoz(veri.senkron.kod); }
@@ -1234,8 +1235,8 @@ function senkronAyarHtml() {
       <p class="ayar-aciklama">Grupların, linklerin ve notların senin Google E-Tablonda saklanır. Bilgisayar ve telefon aynı verileri görür; birinde yaptığın değişiklik diğerine bir dakika içinde gelir. Tabloyu Google E-Tablolar'da açıp okuyabilir, düzenleyebilirsin.</p>
       <div class="ayar"><div class="a-yazi"><b>1. E-Tabloyu hazırla (bir kerelik, ~3 dakika)</b><span>Adım adım rehberi izle.</span></div>
         <button class="dugme kucuk" data-is="senkron-rehber">📖 Kurulum rehberi</button></div>
-      <div class="ayar" style="flex-wrap:wrap"><div class="a-yazi" style="min-width:240px"><b>2. Bağlantı kodunu yapıştır</b><span>E-Tabloda <b>Sekmelik › Bağlantı kodunu göster</b> menüsünden kopyala.${TELEFON ? ' Ya da bilgisayardaki Sekmelik\'te "Telefona aktar" QR kodunu tara.' : ''}</span></div>
-        <textarea class="alan" id="senkronKod" rows="2" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec#…" style="flex-basis:100%;font-family:monospace;font-size:12px"></textarea>
+      <div class="ayar" style="flex-wrap:wrap"><div class="a-yazi" style="min-width:240px"><b>2. Adresi yapıştır ve bağlan</b><span>"Dağıt"tan sonra çıkan <b>Web uygulaması URL</b>'si (sonu <b>/exec</b>).${TELEFON ? ' Bilgisayar zaten bağlıysa: bilgisayardaki Sekmelik\'te "QR kodu göster", burada "QR kodu tara".' : ' İkinci bir cihaz bağlıyorsan, ilk cihazdaki "QR kodu göster"i ya da E-Tablodaki Sekmelik › Bağlantı kodunu göster menüsünü kullan.'}</span></div>
+        <textarea class="alan" id="senkronKod" rows="2" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" style="flex-basis:100%;font-family:monospace;font-size:12px"></textarea>
         <div class="dugmeler" style="flex-basis:100%"><button class="dugme ana-d" data-is="senkron-baglan">Bağlan</button>${TELEFON ? '<button class="dugme" data-is="senkron-tara">📷 QR kodu tara</button>' : ''}</div></div>
     </div>`;
   }
@@ -1248,46 +1249,80 @@ function senkronAyarHtml() {
       <button class="dugme kucuk tehlike" data-is="senkron-kes">Bağlantıyı kes</button></div>
   </div>`;
 }
+// E-Tabloya istek: cevabı çözer, ulaşılamazsa anlaşılır bir uyarı gösterir (null döner)
+async function tabloIstek(url, govde) {
+  const metin = await api.post(url, JSON.stringify(govde));
+  try { return JSON.parse(metin); } catch (_) {}
+  toast(metin == null ? '⚠️ E-Tabloya ulaşılamadı. İnternet bağlantını kontrol et.'
+    : '⚠️ E-Tablo cevap vermedi. Dağıtımda "Erişimi olan kullanıcılar: Herkes" seçili mi? (Dağıt › Dağıtımları yönet › ✏️)', { sure: 9000 });
+  return null;
+}
 async function senkronBaglan(kod) {
-  const b = Senkron.kodCoz(kod);
-  if (!b) { toast('⚠️ Bu bir Sekmelik bağlantı kodu değil. Kod "…/exec#…" şeklinde olmalı.'); return; }
-  toast('⏳ E-Tabloya bağlanılıyor…', { sure: 1500 });
-  const metin = await api.post(b.url, JSON.stringify({ islem: 'dene', anahtar: b.anahtar }));
-  let c = null;
-  try { c = JSON.parse(metin); } catch (_) {}
-  if (!c) { toast(metin == null ? '⚠️ E-Tabloya ulaşılamadı. İnternet bağlantını kontrol et.' : '⚠️ E-Tablo cevap vermedi. Web uygulaması "Erişimi olanlar: Herkes" seçilerek dağıtıldı mı?', { sure: 8000 }); return; }
+  kod = String(kod || '').trim();
+  let b = Senkron.kodCoz(kod);
+  if (!b) {
+    // Yalnızca web uygulaması adresi yapıştırıldı: ilk cihaz anahtarı kendisi alır
+    const url = Senkron.adresCoz(kod);
+    if (!url) { toast('⚠️ Bu bir Sekmelik adresi değil. "Dağıt"tan sonra çıkan, sonu /exec ile biten Web uygulaması URL\'sini yapıştır.', { sure: 8000 }); return; }
+    toast('⏳ E-Tabloya bağlanılıyor…', { sure: 1500 });
+    const c = await tabloIstek(url, { islem: 'sahiplen' });
+    if (!c) return;
+    if (!c.ok) {
+      const m = c.hata === 'kod_gerekli' || c.hata === 'anahtar'
+        ? 'Bu E-Tabloya daha önce bir cihaz bağlanmış. Bu cihaz için diğer cihazdaki Sekmelik\'te "📱 QR kodu göster"i kullan ya da E-Tabloda Sekmelik › Bağlantı kodunu göster menüsündeki kodu yapıştır.'
+        : (c.mesaj || c.hata);
+      toast('⚠️ ' + m, { sure: 12000 });
+      return;
+    }
+    kod = url + '#' + c.anahtar;
+    b = { url, anahtar: c.anahtar };
+  } else toast('⏳ E-Tabloya bağlanılıyor…', { sure: 1500 });
+  const c = await tabloIstek(b.url, { islem: 'dene', anahtar: b.anahtar });
+  if (!c) return;
   if (!c.ok) { toast('⚠️ ' + (c.mesaj || c.hata), { sure: 8000 }); return; }
-  veri.senkron = { kod: kod.trim(), imlec: 0, imzalar: {}, sonBasari: 0, tablo: c.url || '', tabloAd: c.ad || '' };
+  veri.senkron = { kod, imlec: 0, imzalar: {}, sonBasari: 0, tablo: c.url || '', tabloAd: c.ad || '' };
   kaydetSessiz();
   cizAna();
   const ok = await senkronEt(true);
   ciz();
   toast(ok ? `☁️ "${c.ad}" E-Tablosuna bağlandı ve eşitlendi.` : '⚠️ Bağlandı ama eşitlenemedi: ' + senkronDurum.hata, { sure: 6000 });
 }
+// Resimli kurulum rehberi (resimler: web/rehber/). Paketteki "Kurulum Rehberi.pdf" ile aynı adımlar.
+const REHBER = [
+  ['Yeni bir Google E-Tablo aç', 'Tarayıcıda <b>sheets.new</b> adresine git (Google hesabınla). Sol üstteki adına tıkla ve <b>Sekmelik</b> yap.', '01-yeni-tablo', 'tablo'],
+  ['Uzantılar › Apps Komut Dosyası', 'Üst menüden <b>Uzantılar</b>\'a, sonra <b>Apps Komut Dosyası</b>\'na tıkla. Yeni bir sekmede kod sayfası açılır.', '02-uzantilar'],
+  ['Sekmelik kodunu yapıştır ve kaydet', 'Sayfadaki kodun hepsini sil. Sekmelik kodunu yapıştır ve 💾 <b>Kaydet</b>\'e bas.', '03-kod', 'kod'],
+  ['Kurulumu çalıştır', 'Üstteki listeden <b>kurulum</b>\'u seç ve ▶ <b>Çalıştır</b>\'a bas.', '04-calistir'],
+  ['İzin ver', 'Google izin ister: <b>İzinleri incele</b> › hesabını seç › <b>Gelişmiş</b> › <b>… (güvenli değil) sayfasına git</b> › <b>İzin ver</b>. Bu uyarı, kodu kendin eklediğin için çıkar; veriler yalnızca senin E-Tablonda kalır.', '05-izin'],
+  ['Web uygulaması olarak dağıt', 'Sağ üstte <b>Dağıt › Yeni dağıtım</b>. ⚙️ simgesinden <b>Web uygulaması</b>\'nı seç. <b>Şu kullanıcı olarak yürüt: Ben</b>, <b>Erişimi olan kullanıcılar: Herkes</b>. <b>Dağıt</b>\'a bas.', '06-dagit'],
+  ['Adresi kopyala', '"Dağıtım başarıyla güncellendi" yazar. <b>Web uygulaması URL</b>\'nin altındaki <b>Kopyala</b>\'ya bas (sonu <b>/exec</b> ile biter).', '07-adres'],
+  ['Sekmelik\'e yapıştır ve bağlan', 'Sekmelik › ⚙️ <b>Ayarlar</b> › <b>Google E-Tablo eşitleme</b> kutusuna yapıştır ve <b>Bağlan</b>\'a bas. Hepsi bu!', '08-baglan'],
+  ['Telefonu bağla', 'Bilgisayardaki Sekmelik\'te <b>📱 QR kodu göster</b>\'e bas. Telefondaki Sekmelik\'te Ayarlar › <b>📷 QR kodu tara</b> ile okut.', '09-telefon'],
+];
 function kurulumRehberi() {
-  const adim = (n, b, m) => `<div class="rehber-adim"><span class="no">${n}</span><div><b>${b}</b><div>${m}</div></div></div>`;
+  const adimlar = REHBER.map(([b, m, resim, dugme], i) => `<div class="rehber-adim"><span class="no">${i + 1}</span><div class="ra-govde">
+      <b>${b}</b><div>${m}</div>
+      ${dugme === 'tablo' ? '<button class="dugme kucuk" data-r="tablo">➕ sheets.new aç</button>' : ''}
+      ${dugme === 'kod' ? '<button class="dugme kucuk ana-d" data-r="kod">📋 Sekmelik kodunu kopyala</button>' : ''}
+      <img src="rehber/${resim}.png" alt="" loading="lazy" data-r="buyut"></div></div>`).join('');
   return modal({
-    baslik: 'Google E-Tablo kurulumu',
-    govde: `<div class="rehber">
-      ${adim(1, 'Yeni bir E-Tablo aç', '<button class="dugme kucuk" data-r="tablo">➕ sheets.new</button> Adını <b>Sekmelik</b> yap.')}
-      ${adim(2, 'Uzantılar › Apps Komut Dosyası', 'Açılan sayfadaki kodun hepsini sil. <button class="dugme kucuk" data-r="kod">📋 Sekmelik kodunu kopyala</button> ile kopyaladığın kodu yapıştır, 💾 Kaydet.')}
-      ${adim(3, 'Kurulumu çalıştır', 'Üstteki listeden <b>kurulum</b> seç, ▶ <b>Çalıştır</b>. İzin isterse: hesabını seç › <b>Gelişmiş</b> › <b>… (güvenli değil) sayfasına git</b> › <b>İzin ver</b>. (Kodu sen eklediğin için Google bu uyarıyı gösterir; veriler yalnızca senin E-Tablonda kalır.)')}
-      ${adim(4, 'Web uygulaması olarak dağıt', '<b>Dağıt › Yeni dağıtım</b> › ⚙️ › <b>Web uygulaması</b>. Şu kullanıcı olarak yürüt: <b>Ben</b>, Erişimi olan kullanıcılar: <b>Herkes</b> › <b>Dağıt</b>. Çıkan <b>…/exec</b> ile biten adresi kopyala.')}
-      ${adim(5, 'Bağlantı kodunu al', 'E-Tabloya dön ve sayfayı yenile. Üstte <b>Sekmelik</b> menüsü çıkar › <b>Bağlantı kodunu göster</b> › adresi yapıştır › <b>Kopyala</b>.')}
-      ${adim(6, 'Sekmelik\'e yapıştır', 'Ayarlar\'daki kutuya yapıştır ve <b>Bağlan</b>. Telefonda: bilgisayardaki "QR kodu göster"i telefonla tara.')}
-      <p style="margin-top:10px">Ayrıntılı rehber: <a href="#" data-r="rehber">KURULUM.md</a></p></div>`,
+    baslik: '☁️ Google E-Tablo kurulumu (bir kerelik, ~3 dakika)',
+    govde: `<div class="rehber">${adimlar}</div>`,
     dugmeler: [{ yazi: 'Tamam', tur: 'ana-d', deger: true }],
-    hazir: (m) => m.addEventListener('click', async (e) => {
-      const b = e.target.closest('[data-r]');
-      if (!b) return;
-      e.preventDefault();
-      if (b.dataset.r === 'tablo') api.harici('https://sheets.new');
-      if (b.dataset.r === 'rehber') api.harici(KURULUM_URL);
-      if (b.dataset.r === 'kod') {
-        if (window.APPS_SCRIPT_KODU) { api.kopyala(window.APPS_SCRIPT_KODU); b.textContent = '✓ Kopyalandı'; }
-        else api.harici(KOD_URL);
-      }
-    }),
+    hazir: (m) => {
+      m.classList.add('genis');
+      m.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-r]');
+        if (!b) return;
+        e.preventDefault();
+        if (b.dataset.r === 'tablo') api.harici('https://sheets.new');
+        if (b.dataset.r === 'buyut') b.classList.toggle('buyuk');
+        if (b.dataset.r === 'kod') {
+          if (window.APPS_SCRIPT_KODU) { api.kopyala(window.APPS_SCRIPT_KODU); b.textContent = '✓ Kopyalandı — şimdi kod sayfasına yapıştır'; }
+          else b.textContent = 'Kod, paketteki "Sekmelik-E-Tablo-Kodu.txt" dosyasında';
+        }
+      });
+    },
   });
 }
 function qrGoster() {
@@ -1745,12 +1780,3 @@ setInterval(() => { if (!document.hidden) senkronEt(); }, 45000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) senkronEt(); });
 window.addEventListener('focus', () => { if (veri.senkron.sonBasari && Date.now() - veri.senkron.sonBasari > 15000) senkronEt(); });
 hatirlatmalariBildir();
-setTimeout(async () => {
-  const g = await api.guncelleme();
-  if (!g) return;
-  const b = $('#guncel');
-  b.innerHTML = `<span>🎉 Sekmelik'in yeni sürümü hazır (${esc(g.surum)}).</span><button id="guncelIndir">İndir</button><button id="guncelKapat">Sonra</button>`;
-  b.hidden = false;
-  $('#guncelIndir').onclick = () => api.harici(g.url);
-  $('#guncelKapat').onclick = () => { b.hidden = true; };
-}, 5000);

@@ -1,0 +1,27 @@
+SEKMELIK - paylasim paketi
+==========================
+
+Sekmelerini gruplarda sakla, not al, hatirlat. Bilgisayar ve telefon birlikte calisir;
+veriler SENIN Google E-Tablonda durur (kimsenin sunucusuna gitmez).
+
+Klasorde ne var?
+  1 - Kurulum Rehberi.pdf        -> Adim adim resimli rehber. ONCE BUNU AC.
+  2 - Sekmelik-Kurulum.exe       -> Bilgisayar uygulamasi (Windows 10/11)
+  3 - Sekmelik.apk               -> Telefon uygulamasi (Android 8 ve uzeri)
+  4 - Sekmelik-E-Tablo-Kodu.txt  -> Google E-Tabloya yapistiracagin kod
+  Resimler\                      -> Rehberdeki ekran resimleri, tek tek
+
+Kisaca (toplam ~10 dakika):
+  1. Bilgisayara "2 - Sekmelik-Kurulum.exe" kur.
+  2. Telefona "3 - Sekmelik.apk" gonder ve kur.
+  3. sheets.new ile bos bir Google E-Tablo ac
+     -> Uzantilar > Apps Komut Dosyasi -> "4 - ...Kodu.txt" icindekini yapistir -> Kaydet
+     -> ustten "kurulum" sec, Calistir, izin ver
+     -> Dagit > Yeni dagitim > Web uygulamasi (Erisim: Herkes) > Dagit
+     -> cikan /exec ile biten adresi Kopyala
+  4. Bilgisayarda Sekmelik > Ayarlar > Google E-Tablo esitleme kutusuna adresi yapistir > Baglan.
+  5. Bilgisayarda "QR kodu goster", telefonda Ayarlar > "QR kodu tara". Bitti.
+
+Not: Rehberdeki Google, Windows ve Android ekran resimleri temsilidir;
+senin ekranin renk/yerlesim olarak biraz farkli gorunebilir.
+QR kodunu ve baglanti kodunu kimseyle paylasma: E-Tablona yazma yetkisi verir.

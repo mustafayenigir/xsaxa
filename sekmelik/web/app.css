@@ -335,7 +335,7 @@ textarea.alan { resize: vertical; min-height: 84px; line-height: 1.5; }
 .ayar { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--cizgi2); }
 .ayar:last-child { border-bottom: 0; }
 .ayar .a-yazi { flex: 1; }
-.ayar .a-yazi b { display: block; font-weight: 600; }
+.ayar .a-yazi > b { display: block; font-weight: 600; }
 .ayar .a-yazi span { font-size: 13px; color: var(--soluk); }
 .ayar select.alan { width: auto; min-width: 220px; }
 .anahtar { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
@@ -463,7 +463,6 @@ body:has(.guncel:not([hidden])) .cerceve { height: calc(100vh - 38px); }
 .rehber a { color: var(--vurgu); }
 .qr-kutu { background: #fff; border-radius: 12px; padding: 8px; width: 260px; max-width: 100%; margin: 6px auto 0; }
 .qr-kutu svg { display: block; width: 100%; height: auto; }
-.modal:has(.rehber) { width: 560px; }
 
 /* ------------------------------------------------------------------ telefon */
 .mobil-ust, .cekmece-perde { display: none; }
@@ -498,6 +497,8 @@ body:has(.guncel:not([hidden])) .cerceve { height: calc(100vh - 38px); }
   .link-satir { padding: 11px 8px; gap: 8px; }
   .link-eylem .ikon-dugme { width: 34px; height: 34px; }
   .link-alt .grup-cip { display: none; }
+  .link-satir .cip .cip-yazi { display: none; }
+  .link-satir .cip { padding: 1px 5px; }
   .sekmeler { overflow-x: auto; }
   .sekme { padding: 9px 10px; white-space: nowrap; }
   .ayar { flex-wrap: wrap; }
@@ -518,3 +519,11 @@ body:has(.guncel:not([hidden])) .cerceve { height: calc(100vh - 38px); }
   .hosgeldin { margin: 20px auto; padding: 0 16px; }
   .kbd { display: none; }
 }
+
+/* resimli kurulum rehberi */
+.modal.genis { width: 780px; }
+.rehber-adim .ra-govde { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.rehber-adim img { width: 100%; max-width: 560px; border: 1px solid var(--cizgi); border-radius: 10px; box-shadow: var(--golge); cursor: zoom-in; background: #fff; }
+.rehber-adim img.buyuk { max-width: 100%; cursor: zoom-out; }
+.rehber-adim { padding-bottom: 14px; border-bottom: 1px solid var(--cizgi2); }
+.rehber-adim:last-child { border-bottom: 0; }
