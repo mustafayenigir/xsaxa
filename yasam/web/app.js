@@ -273,6 +273,7 @@
 
   function ciz(geriDonus) {
     if (aktifEditor) { aktifEditor.kapat(); aktifEditor = null; }
+    if (aktifOynatici) { try { aktifOynatici.yokEt(); } catch (e) {} aktifOynatici = null; }
     acikNot = null;
     eskiAkv = aktifAkv; aktifAkv = null;
     eskiVitrin = aktifVitrin; aktifVitrin = null;
@@ -284,6 +285,7 @@
     sag.textContent = '';
     $('ust').classList.toggle('alt-sayfa', yigin.length > 1);
     $('kabuk').classList.toggle('alt-yok', !!t.altYok);
+    kap.classList.toggle('genis', !!(s.param && s.param.medya));
     var sekmeAdi = yigin[0].sayfa;
     document.querySelectorAll('#alt button').forEach(function (b) { b.classList.toggle('secili', b.getAttribute('data-sayfa') === sekmeAdi); });
     $('u-baslik').textContent = typeof t.baslik === 'function' ? t.baslik(s.param) : t.baslik;
@@ -864,7 +866,12 @@
         bb.appendChild(el('span', '', '🎯 ' + haftalikIlgi(bl0) + '/' + haftalikHedef() + ' bu hafta' + (bekleyen ? ' · 💛 ' + bekleyen + ' ilgi bekliyor' : ' · ' + RUHLAR[mutluluk(akvaryumBilgi())][0] + ' ' + bs + ' balık')));
       } else bb.appendChild(el('span', '', 'İlk balığınızı ekleyin'));
       bb.addEventListener('click', function () { sekme('baliklar'); });
-      hz.appendChild(gb); hz.appendChild(bb);
+      var db = el('button'); db.type = 'button';
+      db.appendChild(el('b', '', '📂 Dosyalarım'));
+      var sonD = sonAcilanlar()[0];
+      db.appendChild(el('span', '', sonD ? 'Son: ' + sonD.ad : 'Video, ses, PDF, Word… açın, not alın'));
+      db.addEventListener('click', function () { git('dosyalar'); });
+      hz.appendChild(gb); hz.appendChild(bb); hz.appendChild(db);
       k.appendChild(hz);
       yeniliklerKarti(k);
       yapilacakKarti(k, bugun(), true);
@@ -990,11 +997,275 @@
   }
 
   // ================================================================ DÜZENLEYİCİ SAYFASI
+  // ================================================================ DOSYALARIM — klasördeki video, ses, PDF, Word, Excel, PowerPoint
+  var aktifOynatici = null;
+  function b64url(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function klasorler() { return P.al(K('klasorler')) || []; }
+  /** Listeden gelen öğeyi uygulamanın dosya nesnesine çevirir (oynatma adresi, sistemde açma, kimlik). */
+  function dosyaNesnesi(x) {
+    var d = { ad: x.ad, boyut: x.boyut || 0, zaman: x.zaman || 0, tur: Medya.tur(x.ad, x.mime) };
+    if (x.yol) { d.kaynak = 'pc'; d.ac = x.yol; d.kimlik = 'pc:' + x.yol; d.adres = 'yasam-dosya://d/' + b64url(x.yol) + '/' + encodeURIComponent(x.ad); }
+    else if (x.uri) { d.kaynak = 'an'; d.ac = x.uri; d.kimlik = 'an:' + x.uri; d.adres = '/dosya/?u=' + encodeURIComponent(x.uri); }
+    return d;
+  }
+  function medyaNotAnahtari(d) { return K('m:' + izIsareti(d.kimlik)); }
+  function medyaKonumAnahtari(d) { return K('mk:' + izIsareti(d.kimlik)); }
+  function sonAcilanlar() { return P.al(K('medya-son')) || []; }
+  function sonaEkle(d) {
+    var l = sonAcilanlar().filter(function (x) { return x.kimlik !== d.kimlik; });
+    l.unshift({ ad: d.ad, tur: d.tur, kimlik: d.kimlik, ac: d.ac || null, adres: d.kaynak === 'secilen' ? null : d.adres, kaynak: d.kaynak, boyut: d.boyut, zaman: Date.now() });
+    P.yaz(K('medya-son'), l.slice(0, 30));
+  }
+  function adsiz(ad) { return String(ad || 'Dosya').replace(/\.[^.]{1,5}$/, ''); }
+  function medyaParam(d) {
+    return { anahtar: medyaNotAnahtari(d), baslik: adsiz(d.ad), medya: d,
+      varsayilan: { baslik: adsiz(d.ad), alt: Medya.SIMGE[d.tur] + ' ' + Medya.AD[d.tur] + ' notu · ' + uzunTarih(bugun()), tarih: bugun(), tur: 'medya' } };
+  }
+  /** Dosyaya dokununca: video, ses, resim (ve bilgisayarda PDF) not sayfasında yanında açılır; diğerleri sistem uygulamasıyla. */
+  function dosyayiAc(d) {
+    var yaninda = d.tur === 'video' || d.tur === 'ses' || d.tur === 'resim' || (d.tur === 'pdf' && P.tur !== 'android' && d.adres);
+    if (yaninda && d.adres) { sonaEkle(d); git('duzenle', medyaParam(d)); return; }
+    var l = el('div', 'secim-listesi'), kapat;
+    function sec(yazi, alt, tik) { var b = el('button', ''); b.type = 'button'; b.appendChild(el('b', '', yazi)); if (alt) b.appendChild(el('small', 'soluk', alt)); b.addEventListener('click', function () { kapat(); tik(); }); l.appendChild(b); }
+    if (d.ac) sec('📂 Aç', Medya.AD[d.tur] + ' dosyasını ' + (P.tur === 'android' ? 'telefonun' : 'bilgisayarın') + ' kendi uygulamasıyla açar', function () { sonaEkle(d); P.dosyaAc(d.ac); });
+    sec('📝 Bu dosya için not al', 'Notunuz Drive\'a ve Word\'e de kaydedilebilir', function () { sonaEkle(d); git('duzenle', medyaParam(d)); });
+    kapat = UI.pencere(Medya.SIMGE[d.tur] + ' ' + d.ad, l, [{ metin: 'Vazgeç' }]);
+  }
+  /** Tek dosya seç (yeni sürüm kurulmamış olsa da çalışır): seçilen dosya bu oturumda oynatılır. */
+  function dosyaSec() {
+    var g = document.createElement('input'); g.type = 'file';
+    g.accept = 'video/*,audio/*,image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mkv,.mov,.m4a,.mp3,.wav';
+    g.addEventListener('change', function () {
+      var f = g.files && g.files[0]; if (!f) return;
+      var d = { ad: f.name, boyut: f.size, zaman: f.lastModified, tur: Medya.tur(f.name, f.type), kaynak: 'secilen', kimlik: 'sec:' + f.name + ':' + f.size, adres: URL.createObjectURL(f), ac: null };
+      dosyayiAc(d);
+    });
+    g.click();
+  }
+  function klasorEkle() {
+    if (!P.klasorSec) { tost('Klasör seçmek için uygulamanın yeni sürümünü kurun. Şimdilik "Dosya seç" ile tek dosya açabilirsiniz.', 5000); return; }
+    P.klasorSec().then(function (r) {
+      if (!r || !r.ok) { if (r && !r.iptal) tost('Klasör açılamadı.'); return; }
+      var konum = r.yol || (r.agac + '|' + r.belge);
+      var l = klasorler().filter(function (x) { return x.konum !== konum; });
+      l.unshift({ ad: r.ad, konum: konum, agac: r.agac || null });
+      P.yaz(K('klasorler'), l);
+      git('dosyalar', { konum: konum, ad: r.ad, iz: [r.ad] });
+    });
+  }
+  function dosyaSatiri(d, tik, menu) {
+    var b = el('button', 'oge dosya-oge'); b.type = 'button';
+    b.appendChild(el('i', 'dosya-simge t-' + d.tur, d.klasor ? '📁' : Medya.SIMGE[d.tur]));
+    var m = el('div', 'metin');
+    m.appendChild(el('b', '', d.ad));
+    var bilgi = [];
+    if (!d.klasor) {
+      if (d.boyut) bilgi.push(Medya.boyutYaz(d.boyut));
+      if (d.zaman) { var t = new Date(d.zaman); bilgi.push(t.getDate() + ' ' + AYLAR[t.getMonth()] + ' ' + t.getFullYear()); }
+      if (d.kimlik) {
+        var not = P.al(medyaNotAnahtari(d));
+        if (not && !Editor.bosMu(not.html)) bilgi.push('📝 Notlu');
+        var kn = P.al(medyaKonumAnahtari(d));
+        if (kn) bilgi.push('▶ ' + Medya.sureYaz(kn) + '\'da kaldınız');
+      }
+    } else bilgi.push('Klasör');
+    m.appendChild(el('small', 'soluk', bilgi.join(' · ')));
+    b.appendChild(m);
+    b.addEventListener('click', tik);
+    if (menu) b.addEventListener('contextmenu', function (e) { e.preventDefault(); menu(); });
+    return b;
+  }
+
+  SAYFALAR.dosyalar = {
+    baslik: function (p) { return (p && p.ad) || 'Dosyalarım'; },
+    ciz: function (k, p, sag) {
+      p = p || {};
+      if (!p.konum) {
+        var tan = el('div', 'kart dosya-tanitim');
+        tan.appendChild(el('b', '', '📂 Dosyalarım'));
+        tan.appendChild(el('p', 'soluk', 'Bir klasör seçin; içindeki video, ses kaydı, PDF, Word, Excel ve PowerPoint dosyalarını buradan açın. Videoları 5x\'e kadar hızlı izlerken not alın, ekran görüntüsünü nota ekleyin, notu Drive\'a ve Word\'e kaydedin.'));
+        var ds = el('div', 'eylemler'); ds.style.justifyContent = 'flex-start';
+        ds.appendChild(UI.dugme('➕ Klasör ekle', 'ana', klasorEkle));
+        ds.appendChild(UI.dugme('📄 Dosya seç', 'cizgi', dosyaSec));
+        tan.appendChild(ds);
+        if (!P.klasorSec && (P.tur === 'android' || P.tur === 'pc')) tan.appendChild(el('small', 'soluk', 'ℹ️ Klasör eklemek için uygulamanın yeni sürümünü kurun. Şimdilik "Dosya seç" ile tek tek açabilirsiniz.'));
+        k.appendChild(tan);
+        var kl = klasorler();
+        if (kl.length) {
+          var kb = el('div', 'bolum-baslik'); kb.appendChild(el('h3', '', '📁 Klasörlerim')); k.appendChild(kb);
+          var ls = el('div', 'liste');
+          kl.forEach(function (x) {
+            var s = dosyaSatiri({ ad: x.ad, klasor: true }, function () { git('dosyalar', { konum: x.konum, ad: x.ad, iz: [x.ad] }); }, unut);
+            function unut() {
+              UI.onay('"' + x.ad + '" klasörü listeden kaldırılsın mı? Dosyalarınız silinmez.', 'Kaldır', 'Vazgeç').then(function (e) {
+                if (!e) return;
+                P.yaz(K('klasorler'), klasorler().filter(function (y) { return y.konum !== x.konum; }));
+                if (P.klasorUnut) P.klasorUnut(x.agac || x.konum);
+                yenidenCiz();
+              });
+            }
+            var ux = el('span', 'dosya-unut', '✕'); ux.title = 'Listeden kaldır';
+            ux.addEventListener('click', function (e) { e.stopPropagation(); unut(); });
+            s.appendChild(ux);
+            ls.appendChild(s);
+          });
+          k.appendChild(ls);
+        }
+        var son = sonAcilanlar();
+        if (son.length) {
+          var sb = el('div', 'bolum-baslik'); sb.appendChild(el('h3', '', '🕘 Son açılanlar')); k.appendChild(sb);
+          var sl = el('div', 'liste');
+          son.slice(0, 10).forEach(function (x) {
+            sl.appendChild(dosyaSatiri(x, function () {
+              if (x.adres || x.ac) dosyayiAc(x);
+              else git('duzenle', medyaParam(x));          // seçilen dosya kapandıysa: notu açılır, video yeniden seçilir
+            }));
+          });
+          k.appendChild(sl);
+        }
+        return;
+      }
+      // klasör içi
+      ustDugme(sag, IKON.yenile, 'Yenile', function () { p.ogeler = null; yenidenCiz(); });
+      k.appendChild(el('div', 'dosya-iz soluk', '📁 ' + (p.iz || [p.ad]).join(' › ')));
+      var arac = el('div', 'dosya-arac');
+      var ara = document.createElement('input'); ara.type = 'search'; ara.placeholder = '🔎 Bu klasörde ara'; ara.value = p.ara || '';
+      var suz = el('div', 'secenek kucuk-secenek');
+      var SUZ = [['', 'Tümü'], ['video', '🎬 Video'], ['ses', '🎵 Ses'], ['belge', '📄 Belge'], ['resim', '🖼 Resim']];
+      arac.appendChild(ara); arac.appendChild(suz);
+      k.appendChild(arac);
+      var liste = el('div', 'liste');
+      k.appendChild(liste);
+      function suzgecCiz() {
+        suz.textContent = '';
+        SUZ.forEach(function (x) {
+          var b = el('button', (p.suz || '') === x[0] ? 'secili' : '', x[1]); b.type = 'button';
+          b.addEventListener('click', function () { p.suz = x[0]; suzgecCiz(); listeCiz(); });
+          suz.appendChild(b);
+        });
+        var sr = el('button', '', p.sira === 'tarih' ? '🕒 Tarihe göre' : '🔤 Ada göre'); sr.type = 'button';
+        sr.addEventListener('click', function () { p.sira = p.sira === 'tarih' ? '' : 'tarih'; suzgecCiz(); listeCiz(); });
+        suz.appendChild(sr);
+      }
+      function listeCiz() {
+        liste.textContent = '';
+        var q = (p.ara || '').toLocaleLowerCase('tr');
+        var l = (p.ogeler || []).filter(function (x) {
+          if (q && x.ad.toLocaleLowerCase('tr').indexOf(q) < 0) return false;
+          if (x.klasor || !p.suz) return true;
+          var t = Medya.tur(x.ad, x.mime);
+          return p.suz === 'belge' ? /pdf|word|excel|sunu|metin/.test(t) : t === p.suz;
+        });
+        l.sort(function (a, b) {
+          if (a.klasor !== b.klasor) return a.klasor ? -1 : 1;
+          if (p.sira === 'tarih') return (b.zaman || 0) - (a.zaman || 0);
+          return a.ad.localeCompare(b.ad, 'tr', { numeric: true, sensitivity: 'base' });
+        });
+        if (!l.length) { liste.appendChild(el('div', 'bos', q || p.suz ? 'Eşleşen dosya yok.' : 'Bu klasör boş.')); return; }
+        l.slice(0, 500).forEach(function (x) {
+          if (x.klasor) {
+            liste.appendChild(dosyaSatiri({ ad: x.ad, klasor: true }, function () {
+              var konum = x.yol || (p.konum.split('|')[0] + '|' + x.belge);
+              git('dosyalar', { konum: konum, ad: x.ad, iz: (p.iz || [p.ad]).concat(x.ad) });
+            }));
+            return;
+          }
+          var d = dosyaNesnesi(x);
+          liste.appendChild(dosyaSatiri(d, function () { dosyayiAc(d); }, d.ac ? function () {
+            var lm = el('div', 'secim-listesi'), kp;
+            [['📂 Sistem uygulamasıyla aç', function () { P.dosyaAc(d.ac); }], ['📝 Not al', function () { sonaEkle(d); git('duzenle', medyaParam(d)); }]]
+              .concat(P.tur === 'pc' ? [['🗂 Klasörde göster', function () { P.dosyaPaylas(d.ac); }]] : [])
+              .forEach(function (y) { var bb = el('button', '', y[0]); bb.type = 'button'; bb.addEventListener('click', function () { kp(); y[1](); }); lm.appendChild(bb); });
+            kp = UI.pencere(d.ad, lm, [{ metin: 'Vazgeç' }]);
+          } : null));
+        });
+        if (l.length > 500) liste.appendChild(el('div', 'bos', 'İlk 500 dosya gösteriliyor; aramayla daraltın.'));
+      }
+      var zamanlayici = 0;
+      ara.addEventListener('input', function () { clearTimeout(zamanlayici); zamanlayici = setTimeout(function () { p.ara = ara.value; listeCiz(); }, 150); });
+      suzgecCiz();
+      if (p.ogeler) { listeCiz(); return; }
+      if (!P.klasorListe) { liste.appendChild(el('div', 'bos', 'Klasörü açmak için uygulamanın yeni sürümü gerekiyor.')); return; }
+      liste.appendChild(el('div', 'bos', 'Yükleniyor…'));
+      P.klasorListe(p.konum).then(function (r) {
+        if (!r || !r.ok) {
+          liste.textContent = '';
+          liste.appendChild(el('div', 'bos', r && r.izin ? '🔒 Bu klasöre izin kalmamış. Dosyalarım\'a dönüp klasörü yeniden ekleyin.' : '⚠️ Klasör açılamadı (taşınmış ya da silinmiş olabilir).'));
+          return;
+        }
+        p.ogeler = r.ogeler || [];
+        if (yigin.length && yigin[yigin.length - 1].param === p) listeCiz();
+      });
+    },
+  };
+  /** Not sayfasının solunda (telefonda üstünde) dosyanın kendisi: oynatıcı, PDF, resim ya da dosya kartı. */
+  function medyaDuzeni(k, p) {
+    var d = p.medya;
+    var duzen = el('div', 'medya-duzen t-' + d.tur);
+    var sol = el('div', 'medya-sol'), sag2 = el('div', 'medya-sag');
+    duzen.appendChild(sol); duzen.appendChild(sag2);
+    k.appendChild(duzen);
+    function zamanBag(t) { return '<a class="zaman" contenteditable="false" data-zaman="' + t.toFixed(1) + '" href="#t=' + Math.floor(t) + '">⏱ ' + Medya.sureYaz(t) + '</a>'; }
+    if (!d.adres) {
+      var yok = el('div', 'kart medya-kart');
+      yok.appendChild(el('div', 'medya-kart-simge', Medya.SIMGE[d.tur]));
+      yok.appendChild(el('b', '', d.ad));
+      yok.appendChild(el('p', 'soluk', 'Dosya bu oturumda seçilmişti. Videoyu yeniden açmak için "Dosya seç" ile tekrar seçin; notunuz yerinde duruyor.'));
+      yok.appendChild(UI.dugme('📄 Dosya seç', 'cizgi', dosyaSec));
+      sol.appendChild(yok);
+    } else if (d.tur === 'video' || d.tur === 'ses') {
+      aktifOynatici = Medya.oynatici(sol, {
+        adres: d.adres, tur: d.tur, ad: d.ad,
+        baslangic: P.al(medyaKonumAnahtari(d)) || 0,
+        hiz: P.al('medya-hiz') || 1,
+        hizDegisti: function (h) { P.yaz('medya-hiz', h); },
+        konum: function (t, sure) { P.yaz(medyaKonumAnahtari(d), t > 5 && (!sure || sure - t > 5) ? Math.floor(t) : 0); },
+        kareAl: function (r, t) {
+          if (!aktifEditor) return;
+          if (!r) { tost('Bu videodan görüntü alınamadı.'); return; }
+          aktifEditor.ekle('<p><img src="' + r.src + '" data-w="' + r.w + '" data-h="' + r.h + '" data-hiza="orta" style="width: 100%;"></p><p>🎬 ' + zamanBag(t) + '&nbsp;</p>');
+        },
+        zamanEkle: function (t) { if (aktifEditor) aktifEditor.ekle(zamanBag(t) + '&nbsp;'); },
+      });
+    } else if (d.tur === 'pdf') {
+      var fr = document.createElement('iframe'); fr.className = 'medya-pdf'; fr.src = d.adres; fr.title = d.ad;
+      sol.appendChild(fr);
+      if (d.ac) { var pd = el('div', 'eylemler'); pd.style.justifyContent = 'flex-start'; pd.appendChild(UI.dugme('📂 Kendi uygulamasında aç', 'cizgi kucuk', function () { P.dosyaAc(d.ac); })); sol.appendChild(pd); }
+    } else if (d.tur === 'resim') {
+      var im = document.createElement('img'); im.className = 'medya-resim'; im.src = d.adres; im.alt = d.ad; im.crossOrigin = /^blob:/.test(d.adres) ? null : 'anonymous';
+      sol.appendChild(im);
+      sol.appendChild(UI.dugme('📸 Resmi nota ekle', 'cizgi kucuk', function () {
+        try {
+          var en = Math.min(1600, im.naturalWidth), boy = Math.round(im.naturalHeight * en / im.naturalWidth);
+          var c = document.createElement('canvas'); c.width = en; c.height = boy; c.getContext('2d').drawImage(im, 0, 0, en, boy);
+          if (aktifEditor) aktifEditor.ekle('<p><img src="' + c.toDataURL('image/jpeg', 0.85) + '" data-w="' + en + '" data-h="' + boy + '" data-hiza="orta" style="width: 100%;"></p><p></p>');
+        } catch (e) { tost('Resim nota eklenemedi.'); }
+      }));
+    } else {
+      var kart = el('div', 'kart medya-kart');
+      kart.appendChild(el('div', 'medya-kart-simge', Medya.SIMGE[d.tur]));
+      kart.appendChild(el('b', '', d.ad));
+      kart.appendChild(el('p', 'soluk', Medya.AD[d.tur] + (d.boyut ? ' · ' + Medya.boyutYaz(d.boyut) : '')));
+      if (d.ac) kart.appendChild(UI.dugme('📂 Dosyayı aç', 'ana', function () { P.dosyaAc(d.ac); }));
+      sol.appendChild(kart);
+    }
+    // telefonda oynatıcı üstte sabit kalır; not araç çubuğu onun altına otursun
+    if (window.ResizeObserver && aktifOynatici) {
+      var ro = new ResizeObserver(function () { duzen.style.setProperty('--medya-yuk', sol.offsetHeight + 'px'); });
+      ro.observe(sol);
+      var eskiYokEt = aktifOynatici.yokEt;
+      aktifOynatici.yokEt = function () { ro.disconnect(); eskiYokEt(); };
+    }
+    return { sag: sag2, zamanTik: function (t) { if (aktifOynatici) { aktifOynatici.git(t); aktifOynatici.oynat(); } } };
+  }
+
   SAYFALAR.duzenle = {
     baslik: function (p) { return p.baslik || 'Not'; },
     altYok: true,
     ciz: function (k, p, sag) {
       var v = p.varsayilan || {};
+      var md = p.medya ? medyaDuzeni(k, p) : null;
+      if (md) k = md.sag;
       var bas = el('div', 'kart');
       bas.style.padding = '12px 14px'; bas.style.marginTop = '12px';
       bas.appendChild(el('b', '', v.baslik || ''));
@@ -1060,8 +1331,9 @@
       acikNot = p.anahtar;
       aktifEditor = Editor.ac(k, {
         anahtar: p.anahtar, varsayilan: v, bas: bas, dikte: P.tur !== 'android',
-        ipucu: v.tur === 'gunluk' ? 'Bugün neler yaptınız? Yazmaya başlayın…' : 'Eğitim notlarınızı buraya yazın…',
-        wordAdi: v.tur === 'gunluk' ? 'Günlük ' + kisaTarih(v.tarih) + ' ' + tarihten(v.tarih).getFullYear() : 'Eğitim notu - ' + (v.baslik || '') + ' - ' + kisaTarih(v.tarih || bugun()),
+        zamanTik: md ? md.zamanTik : null,
+        ipucu: v.tur === 'gunluk' ? 'Bugün neler yaptınız? Yazmaya başlayın…' : v.tur === 'medya' ? (p.medya.tur === 'video' ? 'Notlarınızı yazın… 📸 "Kare al" görüntüyü, ⏱ "Zaman" o anı nota ekler.' : 'Bu dosya için notlarınızı yazın…') : 'Eğitim notlarınızı buraya yazın…',
+        wordAdi: v.tur === 'medya' ? 'Not - ' + (v.baslik || '') : v.tur === 'gunluk' ? 'Günlük ' + kisaTarih(v.tarih) + ' ' + tarihten(v.tarih).getFullYear() : 'Eğitim notu - ' + (v.baslik || '') + ' - ' + kisaTarih(v.tarih || bugun()),
       });
       ustDugme(sag, IKON.word, 'Word, PDF, yazdır', function () {
         if (!aktifEditor) return;
@@ -1123,14 +1395,16 @@
     function ciz2() {
       sec.textContent = '';
       var h = hedef();
-      [['excel', '☁️ Uygulamada'], ['doc', '📁 Google Drive\'ımda']].forEach(function (x) {
+      var yerel = varsayilan && varsayilan.tur === 'medya';
+      [['excel', yerel ? '📱 Bu cihazda' : '☁️ Uygulamada'], ['doc', '📁 Google Drive\'ımda']].forEach(function (x) {
         var b = el('button', h === x[0] ? 'secili' : '', x[1]); b.type = 'button';
         b.addEventListener('click', function () { degistir(x[0]); });
         sec.appendChild(b);
       });
       bilgi.textContent = h === 'doc'
         ? 'Not, kendi Google Drive\'ınızda Google Doküman (Word gibi bir belge) olarak durur. Fotoğraflar da belgenin içine gider.'
-        : 'Not uygulamanın bulutunda saklanır. Kendi Google Drive\'ınıza belge olarak kaydetmek için "Google Drive\'ımda"yı seçin.';
+        : yerel ? 'Not yalnızca bu cihazda saklanır. Kaybolmasın ve öbür cihazda da açılsın diye "Google Drive\'ımda"yı seçebilirsiniz.'
+          : 'Not uygulamanın bulutunda saklanır. Kendi Google Drive\'ınıza belge olarak kaydetmek için "Google Drive\'ımda"yı seçin.';
     }
     function degistir(yeni) {
       if (yeni === hedef() && P.al(anahtar)) return;
@@ -1452,7 +1726,7 @@
   }
 
   /** Güncellemeden sonra bir kez: neler yeni? */
-  var YENILIK_SURUMU = 'aralik-2026-e';
+  var YENILIK_SURUMU = 'aralik-2026-f';
   function yeniliklerKarti(k) {
     if (!hesap || P.al(K('yenilik')) === YENILIK_SURUMU) return;
     var kart = el('div', 'kart yenilik');
@@ -1461,7 +1735,8 @@
     kart.appendChild(x);
     kart.appendChild(el('b', '', '✨ Yeni neler var?'));
     var ul = el('ul');
-    ['🖱 Notlarda farenin orta tuşu: imlecin etrafında hızlı biçim çarkı açılır (vurgu, altını/üstünü çiz, alıntı, kalın…).',
+    ['📂 Dosyalarım: klasör seçin; video, ses, PDF, Word, Excel, PowerPoint açın. Videoyu 5x\'e kadar hızlı izlerken not alın, 📸 ekran görüntüsünü nota ekleyin.',
+     '🖱 Notlarda farenin orta tuşu: imlecin etrafında hızlı biçim çarkı açılır (vurgu, altını/üstünü çiz, alıntı, kalın…).',
      '📷 Drive\'a giden notların fotoğrafları hem belgenin içinde hem günün "Fotoğraflar" klasöründe.',
      '🐠 Akvaryumda gerçek 3 boyutlu canlılar: yüzgeçleriyle yüzen balıklar, yürüyen yengeçler, yüzeyde nefes alan balinalar.',
      '🥚 Her canlının kendi büyüme aşamaları: balığa dokunun, yumurtadan yetişkine 3B büyüme grafiğini görün.',

@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Base64
 import android.webkit.JavascriptInterface
@@ -64,6 +65,23 @@ class MainActivity : AppCompatActivity() {
     private var bekleyenDrive: String? = null
     private var sonDriveAnahtari: String? = null
     private var yazdirmaGorunumu: WebView? = null   // yazdırma bitene kadar silinmesin
+    private var bekleyenKlasor: String? = null
+
+    // Dosyalarım: kişinin seçtiği klasör (izin kalıcı tutulur)
+    private val klasorSecici = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val id = bekleyenKlasor ?: return@registerForActivityResult
+        bekleyenKlasor = null
+        if (uri == null) { cevap(id, JSONObject().put("ok", false).put("iptal", true)); return@registerForActivityResult }
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val belge = DocumentsContract.getTreeDocumentId(uri)
+            var ad = belge.substringAfterLast(':').substringAfterLast('/').ifEmpty { "Klasör" }
+            contentResolver.query(DocumentsContract.buildDocumentUriUsingTree(uri, belge), arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) ad = it.getString(0) ?: ad
+            }
+            cevap(id, JSONObject().put("ok", true).put("agac", uri.toString()).put("belge", belge).put("ad", ad))
+        } catch (_: Throwable) { cevap(id, JSONObject().put("ok", false)) }
+    }
     private val driveIzinEkrani = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         val id = bekleyenDrive ?: return@registerForActivityResult
         bekleyenDrive = null
@@ -171,8 +189,11 @@ class MainActivity : AppCompatActivity() {
         s.mediaPlaybackRequiresUserGesture = false
         web.setBackgroundColor(ContextCompat.getColor(this, R.color.arka))
         web.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                yukleyici.shouldInterceptRequest(request.url)
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val u = request.url
+                if (u.host == "appassets.androidplatform.net" && u.path?.startsWith("/dosya/") == true) return dosyaSun(request)
+                return yukleyici.shouldInterceptRequest(u)
+            }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
@@ -241,6 +262,46 @@ class MainActivity : AppCompatActivity() {
     private fun sistemTemasiniBildir() {
         val koyu = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         js("window.yasamSistemKoyu && window.yasamSistemKoyu($koyu)")
+    }
+
+    /** Klasördeki dosyayı sayfaya verir (video ileri-geri sarılabilsin diye parça parça, aynı adresten). */
+    private fun dosyaSun(r: WebResourceRequest): WebResourceResponse? {
+        val uri = Uri.parse(r.url.getQueryParameter("u") ?: return null)
+        if (uri.scheme != "content") return null
+        return try {
+            val pfd = contentResolver.openFileDescriptor(uri, "r") ?: return null
+            val boyut = pfd.statSize
+            val tur = contentResolver.getType(uri) ?: "application/octet-stream"
+            val giris = java.io.FileInputStream(pfd.fileDescriptor)
+            val b = HashMap<String, String>()
+            b["Accept-Ranges"] = "bytes"; b["Access-Control-Allow-Origin"] = "*"; b["Cache-Control"] = "no-store"
+            val aralik = r.requestHeaders.entries.firstOrNull { it.key.equals("range", true) }?.value ?: ""
+            val m = Regex("bytes=(\\d*)-(\\d*)").find(aralik)
+            if (m != null && boyut > 0) {
+                var bas = m.groupValues[1].toLongOrNull()
+                var son = m.groupValues[2].toLongOrNull()
+                if (bas == null) { bas = maxOf(0L, boyut - (son ?: 0L)); son = boyut - 1 }
+                if (son == null || son >= boyut) son = boyut - 1
+                giris.channel.position(bas)
+                val uzun = son - bas + 1
+                b["Content-Range"] = "bytes $bas-$son/$boyut"; b["Content-Length"] = uzun.toString()
+                WebResourceResponse(tur, null, 206, "Partial Content", b, SinirliAkis(giris, uzun, pfd))
+            } else {
+                if (boyut >= 0) b["Content-Length"] = boyut.toString()
+                WebResourceResponse(tur, null, 200, "OK", b, SinirliAkis(giris, if (boyut >= 0) boyut else Long.MAX_VALUE, pfd))
+            }
+        } catch (_: Throwable) { null }
+    }
+
+    private class SinirliAkis(private val ic: java.io.InputStream, private var kalan: Long, private val pfd: android.os.ParcelFileDescriptor) : java.io.InputStream() {
+        override fun read(): Int { if (kalan <= 0) return -1; val c = ic.read(); if (c >= 0) kalan--; return c }
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (kalan <= 0) return -1
+            val n = ic.read(b, off, minOf(len.toLong(), kalan).toInt())
+            if (n > 0) kalan -= n
+            return n
+        }
+        override fun close() { runCatching { ic.close() }; runCatching { pfd.close() } }
     }
 
     private fun js(kod: String) { ui.post { runCatching { web.evaluateJavascript(kod, null) } } }
@@ -365,6 +426,44 @@ class MainActivity : AppCompatActivity() {
             val veri = try { Base64.decode(b64, Base64.DEFAULT) } catch (_: Throwable) { null }
             if (veri == null) { cevap(id, JSONObject().put("ok", false).put("mesaj", "Dosya hazırlanamadı.")); return }
             dosyaYaz(id, ad, mime, veri)
+        }
+
+        @JavascriptInterface fun klasorSec(id: String) {
+            ui.post {
+                bekleyenKlasor = id
+                try { klasorSecici.launch(null) } catch (_: Throwable) { bekleyenKlasor = null; cevap(id, JSONObject().put("ok", false)) }
+            }
+        }
+        /** Klasör içeriği: konum "agac|belge" (seçilen klasör izni + içindeki klasörün kimliği). */
+        @JavascriptInterface fun klasorListe(id: String, konum: String) {
+            io.execute {
+                try {
+                    val agac = Uri.parse(konum.substringBefore('|'))
+                    val belge = konum.substringAfter('|')
+                    val l = org.json.JSONArray()
+                    val sutun = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                    contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(agac, belge), sutun, null, null, null)?.use { c ->
+                        while (c.moveToNext() && l.length() < 3000) {
+                            val ad = c.getString(1) ?: continue
+                            if (ad.startsWith(".")) continue
+                            val mime = c.getString(2) ?: ""
+                            val klasor = mime == DocumentsContract.Document.MIME_TYPE_DIR
+                            val did = c.getString(0)
+                            l.put(JSONObject().put("ad", ad).put("klasor", klasor).put("mime", mime)
+                                .put("boyut", if (c.isNull(3)) 0L else c.getLong(3)).put("zaman", if (c.isNull(4)) 0L else c.getLong(4))
+                                .put("belge", did).put("uri", DocumentsContract.buildDocumentUriUsingTree(agac, did).toString()))
+                        }
+                    }
+                    cevap(id, JSONObject().put("ok", true).put("ogeler", l))
+                } catch (_: SecurityException) {
+                    cevap(id, JSONObject().put("ok", false).put("izin", true))
+                } catch (_: Throwable) { cevap(id, JSONObject().put("ok", false)) }
+            }
+        }
+        @JavascriptInterface fun klasorUnut(id: String, agac: String) {
+            runCatching { contentResolver.releasePersistableUriPermission(Uri.parse(agac), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            cevap(id, JSONObject().put("ok", true))
         }
 
         @JavascriptInterface fun openFile(yer: String) {

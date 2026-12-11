@@ -72,6 +72,10 @@ var P = (function () {
       dosyaKaydet: function (ad, mime, b64) { return bekle(function (id) { return N.saveFile(id, ad, mime, b64); }); },
       pdfKaydet: typeof N.pdfKaydet === 'function' ? function (ad, html) { return bekle(function (id) { return N.pdfKaydet(id, ad, html); }); } : null,
       resimGetir: typeof N.resimGetir === 'function' ? function (adres) { return bekle(function (id) { return N.resimGetir(id, adres); }); } : null,
+      // Dosyalarım: klasör seç / listele (bilgisayarda yol, telefonda "agac|belge")
+      klasorSec: typeof N.klasorSec === 'function' ? function () { return bekle(function (id) { return N.klasorSec(id); }); } : null,
+      klasorListe: typeof N.klasorListe === 'function' ? function (konum) { return bekle(function (id) { return N.klasorListe(id, konum); }); } : null,
+      klasorUnut: typeof N.klasorUnut === 'function' ? function (konum) { return bekle(function (id) { return N.klasorUnut(id, konum); }); } : null,
       yazdir: typeof N.yazdir === 'function' ? function (ad, html) { return bekle(function (id) { return N.yazdir(id, ad, html); }); } : null,
       dosyaAc: function (yer) { dene(function () { N.openFile(yer); }); },
       dosyaPaylas: function (yer, mime) { dene(function () { N.shareFile(yer, mime); }); },

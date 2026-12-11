@@ -1,6 +1,7 @@
 // Yaşam Ağacı — Windows uygulaması (Electron). Arayüz telefonla ortak: web/ klasörü.
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, dialog, session, desktopCapturer, clipboard, utilityProcess, Menu, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, session, desktopCapturer, clipboard, utilityProcess, Menu, safeStorage, protocol } = require('electron');
+const { Readable } = require('stream');
 const http = require('http');
 const crypto = require('crypto');
 const path = require('path');
@@ -109,7 +110,7 @@ function anaPencere() {
   win = new BrowserWindow({
     width: o.width || 480, height: o.height || 860, x: o.x, y: o.y, minWidth: 380, minHeight: 560,
     title: 'Yaşam Ağacı', icon: ICON, backgroundColor: '#F3F7F3', autoHideMenuBar: true, show: false,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false, spellcheck: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false, backgroundThrottling: false, spellcheck: true, plugins: true },
   });
   win.setMenu(null);
   win.once('ready-to-show', () => win.show());
@@ -306,6 +307,69 @@ ipcMain.handle('driveIstek', async (_e, json) => {
   } catch (_) { return { status: 0, body: '' }; }
 });
 
+// ---------------------------------------------------------------- Dosyalarım: klasör, video/ses oynatma
+// Kişinin seçtiği klasörler hatırlanır; yalnızca bu klasörlerin içi listelenir ve oynatılır.
+protocol.registerSchemesAsPrivileged([{ scheme: 'yasam-dosya', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
+const klasorAyar = path.join(app.getPath('userData'), 'medya-klasorler.json');
+function izinliKlasorler() { try { return JSON.parse(fs.readFileSync(klasorAyar, 'utf8')) || []; } catch (_) { return []; } }
+function klasorIzni(yol) {
+  const t = path.resolve(String(yol || ''));
+  return izinliKlasorler().some((k) => { const r = path.relative(path.resolve(k), t); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); });
+}
+const DOSYA_TUR = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mkv: 'video/x-matroska', mov: 'video/quicktime', avi: 'video/x-msvideo', ogv: 'video/ogg',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac', weba: 'audio/webm',
+  pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', txt: 'text/plain; charset=utf-8' };
+/** yasam-dosya://d/<base64url yol>/<ad> → dosya (video ileri-geri sarılabilsin diye parça parça). */
+async function dosyaSun(req) {
+  try {
+    const parca = new URL(req.url).pathname.split('/')[1] || '';
+    const yol = Buffer.from(parca, 'base64url').toString('utf8');
+    if (!klasorIzni(yol)) return new Response('izin yok', { status: 403 });
+    const st = await fs.promises.stat(yol);
+    if (!st.isFile()) return new Response('yok', { status: 404 });
+    const tur = DOSYA_TUR[path.extname(yol).slice(1).toLowerCase()] || 'application/octet-stream';
+    const ortak = { 'Content-Type': tur, 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+    const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get('range') || '');
+    if (m && st.size > 0) {
+      let bas, son;
+      if (m[1] === '') { bas = Math.max(0, st.size - Number(m[2] || 0)); son = st.size - 1; }
+      else { bas = Number(m[1]); son = m[2] === '' ? st.size - 1 : Math.min(Number(m[2]), st.size - 1); }
+      if (bas > son || bas >= st.size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${st.size}` } });
+      return new Response(Readable.toWeb(fs.createReadStream(yol, { start: bas, end: son })), { status: 206,
+        headers: { ...ortak, 'Content-Range': `bytes ${bas}-${son}/${st.size}`, 'Content-Length': String(son - bas + 1) } });
+    }
+    return new Response(Readable.toWeb(fs.createReadStream(yol)), { status: 200, headers: { ...ortak, 'Content-Length': String(st.size) } });
+  } catch (_) { return new Response('hata', { status: 500 }); }
+}
+ipcMain.handle('klasorSec', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Klasör seçin', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, iptal: true };
+  const yol = r.filePaths[0], l = izinliKlasorler();
+  if (!l.includes(yol)) { l.push(yol); fs.writeFileSync(klasorAyar, JSON.stringify(l)); }
+  return { ok: true, yol, ad: path.basename(yol) || yol };
+});
+ipcMain.handle('klasorUnut', async (_e, yol) => {
+  fs.writeFileSync(klasorAyar, JSON.stringify(izinliKlasorler().filter((k) => k !== yol)));
+  return { ok: true };
+});
+const GIZLI = /^(\.|~\$|desktop\.ini$|thumbs\.db$|\$recycle\.bin$|system volume information$)/i;
+ipcMain.handle('klasorListe', async (_e, yol) => {
+  try {
+    if (!klasorIzni(yol)) return { ok: false, izin: true };
+    const l = await fs.promises.readdir(yol, { withFileTypes: true });
+    const ogeler = [];
+    for (const d of l.slice(0, 3000)) {
+      if (GIZLI.test(d.name)) continue;
+      const tam = path.join(yol, d.name);
+      try {
+        const st = await fs.promises.stat(tam);
+        ogeler.push({ ad: d.name, klasor: st.isDirectory(), boyut: st.isFile() ? st.size : 0, zaman: st.mtimeMs, yol: tam });
+      } catch (_) {}
+    }
+    return { ok: true, ogeler };
+  } catch (_) { return { ok: false }; }
+});
+
 // ---------------------------------------------------------------- not fotoğrafları
 // Başka bir yerden (Word, web sayfası) yapıştırılan resim notta yalnızca adres olarak durur; Drive'a ve Word'e
 // gidebilmesi için resmin kendisi alınıp nota gömülür. Yalnızca resim dosyaları okunur.
@@ -441,6 +505,7 @@ ipcMain.handle('stt-coz', (_e, ses) => sttIste({ tur: 'coz', ses }));
 // ---------------------------------------------------------------- başlat
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.whenReady().then(() => {
+  protocol.handle('yasam-dosya', dosyaSun);
   izinler();
   anaPencere();
   // Arka planda arayüz güncellemesini indir; bir sonraki açılışta geçerli olur

@@ -795,8 +795,27 @@ var Editor = (function () {
 
     if (!kayit.html && o.odakla !== false) setTimeout(function () { alan.focus(); }, 150);
 
+    // videodaki zamana dönen işaretler (⏱ 12:34): tıklayınca oynatıcı o ana gider
+    alan.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a.zaman');
+      if (!a || !alan.contains(a)) return;
+      e.preventDefault();
+      if (o.zamanTik) o.zamanTik(Number(a.getAttribute('data-zaman')) || 0);
+    });
     return {
       kaydet: kaydet,
+      /** Dışarıdan (oynatıcıdan) imlecin olduğu yere içerik ekler; imleç yoksa sona. */
+      ekle: function (html) {
+        alan.focus({ preventScroll: true });
+        var sl = window.getSelection();
+        if (secim && alan.contains(secim.startContainer)) { sl.removeAllRanges(); sl.addRange(secim); }
+        else { var r = document.createRange(); r.selectNodeContents(alan); r.collapse(false); sl.removeAllRanges(); sl.addRange(r); }
+        document.execCommand('insertHTML', false, html);
+        secimiSakla(); kaydetSonra();
+        var son = sl.rangeCount ? sl.getRangeAt(0).endContainer : null;
+        var n = son && (son.nodeType === 1 ? son : son.parentNode);
+        if (n && n.scrollIntoView) n.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      },
       kapat: function () {
         kaydet();
         window.removeEventListener('resize', konumla);
