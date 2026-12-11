@@ -22,7 +22,12 @@ class AudioKeepAliveService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var metin = "İçerik açık; ekran kapansa da ses sürer."
+    private var anaUygulama = false
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        intent?.getStringExtra("metin")?.let { metin = it }
+        anaUygulama = intent?.getBooleanExtra("ana", false) ?: false
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF, bildirim(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             else startForeground(NOTIF, bildirim())
@@ -53,12 +58,12 @@ class AudioKeepAliveService : Service() {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(KANAL, "İçerik sesi", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
         }
-        val ac = PendingIntent.getActivity(this, 0, Intent(this, SiteActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        val ac = PendingIntent.getActivity(this, 0, Intent(this, if (anaUygulama) MainActivity::class.java else SiteActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, KANAL)
             .setSmallIcon(R.drawable.ic_bildirim)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText("İçerik açık; ekran kapansa da ses sürer.")
+            .setContentText(metin)
             .setContentIntent(ac)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -69,6 +74,10 @@ class AudioKeepAliveService : Service() {
         private const val NOTIF = 2101
         private const val KANAL = "yasam_icerik"
         fun baslat(c: Context) { runCatching { ContextCompat.startForegroundService(c, Intent(c, AudioKeepAliveService::class.java)) } }
+        /** Uygulamanın kendi video/ses oynatıcısı için (bildirime dokununca uygulama açılır). */
+        fun baslat(c: Context, metin: String) {
+            runCatching { ContextCompat.startForegroundService(c, Intent(c, AudioKeepAliveService::class.java).putExtra("metin", metin).putExtra("ana", true)) }
+        }
         fun durdur(c: Context) { runCatching { c.stopService(Intent(c, AudioKeepAliveService::class.java)) } }
     }
 }

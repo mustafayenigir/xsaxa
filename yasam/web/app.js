@@ -231,6 +231,9 @@
   function kilitle(m) {
     kilitli = true;
     if (aktifEditor) { aktifEditor.kapat(); aktifEditor = null; }
+    if (aktifOynatici) { try { aktifOynatici.yokEt(); } catch (e) {} aktifOynatici = null; }
+    if (yuzen) yuzen.goster(false);
+    Medya.siyahEkran(false);
     UI.ustPencereyiKapat();
     parmakSoruldu = false;
     adimGoster(adimBelirle(), m);
@@ -274,6 +277,8 @@
   function ciz(geriDonus) {
     if (aktifEditor) { aktifEditor.kapat(); aktifEditor = null; }
     if (aktifOynatici) { try { aktifOynatici.yokEt(); } catch (e) {} aktifOynatici = null; }
+    if (aktifGoruntu) { try { aktifGoruntu.yokEt(); } catch (e) {} aktifGoruntu = null; }
+    Medya.siyahEkran(false);
     acikNot = null;
     eskiAkv = aktifAkv; aktifAkv = null;
     eskiVitrin = aktifVitrin; aktifVitrin = null;
@@ -290,6 +295,7 @@
     document.querySelectorAll('#alt button').forEach(function (b) { b.classList.toggle('secili', b.getAttribute('data-sayfa') === sekmeAdi); });
     $('u-baslik').textContent = typeof t.baslik === 'function' ? t.baslik(s.param) : t.baslik;
     t.ciz(kap, s.param, sag);
+    yuzenGuncelle();
     if (eskiAkv) { try { eskiAkv.nesne.yokEt(); } catch (e) {} eskiAkv = null; }
     if (eskiVitrin) { try { eskiVitrin.nesne.yokEt(); } catch (e) {} eskiVitrin = null; }
     window.scrollTo(0, geriDonus ? (s.kaydirma || 0) : 0);
@@ -998,7 +1004,43 @@
 
   // ================================================================ DÜZENLEYİCİ SAYFASI
   // ================================================================ DOSYALARIM — klasördeki video, ses, PDF, Word, Excel, PowerPoint
-  var aktifOynatici = null;
+  var aktifOynatici = null, aktifGoruntu = null, yuzen = null, medyaArkada = false;
+  function arkaSesAcik() { return P.al('medya-arka') !== false; }
+  function yuzenAcik() { return P.al('yuzen-dugme') !== false; }
+  function siyahAc() {
+    Medya.siyahEkran(true);
+    tost(aktifOynatici && aktifOynatici.oynuyor() ? '⬛ Ekran karardı; video ve ses sürüyor' : '⬛ Siyah ekran', 2500);
+  }
+  /** Dosyalarım'da ve dosya notlarında görünen yüzen düğme (iPhone'daki gibi): dokun → panel, çift dokun → siyah ekran. */
+  function yuzenGuncelle() {
+    var s = yigin[yigin.length - 1];
+    var gerek = !kilitli && yuzenAcik() && s && (s.sayfa === 'dosyalar' || (s.sayfa === 'duzenle' && s.param && s.param.medya));
+    if (!gerek) { if (yuzen) yuzen.goster(false); return; }
+    if (!yuzen) yuzen = Medya.yuzenDugme({
+      konumAl: function () { return P.al('yuzen-konum'); },
+      konumYaz: function (k) { P.yaz('yuzen-konum', k); },
+      ciftTik: siyahAc,
+      ogeler: function () {
+        var l = [
+          { simge: '🏠', ad: 'Ana Sayfa', tik: function () { sekme('ana'); } },
+          { simge: '←', ad: 'Geri', tik: geri },
+          { simge: '📂', ad: 'Dosyalarım', tik: function () { sekme('ana'); git('dosyalar'); } },
+          { simge: '⬛', ad: 'Siyah ekran', tik: siyahAc },
+          { simge: arkaSesAcik() ? '🎧' : '🔇', ad: arkaSesAcik() ? 'Ekran kapanınca ses: Sürer' : 'Ekran kapanınca ses: Durur', secili: arkaSesAcik(), acikKalsin: true,
+            tik: function () { P.yaz('medya-arka', !arkaSesAcik()); tost(arkaSesAcik() ? '🎧 Ekran kapanınca ses sürecek' : '🔇 Ekran kapanınca video duracak'); } },
+        ];
+        if (aktifOynatici) l = l.concat([
+          { simge: aktifOynatici.oynuyor() ? '⏸' : '▶', ad: aktifOynatici.oynuyor() ? 'Duraklat' : 'Oynat', tik: function () { aktifOynatici.oynatDuraklat(); } },
+          { simge: '⏪', ad: '10 sn geri', acikKalsin: true, tik: function () { aktifOynatici.kay(-10); } },
+          { simge: '⏩', ad: '10 sn ileri', acikKalsin: true, tik: function () { aktifOynatici.kay(10); } },
+          { simge: '⛶', ad: 'Tam ekran', tik: function () { aktifOynatici.tamEkran(); } },
+        ]);
+        else l.push({ simge: '🔄', ad: 'Yenile', tik: function () { var p = yigin[yigin.length - 1].param; if (p) p.ogeler = null; yenidenCiz(); } });
+        return l;
+      },
+    });
+    yuzen.goster(true);
+  }
   function b64url(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function klasorler() { return P.al(K('klasorler')) || []; }
   /** Listeden gelen öğeyi uygulamanın dosya nesnesine çevirir (oynatma adresi, sistemde açma, kimlik). */
@@ -1023,11 +1065,12 @@
   }
   /** Dosyaya dokununca: video, ses, resim (ve bilgisayarda PDF) not sayfasında yanında açılır; diğerleri sistem uygulamasıyla. */
   function dosyayiAc(d) {
-    var yaninda = d.tur === 'video' || d.tur === 'ses' || d.tur === 'resim' || (d.tur === 'pdf' && P.tur !== 'android' && d.adres);
+    var yaninda = d.tur !== 'diger';
     if (yaninda && d.adres) { sonaEkle(d); git('duzenle', medyaParam(d)); return; }
     var l = el('div', 'secim-listesi'), kapat;
     function sec(yazi, alt, tik) { var b = el('button', ''); b.type = 'button'; b.appendChild(el('b', '', yazi)); if (alt) b.appendChild(el('small', 'soluk', alt)); b.addEventListener('click', function () { kapat(); tik(); }); l.appendChild(b); }
     if (d.ac) sec('📂 Aç', Medya.AD[d.tur] + ' dosyasını ' + (P.tur === 'android' ? 'telefonun' : 'bilgisayarın') + ' kendi uygulamasıyla açar', function () { sonaEkle(d); P.dosyaAc(d.ac); });
+    if (d.ac && P.birlikteAc) sec('↗ Birlikte aç…', 'Hangi uygulamayla açılacağını siz seçin', function () { P.birlikteAc(d.ac); });
     sec('📝 Bu dosya için not al', 'Notunuz Drive\'a ve Word\'e de kaydedilebilir', function () { sonaEkle(d); git('duzenle', medyaParam(d)); });
     kapat = UI.pencere(Medya.SIMGE[d.tur] + ' ' + d.ad, l, [{ metin: 'Vazgeç' }]);
   }
@@ -1173,7 +1216,8 @@
           var d = dosyaNesnesi(x);
           liste.appendChild(dosyaSatiri(d, function () { dosyayiAc(d); }, d.ac ? function () {
             var lm = el('div', 'secim-listesi'), kp;
-            [['📂 Sistem uygulamasıyla aç', function () { P.dosyaAc(d.ac); }], ['📝 Not al', function () { sonaEkle(d); git('duzenle', medyaParam(d)); }]]
+            [['📂 Sistem uygulamasıyla aç', function () { P.dosyaAc(d.ac); }]].concat(P.birlikteAc ? [['↗ Birlikte aç…', function () { P.birlikteAc(d.ac); }]] : [])
+              .concat([['📝 Not al', function () { sonaEkle(d); git('duzenle', medyaParam(d)); }]])
               .concat(P.tur === 'pc' ? [['🗂 Klasörde göster', function () { P.dosyaPaylas(d.ac); }]] : [])
               .forEach(function (y) { var bb = el('button', '', y[0]); bb.type = 'button'; bb.addEventListener('click', function () { kp(); y[1](); }); lm.appendChild(bb); });
             kp = UI.pencere(d.ad, lm, [{ metin: 'Vazgeç' }]);
@@ -1218,6 +1262,10 @@
         adres: d.adres, tur: d.tur, ad: d.ad,
         disAc: d.ac ? function () { P.dosyaAc(d.ac); } : null,
         baslangic: P.al(medyaKonumAnahtari(d)) || 0,
+        arkaPlan: arkaSesAcik,
+        servis: function (ac) { if (P.arkaSes) P.arkaSes(ac, d.ad); },
+        arkaBaslat: d.kaynak === 'an' && P.arkaOynat ? function (t, h) { P.arkaOynat(d.ac, t, h); } : null,
+        arkaBitir: P.arkaDurdur ? function () { return P.arkaDurdur().then(function (r) { return r && r.ok ? r.konum : null; }); } : null,
         hiz: P.al('medya-hiz') || 1,
         hizDegisti: function (h) { P.yaz('medya-hiz', h); },
         konum: function (t, sure) { P.yaz(medyaKonumAnahtari(d), t > 5 && (!sure || sure - t > 5) ? Math.floor(t) : 0); },
@@ -1228,10 +1276,12 @@
         },
         zamanEkle: function (t) { if (aktifEditor) aktifEditor.ekle(zamanBag(t) + '&nbsp;'); },
       });
-    } else if (d.tur === 'pdf') {
-      var fr = document.createElement('iframe'); fr.className = 'medya-pdf'; fr.src = d.adres; fr.title = d.ad;
-      sol.appendChild(fr);
-      if (d.ac) { var pd = el('div', 'eylemler'); pd.style.justifyContent = 'flex-start'; pd.appendChild(UI.dugme('📂 Kendi uygulamasında aç', 'cizgi kucuk', function () { P.dosyaAc(d.ac); })); sol.appendChild(pd); }
+    } else if (d.tur === 'pdf' || d.tur === 'word' || d.tur === 'excel' || d.tur === 'sunu' || d.tur === 'metin') {
+      aktifGoruntu = Goruntule.ac(sol, d, {
+        disAc: d.ac ? function () { P.dosyaAc(d.ac); } : null,
+        birlikteAc: d.ac && P.birlikteAc ? function () { P.birlikteAc(d.ac); } : null,
+        notaEkle: function (html, mesaj) { if (aktifEditor) { aktifEditor.ekle(html); tost((mesaj || 'Nota eklendi') + ' ✓'); } },
+      });
     } else if (d.tur === 'resim') {
       var im = document.createElement('img'); im.className = 'medya-resim'; im.src = d.adres; im.alt = d.ad; im.crossOrigin = /^blob:/.test(d.adres) ? null : 'anonymous';
       sol.appendChild(im);
@@ -1332,7 +1382,7 @@
       acikNot = p.anahtar;
       aktifEditor = Editor.ac(k, {
         anahtar: p.anahtar, varsayilan: v, bas: bas, dikte: P.tur !== 'android',
-        zamanTik: md ? md.zamanTik : null,
+        zamanTik: md ? md.zamanTik : null, odakla: !md,
         ipucu: v.tur === 'gunluk' ? 'Bugün neler yaptınız? Yazmaya başlayın…' : v.tur === 'medya' ? (p.medya.tur === 'video' ? 'Notlarınızı yazın… 📸 "Kare al" görüntüyü, ⏱ "Zaman" o anı nota ekler.' : 'Bu dosya için notlarınızı yazın…') : 'Eğitim notlarınızı buraya yazın…',
         wordAdi: v.tur === 'medya' ? 'Not - ' + (v.baslik || '') : v.tur === 'gunluk' ? 'Günlük ' + kisaTarih(v.tarih) + ' ' + tarihten(v.tarih).getFullYear() : 'Eğitim notu - ' + (v.baslik || '') + ' - ' + kisaTarih(v.tarih || bugun()),
       });
@@ -1727,7 +1777,7 @@
   }
 
   /** Güncellemeden sonra bir kez: neler yeni? */
-  var YENILIK_SURUMU = 'aralik-2026-f';
+  var YENILIK_SURUMU = 'aralik-2026-g';
   function yeniliklerKarti(k) {
     if (!hesap || P.al(K('yenilik')) === YENILIK_SURUMU) return;
     var kart = el('div', 'kart yenilik');
@@ -1736,7 +1786,9 @@
     kart.appendChild(x);
     kart.appendChild(el('b', '', '✨ Yeni neler var?'));
     var ul = el('ul');
-    ['📂 Dosyalarım: klasör seçin; video, ses, PDF, Word, Excel, PowerPoint açın. Videoyu 5x\'e kadar hızlı izlerken not alın, 📸 ekran görüntüsünü nota ekleyin.',
+    ['🔘 Dosyalarım\'da yüzen düğme: iki kez dokunun, ekran kararsın, video ve ses sürsün. "Ekran kapanınca ses sürsün" ayarı Profilim\'de.',
+     '📄 PDF, Word, Excel ve PowerPoint artık uygulamanın içinde açılıyor; istersen "Uygulamada aç" ya da "Birlikte aç…".',
+     '📂 Dosyalarım: klasör seçin; video, ses, PDF, Word, Excel, PowerPoint açın. Videoyu 5x\'e kadar hızlı izlerken not alın, 📸 ekran görüntüsünü nota ekleyin.',
      '🖱 Notlarda farenin orta tuşu: imlecin etrafında hızlı biçim çarkı açılır (vurgu, altını/üstünü çiz, alıntı, kalın…).',
      '📷 Drive\'a giden notların fotoğrafları hem belgenin içinde hem günün "Fotoğraflar" klasöründe.',
      '🐠 Akvaryumda gerçek 3 boyutlu canlılar: yüzgeçleriyle yüzen balıklar, yürüyen yengeçler, yüzeyde nefes alan balinalar.',
@@ -2968,6 +3020,14 @@
       });
       g2.appendChild(satir('🌓', 'Tema', '', ts));
 
+      var gv = grup(k, 'Video ve ses (Dosyalarım)');
+      gv.appendChild(satir('🎧', 'Ekran kapanınca ses sürsün', 'Video ya da ses kaydı dinlerken telefonu kilitleseniz de, başka uygulamaya geçseniz de ses devam eder. Kapalıysa video duraklar.',
+        anahtarOge(arkaSesAcik(), function (a) { P.yaz('medya-arka', a); tost(a ? '🎧 Ekran kapanınca ses sürecek' : '🔇 Ekran kapanınca video duracak'); })));
+      gv.appendChild(satir('🔘', 'Yüzen düğme', 'Dosyalarım\'da ve videoda ekranın kenarında durur. Dokunun: hızlı panel (Ana Sayfa, Geri, siyah ekran, ses ayarı, oynat/duraklat). İki kez dokunun: siyah ekran.',
+        anahtarOge(yuzenAcik(), function (a) { P.yaz('yuzen-dugme', a); })));
+      gv.appendChild(satir('⬛', 'Siyah ekran', 'Ekran kararır, video ve ses sürer (pil tasarrufu). Çıkmak için ekrana iki kez dokunun.',
+        UI.dugme('Dene', 'kucuk', siyahAc)));
+
       var g3 = grup(k, 'Güvenlik');
       if (P.parmakVar()) {
         g3.appendChild(satir('☝️', 'Parmak iziyle giriş', '', anahtarOge(ayar.parmak, function (acik, i) {
@@ -3033,7 +3093,12 @@
 
   // ================================================================ görünürlük / kilit
   function gorunur(acik) {
-    if (!acik) { gizlenme = Date.now(); kullanimGonder(); if (aktifEditor) aktifEditor.kaydet(); return; }
+    if (!acik) {
+      gizlenme = Date.now(); kullanimGonder(); if (aktifEditor) aktifEditor.kaydet();
+      medyaArkada = !!(aktifOynatici && aktifOynatici.oynuyor() && arkaSesAcik());
+      return;
+    }
+    if (medyaArkada) { medyaArkada = false; iceride = true; }   // video dinlerken ekran kapandıysa dönüşte şifre sorma
     Editor.Dikte.bekleyenleriAl();
     if (window.__googleGuncelle && yigin.length && yigin[yigin.length - 1].sayfa === 'profil') window.__googleGuncelle();
     // Telefonda 3 dakikadan uzun arka planda kalınca tekrar şifre sorulur (uygulama içi içerikten dönüş hariç)

@@ -17,6 +17,11 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
+import android.media.MediaPlayer
+import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.provider.MediaStore
 import android.util.Base64
 import android.webkit.JavascriptInterface
@@ -66,6 +71,7 @@ class MainActivity : AppCompatActivity() {
     private var sonDriveAnahtari: String? = null
     private var yazdirmaGorunumu: WebView? = null   // yazdırma bitene kadar silinmesin
     private var bekleyenKlasor: String? = null
+    private var arkaOynatici: MediaPlayer? = null   // ekran kapalıyken WebView videoyu durdurursa ses buradan sürer
 
     // Dosyalarım: kişinin seçtiği klasör (izin kalıcı tutulur)
     private val klasorSecici = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -254,6 +260,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        runCatching { arkaOynatici?.release() }; arkaOynatici = null
         DikteHub.dinleyici = null
         io.shutdown()
         super.onDestroy()
@@ -450,6 +457,71 @@ class MainActivity : AppCompatActivity() {
             val veri = try { Base64.decode(b64, Base64.DEFAULT) } catch (_: Throwable) { null }
             if (veri == null) { cevap(id, JSONObject().put("ok", false).put("mesaj", "Dosya hazırlanamadı.")); return }
             dosyaYaz(id, ad, mime, veri)
+        }
+
+        /** Siyah ekran: parlaklık en düşük, ekran açık kalır, çubuklar gizlenir (ses/video sürer). */
+        @JavascriptInterface fun siyahEkran(ac: Boolean) {
+            ui.post {
+                window.attributes = window.attributes.also { it.screenBrightness = if (ac) 0f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+                if (ac) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                val c = WindowInsetsControllerCompat(window, window.decorView)
+                if (ac) { c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; c.hide(WindowInsetsCompat.Type.systemBars()) }
+                else c.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        /** Ekran kapanınca ses sürsün: telefonu uyanık tutan bildirimli hizmet. */
+        @JavascriptInterface fun arkaSes(ac: Boolean, ad: String) {
+            ui.post {
+                if (ac) AudioKeepAliveService.baslat(this@MainActivity, "🎧 " + ad.take(60) + " · ekran kapalıyken ses sürüyor")
+                else if (arkaOynatici == null) AudioKeepAliveService.durdur(this@MainActivity)
+            }
+        }
+        /** WebView videoyu arka planda durdurursa: sesi telefonun oynatıcısıyla kaldığı yerden sürdür. */
+        @JavascriptInterface fun arkaOynat(id: String, uri: String, saniye: Double, hiz: Double) {
+            ui.post {
+                runCatching { arkaOynatici?.release() }
+                try {
+                    val mp = MediaPlayer()
+                    mp.setWakeMode(this@MainActivity, android.os.PowerManager.PARTIAL_WAKE_LOCK)
+                    mp.setDataSource(this@MainActivity, Uri.parse(uri))
+                    mp.setOnPreparedListener {
+                        runCatching { it.seekTo((saniye * 1000).toInt()) }
+                        if (Build.VERSION.SDK_INT >= 23 && hiz > 0 && hiz != 1.0) runCatching { it.playbackParams = it.playbackParams.setSpeed(hiz.toFloat()) }
+                        it.start()
+                        cevap(id, JSONObject().put("ok", true))
+                    }
+                    mp.setOnErrorListener { _, _, _ -> cevap(id, JSONObject().put("ok", false)); true }
+                    arkaOynatici = mp
+                    AudioKeepAliveService.baslat(this@MainActivity, "🎧 Ses sürüyor · dokunun, uygulamaya dönün")
+                    mp.prepareAsync()
+                } catch (_: Throwable) { arkaOynatici = null; cevap(id, JSONObject().put("ok", false)) }
+            }
+        }
+        @JavascriptInterface fun arkaDurdur(id: String) {
+            ui.post {
+                val mp = arkaOynatici
+                arkaOynatici = null
+                var konum = -1.0
+                if (mp != null) {
+                    runCatching { konum = mp.currentPosition / 1000.0 }
+                    runCatching { mp.stop() }; runCatching { mp.release() }
+                }
+                AudioKeepAliveService.durdur(this@MainActivity)
+                cevap(id, JSONObject().put("ok", mp != null).put("konum", konum))
+            }
+        }
+        /** "Birlikte aç": hangi uygulamayla açılacağını kişi seçer. */
+        @JavascriptInterface fun birlikteAc(yer: String) {
+            ui.post {
+                try {
+                    val u = Uri.parse(yer)
+                    val tur = contentResolver.getType(u) ?: "*/*"
+                    val i = Intent(Intent.ACTION_VIEW).setDataAndType(u, tur).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(Intent.createChooser(i, "Birlikte aç").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                } catch (_: Throwable) {
+                    Toast.makeText(this@MainActivity, "Bu dosyayı açacak uygulama bulunamadı.", Toast.LENGTH_LONG).show()
+                }
+            }
         }
 
         @JavascriptInterface fun klasorSec(id: String) {

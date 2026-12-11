@@ -446,6 +446,12 @@ ipcMain.handle('yazdir', async (_e, _ad, html) => {
 });
 ipcMain.on('openFile', (_e, p) => { shell.openPath(p).then((h) => { if (h) dialog.showErrorBox('Açılamadı', 'Bu dosyayı açacak program yok (ör. Microsoft Word).'); }); });
 ipcMain.on('shareFile', (_e, p) => shell.showItemInFolder(p));
+// "Birlikte aç": Windows'un "Birlikte aç" penceresi (hangi programla açılacağını kişi seçer)
+ipcMain.handle('birlikteAc', async (_e, p) => {
+  if (!klasorIzni(p) && !fs.existsSync(p)) return { ok: false };
+  if (process.platform === 'win32') { require('child_process').spawn('rundll32.exe', ['shell32.dll,OpenAs_RunDLL', p], { detached: true, stdio: 'ignore' }).unref(); return { ok: true }; }
+  shell.showItemInFolder(p); return { ok: true };
+});
 ipcMain.on('copy', (_e, t) => clipboard.writeText(String(t)));
 ipcMain.on('exitApp', () => app.quit());
 ipcMain.on('version', (e) => { e.returnValue = '2.' + AKTIF_KOD; });

@@ -76,6 +76,12 @@ var P = (function () {
       klasorSec: typeof N.klasorSec === 'function' ? function () { return bekle(function (id) { return N.klasorSec(id); }); } : null,
       klasorListe: typeof N.klasorListe === 'function' ? function (konum) { return bekle(function (id) { return N.klasorListe(id, konum); }); } : null,
       klasorUnut: typeof N.klasorUnut === 'function' ? function (konum) { return bekle(function (id) { return N.klasorUnut(id, konum); }); } : null,
+      birlikteAc: typeof N.birlikteAc === 'function' ? function (yer) { dene(function () { N.birlikteAc(yer); }); } : null,
+      // video: siyah ekran, ekran kapanınca ses, gerekirse telefonun oynatıcısıyla arka planda ses
+      siyahEkran: typeof N.siyahEkran === 'function' ? function (ac) { dene(function () { N.siyahEkran(!!ac); }); } : null,
+      arkaSes: typeof N.arkaSes === 'function' ? function (ac, ad) { dene(function () { N.arkaSes(!!ac, String(ad || '')); }); } : null,
+      arkaOynat: typeof N.arkaOynat === 'function' ? function (uri, sn, hiz) { return bekle(function (id) { return N.arkaOynat(id, uri, Number(sn) || 0, Number(hiz) || 1); }); } : null,
+      arkaDurdur: typeof N.arkaDurdur === 'function' ? function () { return bekle(function (id) { return N.arkaDurdur(id); }); } : null,
       yazdir: typeof N.yazdir === 'function' ? function (ad, html) { return bekle(function (id) { return N.yazdir(id, ad, html); }); } : null,
       dosyaAc: function (yer) { dene(function () { N.openFile(yer); }); },
       dosyaPaylas: function (yer, mime) { dene(function () { N.shareFile(yer, mime); }); },

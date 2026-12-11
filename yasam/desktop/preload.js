@@ -211,6 +211,7 @@ contextBridge.exposeInMainWorld('YasamPC', {
   klasorSec: (_id) => ipcRenderer.invoke('klasorSec'),
   klasorListe: (_id, yol) => ipcRenderer.invoke('klasorListe', yol),
   klasorUnut: (_id, yol) => ipcRenderer.invoke('klasorUnut', yol),
+  birlikteAc: (yol) => ipcRenderer.invoke('birlikteAc', yol),
   yazdir: (_id, ad, html) => ipcRenderer.invoke('yazdir', ad, html),
   openFile: (p) => ipcRenderer.send('openFile', p),
   shareFile: (p) => ipcRenderer.send('shareFile', p),

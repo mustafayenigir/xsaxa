@@ -306,20 +306,152 @@ var Medya = (function () {
     }
     document.addEventListener('keydown', klavye, true);
 
+    // ------------------------------------------------------------ ekran kapanınca / uygulamadan çıkınca ses
+    // Ayar açıksa ses sürer: telefon uyanık tutulur; WebView videoyu yine de durdurursa ses telefonun kendi
+    // oynatıcısından kaldığı yerden devam eder, geri dönünce video oradan sürer. Ayar kapalıysa video duraklar.
+    var arkada = false, yerelArka = false;
+    function gorunurluk() {
+      if (!kok.isConnected) return;
+      if (document.hidden) {
+        if (v.paused || v.ended) return;
+        if (!(o.arkaPlan && o.arkaPlan())) { v.pause(); return; }
+        arkada = true;
+        if (o.servis) o.servis(true);
+        setTimeout(function () {
+          if (!document.hidden || !arkada || !v.paused) return;
+          var r = v.play(); if (r && r.catch) r.catch(function () {});
+          setTimeout(function () {
+            if (document.hidden && arkada && v.paused && o.arkaBaslat) { yerelArka = true; o.arkaBaslat(v.currentTime, v.playbackRate); }
+          }, 700);
+        }, 700);
+      } else if (arkada) {
+        arkada = false;
+        if (o.servis) o.servis(false);
+        if (yerelArka) {
+          yerelArka = false;
+          Promise.resolve(o.arkaBitir ? o.arkaBitir() : null).then(function (t) {
+            if (typeof t === 'number' && t > 0) git(t);
+            var r = v.play(); if (r && r.catch) r.catch(function () {});
+          });
+        }
+      }
+    }
+    document.addEventListener('visibilitychange', gorunurluk);
+
     if (o.hiz) hizAyarla(o.hiz); else hizAyarla(1);
     rozet.classList.remove('gor');
     sesAyarla(); oynaGuncelle();
 
     return {
-      video: v, kok: kok, kare: kare, git: git, zaman: function () { return v.currentTime; },
+      video: v, kok: kok, kare: kare, git: git, zaman: function () { return v.currentTime; }, kay: kay, oynatDuraklat: oynatDuraklat, tamEkran: tamEkran,
+      oynuyor: function () { return !v.paused && !v.ended; },
       oynat: function () { var r = v.play(); if (r && r.catch) r.catch(function () {}); },
       yokEt: function () {
         document.removeEventListener('keydown', klavye, true);
+        document.removeEventListener('visibilitychange', gorunurluk);
+        if (arkada && o.servis) o.servis(false);
+        if (yerelArka && o.arkaBitir) o.arkaBitir();
         try { if (o.konum && v.currentTime) o.konum(bitti ? 0 : v.currentTime, v.duration); } catch (e) {}
         try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
       },
     };
   }
 
-  return { tur: tur, SIMGE: SIMGE, AD: AD, boyutYaz: boyutYaz, sureYaz: sureYaz, oynatici: oynatici };
+  // ------------------------------------------------------------ siyah ekran: ses/video sürer, ekran kararır
+  var perde = null, perdeCik = null;
+  function siyahEkran(ac, cikinca) {
+    if (!ac) {
+      if (!perde) return;
+      perde.remove(); perde = null;
+      if (window.P && P.siyahEkran) P.siyahEkran(false);
+      if (perdeCik) { var f = perdeCik; perdeCik = null; f(); }
+      return;
+    }
+    if (perde) return;
+    perdeCik = cikinca || null;
+    perde = el('div', 'siyah-perde');
+    var not = el('div', 'siyah-not', '⬛ Siyah ekran · ses sürer\nÇıkmak için iki kez dokunun');
+    perde.appendChild(not);
+    var son = 0;
+    function dokun(e) {
+      e.preventDefault(); e.stopPropagation();
+      var t = Date.now();
+      if (t - son < 380) { siyahEkran(false); return; }
+      son = t;
+      not.classList.remove('gor'); void not.offsetWidth; not.classList.add('gor');
+    }
+    perde.addEventListener('pointerdown', dokun);
+    perde.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
+    perde.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    document.body.appendChild(perde);
+    not.classList.add('gor');
+    if (window.P && P.siyahEkran) P.siyahEkran(true);
+  }
+
+  // ------------------------------------------------------------ yüzen düğme (iPhone'daki gibi)
+  /** o: { ogeler(): [{ simge, ad, tik, secili }], ciftTik(), konumAl(), konumYaz(k) } */
+  function yuzenDugme(o) {
+    var d = el('button', 'yuzen'); d.type = 'button'; d.setAttribute('aria-label', 'Hızlı panel');
+    d.appendChild(el('span', 'yuzen-ic'));
+    var panel = el('div', 'yuzen-panel'); panel.hidden = true;
+    var arka = el('div', 'yuzen-arka'); arka.hidden = true;
+    document.body.appendChild(arka); document.body.appendChild(panel); document.body.appendChild(d);
+    var konum = (o.konumAl && o.konumAl()) || { sag: true, y: 0.62 };
+    var surukle = null, tikZaman = 0, tekTik = 0, solukZaman = 0;
+    function yerlestir() {
+      var w = window.innerWidth, h = window.innerHeight, b = 54;
+      var y = Math.max(70, Math.min(h - b - 80, konum.y * h));
+      d.style.top = y + 'px';
+      d.style.left = (konum.sag ? w - b - 8 : 8) + 'px';
+    }
+    function soluklas() { clearTimeout(solukZaman); d.classList.remove('soluk'); solukZaman = setTimeout(function () { d.classList.add('soluk'); }, 3000); }
+    function panelAc() {
+      panel.textContent = '';
+      (o.ogeler() || []).forEach(function (x) {
+        var b = el('button', 'yuzen-oge' + (x.secili ? ' secili' : '')); b.type = 'button';
+        b.appendChild(el('span', 'yuzen-simge', x.simge)); b.appendChild(el('small', '', x.ad));
+        b.addEventListener('click', function () { if (!x.acikKalsin) panelKapat(); x.tik(); if (x.acikKalsin) panelAc(); });
+        panel.appendChild(b);
+      });
+      panel.hidden = false; arka.hidden = false;
+      requestAnimationFrame(function () { panel.classList.add('acik'); });
+      d.classList.add('gizli');
+    }
+    function panelKapat() { panel.classList.remove('acik'); panel.hidden = true; arka.hidden = true; d.classList.remove('gizli'); soluklas(); }
+    arka.addEventListener('click', panelKapat);
+    d.addEventListener('pointerdown', function (e) {
+      surukle = { x: e.clientX, y: e.clientY, l: d.offsetLeft, t: d.offsetTop, oynadi: false };
+      d.setPointerCapture(e.pointerId); soluklas();
+    });
+    d.addEventListener('pointermove', function (e) {
+      if (!surukle) return;
+      var dx = e.clientX - surukle.x, dy = e.clientY - surukle.y;
+      if (Math.abs(dx) + Math.abs(dy) > 6) surukle.oynadi = true;
+      if (!surukle.oynadi) return;
+      d.classList.add('surukleniyor');
+      d.style.left = (surukle.l + dx) + 'px'; d.style.top = (surukle.t + dy) + 'px';
+    });
+    d.addEventListener('pointerup', function (e) {
+      if (!surukle) return;
+      var s = surukle; surukle = null;
+      d.classList.remove('surukleniyor');
+      if (s.oynadi) {
+        konum = { sag: e.clientX > window.innerWidth / 2, y: d.offsetTop / window.innerHeight };
+        if (o.konumYaz) o.konumYaz(konum);
+        yerlestir(); return;
+      }
+      var t = Date.now();
+      if (t - tikZaman < 330) { clearTimeout(tekTik); tikZaman = 0; if (o.ciftTik) o.ciftTik(); return; }
+      tikZaman = t;
+      tekTik = setTimeout(panelAc, 330);
+    });
+    window.addEventListener('resize', yerlestir);
+    yerlestir(); soluklas();
+    return {
+      goster: function (g) { d.hidden = !g; if (!g) panelKapat(); },
+      yokEt: function () { window.removeEventListener('resize', yerlestir); d.remove(); panel.remove(); arka.remove(); },
+    };
+  }
+
+  return { tur: tur, SIMGE: SIMGE, AD: AD, boyutYaz: boyutYaz, sureYaz: sureYaz, oynatici: oynatici, siyahEkran: siyahEkran, yuzenDugme: yuzenDugme };
 })();
