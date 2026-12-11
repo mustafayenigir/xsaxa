@@ -264,7 +264,11 @@ class MainActivity : AppCompatActivity() {
         js("window.yasamSistemKoyu && window.yasamSistemKoyu($koyu)")
     }
 
-    /** Klasördeki dosyayı sayfaya verir (video ileri-geri sarılabilsin diye parça parça, aynı adresten). */
+    /**
+     * Klasördeki dosyayı sayfaya verir (video ileri-geri sarılabilsin diye parça parça, aynı adresten).
+     * Dikkat: WebView istenen aralığın başına kendisi atlar (InputStream.skip), sonra sonuna kadar okur.
+     * Bu yüzden akış dosyanın başından verilir; biz yalnızca atlamayı hızlı yapar ve aralığın sonunda dururuz.
+     */
     private fun dosyaSun(r: WebResourceRequest): WebResourceResponse? {
         val uri = Uri.parse(r.url.getQueryParameter("u") ?: return null)
         if (uri.scheme != "content") return null
@@ -282,23 +286,43 @@ class MainActivity : AppCompatActivity() {
                 var son = m.groupValues[2].toLongOrNull()
                 if (bas == null) { bas = maxOf(0L, boyut - (son ?: 0L)); son = boyut - 1 }
                 if (son == null || son >= boyut) son = boyut - 1
-                giris.channel.position(bas)
-                val uzun = son - bas + 1
-                b["Content-Range"] = "bytes $bas-$son/$boyut"; b["Content-Length"] = uzun.toString()
-                WebResourceResponse(tur, null, 206, "Partial Content", b, SinirliAkis(giris, uzun, pfd))
+                if (bas > son) {
+                    runCatching { giris.close(); pfd.close() }
+                    b["Content-Range"] = "bytes */$boyut"
+                    return WebResourceResponse(tur, null, 416, "Range Not Satisfiable", b, java.io.ByteArrayInputStream(ByteArray(0)))
+                }
+                b["Content-Range"] = "bytes $bas-$son/$boyut"; b["Content-Length"] = (son - bas + 1).toString()
+                WebResourceResponse(tur, null, 206, "Partial Content", b, DosyaAkisi(giris, son + 1, pfd))
             } else {
                 if (boyut >= 0) b["Content-Length"] = boyut.toString()
-                WebResourceResponse(tur, null, 200, "OK", b, SinirliAkis(giris, if (boyut >= 0) boyut else Long.MAX_VALUE, pfd))
+                WebResourceResponse(tur, null, 200, "OK", b, DosyaAkisi(giris, if (boyut >= 0) boyut else Long.MAX_VALUE, pfd))
             }
         } catch (_: Throwable) { null }
     }
 
-    private class SinirliAkis(private val ic: java.io.InputStream, private var kalan: Long, private val pfd: android.os.ParcelFileDescriptor) : java.io.InputStream() {
-        override fun read(): Int { if (kalan <= 0) return -1; val c = ic.read(); if (c >= 0) kalan--; return c }
+    /** Dosyanın başından okunan akış: skip() okumadan ileri atlar, "son" konumunda (aralığın sonu) biter. */
+    private class DosyaAkisi(private val ic: java.io.FileInputStream, private val son: Long, private val pfd: android.os.ParcelFileDescriptor) : java.io.InputStream() {
+        private var konum = 0L
+        override fun available(): Int = 0     // WebView aralık sınırını bundan hesaplamasın (2 GB üstü dosyalar da çalışsın)
+        override fun skip(n: Long): Long {
+            if (n <= 0 || konum >= son) return 0
+            val yeni = minOf(son, konum + n)
+            ic.channel.position(yeni)
+            val atlanan = yeni - konum
+            konum = yeni
+            return atlanan
+        }
+        override fun read(): Int {
+            if (konum >= son) return -1
+            val c = ic.read()
+            if (c >= 0) konum++
+            return c
+        }
         override fun read(b: ByteArray, off: Int, len: Int): Int {
+            val kalan = son - konum
             if (kalan <= 0) return -1
             val n = ic.read(b, off, minOf(len.toLong(), kalan).toInt())
-            if (n > 0) kalan -= n
+            if (n > 0) konum += n
             return n
         }
         override fun close() { runCatching { ic.close() }; runCatching { pfd.close() } }

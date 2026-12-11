@@ -213,10 +213,42 @@ var Medya = (function () {
     v.addEventListener('ended', function () { bitti = true; oynaGuncelle(); if (o.konum) o.konum(0, v.duration); });
     v.addEventListener('ratechange', function () { if (Math.abs(v.playbackRate - parseFloat(hizDug.textContent.replace(',', '.'))) > 0.001) hizAyarla(v.playbackRate); });
     v.addEventListener('volumechange', sesAyarla);
+    // okuma bir an aksarsa: kaldığı yerden kendiliğinden yeniden dener (2 kez); olmazsa ne olduğunu söyler
+    var sonIyi = 0, oynuyordu = false, deneme = 0, hataNoktasi = 0;
+    v.addEventListener('timeupdate', function () {
+      if (v.currentTime > 0) sonIyi = v.currentTime;
+      if (deneme && v.currentTime > hataNoktasi + 30) deneme = 0;   // bir süre sorunsuz oynadıysa yeniden deneme hakkı
+    });
+    v.addEventListener('playing', function () { hataKutu.hidden = true; });
     v.addEventListener('error', function () {
+      var kod = v.error ? v.error.code : 0;
+      if (deneme < 2 && kod !== 4) {
+        deneme++; hataNoktasi = sonIyi;
+        oynuyordu = oynuyordu || !v.paused;
+        var t = sonIyi, hiz = v.playbackRate;
+        rozetGoster('🔄 Yeniden bağlanıyor…');
+        v.src = o.adres + (/^blob:/.test(o.adres) ? '' : (o.adres.indexOf('?') >= 0 ? '&' : '?') + 'y=' + deneme);
+        v.load();
+        v.addEventListener('loadedmetadata', function geri() {
+          v.removeEventListener('loadedmetadata', geri);
+          if (t) git(t);
+          v.playbackRate = hiz;
+          var r = v.play(); if (r && r.catch) r.catch(function () {});
+        });
+        return;
+      }
       hataKutu.hidden = false;
-      hataKutu.textContent = '⚠️ Bu dosya oynatılamadı. Biçimi desteklenmiyor olabilir (en güvenlisi MP4). Dosyayı telefonun ya da bilgisayarın kendi oynatıcısıyla açabilirsiniz.';
-      if (o.hata) o.hata();
+      hataKutu.textContent = (kod === 4 ? '⚠️ Bu video biçimi burada oynatılamıyor (en güvenlisi MP4).' : kod === 3 ? '⚠️ Videonun bir kısmı çözülemedi.' : '⚠️ Video okunamadı.') +
+        ' (hata ' + kod + ') ';
+      if (o.disAc) {
+        var hb = el('button', 'oyn-hata-dugme', '📂 Kendi oynatıcısında aç'); hb.type = 'button';
+        hb.addEventListener('click', o.disAc);
+        hataKutu.appendChild(hb);
+      }
+      var yb = el('button', 'oyn-hata-dugme', '🔄 Yeniden dene'); yb.type = 'button';
+      yb.addEventListener('click', function () { deneme = 0; hataKutu.hidden = true; v.src = o.adres + (/^blob:/.test(o.adres) ? '' : (o.adres.indexOf('?') >= 0 ? '&' : '?') + 'z=' + Date.now()); v.load(); v.addEventListener('loadedmetadata', function g2() { v.removeEventListener('loadedmetadata', g2); if (sonIyi) git(sonIyi); }); });
+      hataKutu.appendChild(yb);
+      if (o.hata) o.hata(kod);
     });
 
     // fare: videoya tıklayınca oynat/duraklat, çift tıklayınca tam ekran

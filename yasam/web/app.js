@@ -1216,6 +1216,7 @@
     } else if (d.tur === 'video' || d.tur === 'ses') {
       aktifOynatici = Medya.oynatici(sol, {
         adres: d.adres, tur: d.tur, ad: d.ad,
+        disAc: d.ac ? function () { P.dosyaAc(d.ac); } : null,
         baslangic: P.al(medyaKonumAnahtari(d)) || 0,
         hiz: P.al('medya-hiz') || 1,
         hizDegisti: function (h) { P.yaz('medya-hiz', h); },

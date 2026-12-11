@@ -594,3 +594,4 @@ input[type="range"] { width: 100%; accent-color: var(--ana); }
   .medya-sol .oyn-d small { display: none; }
   .medya-sol .oyn-kare, .medya-sol .oyn-zaman { font-size: 1.15rem; }
 }
+.oyn-hata-dugme { display: inline-block; margin: 8px 8px 0 0; border: 0; border-radius: 8px; padding: 7px 10px; background: #fff; color: #B71C1C; font-weight: 700; cursor: pointer; }
