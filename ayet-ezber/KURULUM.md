@@ -1,0 +1,208 @@
+# Ayet Ezber Sitesi: Blogger teması + Google E-Tablo
+
+Bölüm bölüm, ayet ayet ezber sitesi. İçeriği siz E-Tabloya yazarsınız (**1. kademe = Bölüm**, **2. kademe = Ayet**,
+**İçerik**). Katılımcı bir bölüme dokunur, ezberleyeceği ayet aralığını işaretler ve üç çalışmadan birini seçer:
+
+| Çalışma | Ne yapar |
+|---|---|
+| 🧩 **Boşlukları doldurun** | Boşluğa uygun kelimeyi seçin. Cümleyi tamamlamaya çalışın! |
+| 🔀 **Cümle Sıralaması** | Cümleleri doğru sıraya göre düzenleyin. Metnin tamamını ezberlemeye çalışın! |
+| ✍️ **Cümleyi tamamlayın** | Metnin tamamına bakmadan yazarak mükemmel bir şekilde öğrenin! |
+
+**Puan, gün ve liderlik sıralaması yoktur.** Her çalışmanın sonucu katılımcının **🕒 Çalışmalarım** sayfasına ve
+E-Tablodaki **Çalışmalar** sayfasına yazılır. Yönetici, "Boşlukları doldurun"da hangi kelimelerin boşluk olacağını
+sitede harf harf seçer.
+
+Sitenin adı **blogunuzun başlığından** gelir (Blogger ▸ Ayarlar ▸ Temel ▸ Başlık). Ana sayfanın en üstündeki büyük
+başlık ise E-Tablodaki **Ayarlar** sayfasındaki **Üst Başlık** satırından gelir.
+
+| Dosya | Ne işe yarar |
+|---|---|
+| `blogger-tema.xml` | Blogger'a yüklenecek tema. Apps Script adresiniz (`…AKfycbwVil…/exec`) içinde yazılı. |
+| `apps_script/Code.gs` | E-Tablonun sunucu kodu |
+| `E-Tablo-Sablonu.xlsx` | E-Tablonun sayfaları, başlıkları ve örnek satırları (Google E-Tablolar'a yüklenebilir) |
+| `onizleme.html` | Google'a bağlanmadan tarayıcıda deneme (demo). Katılımcı: `ogrenci / 1234`, yönetici: `yonetici / 1234` |
+| `kaynak/`, `araclar/` | Temanın parçaları, derleme ve test dosyaları |
+
+---
+
+## 1. E-Tablo ve Apps Script
+
+1. **E-Tabloyu hazırlayın.** İki yol var:
+   - `E-Tablo-Sablonu.xlsx`'i Google Drive'a yükleyin → sağ tık → **Birlikte aç → Google E-Tablolar**.
+     (Örnek içerik, örnek katılımcı ve yönetici satırlarıyla gelir.)
+   - Ya da kendi E-Tablonuzu kullanın: sayfaları birazdan **Kurulumu yap** düğmesi oluşturur.
+2. E-Tabloda **Uzantılar → Apps Script**. Size verdiğim adres (`…AKfycbwVil…/exec`) **bu E-Tablonun** Apps Script
+   projesine ait olmalı. Başka bir projeye aitse o projeyi açın. Projedeki kodun tamamı bu kodla değişir.
+3. `Code.gs` içindekileri silin, bu klasördeki `apps_script/Code.gs`'nin **tamamını** yapıştırın → **Kaydet** (💾).
+4. **Kurulum düğmesi:** E-Tablo sekmesine dönün ve sayfayı **yenileyin**. Üst menüde (Yardım'ın yanında)
+   **🧠 Ezber** çıkar → **Kurulumu yap (sayfaları oluştur)**. İlk seferde Google izin ister:
+   *Devam → hesabınızı seçin → Gelişmiş → (güvenli değil) sayfasına git → İzin ver*. Sonra bir kez daha
+   **Kurulumu yap** deyin. "✅ Kurulum tamam" penceresi çıkar.
+   - Var olan sayfalara ve içlerindeki yazılara dokunulmaz; yalnızca eksik sayfalar ve başlıklar eklenir.
+     İstediğiniz kadar basabilirsiniz.
+   - Kendi içerik sayfanız varsa (başlığında `1. kademe`, `2. kademe`, `içerik` yazan) o sayfa tanınır ve
+     **İçerik** sayfası olarak kullanılır; yenisi açılmaz.
+   - **🧠 Ezber → İçeriği denetle** bölümleri, ayet sayılarını ve E-Tablodaki sorunları gösterir.
+   - Menü çıkmıyorsa betik E-Tabloya bağlı değildir (ayrı bir Apps Script projesidir). O zaman `Code.gs`'nin
+     başındaki `E_TABLO_KIMLIGI` satırına E-Tablonun adresindeki `/d/` ile `/edit` arasındaki kimliği yazın;
+     Apps Script'te üstteki işlev listesinden `kurulum`'u seçip **Çalıştır**'a basın.
+5. **Dağıtın:** Apps Script'te **Dağıt → Dağıtımları yönet → kalem (Düzenle) → Sürüm: Yeni sürüm → Dağıt.**
+   Ayarlar: *Şu kullanıcı olarak yürüt: Ben*, *Erişimi olan: Herkes*. Adres (…/exec) aynı kalır.
+   **Kodu her değiştirdiğinizde bu adımı yeniden yapın**; yapmazsanız site eski kodla çalışır.
+   - Hiç dağıtım yoksa: **Dağıt → Yeni dağıtım → Tür: Web uygulaması** → aynı ayarlar → Dağıt.
+     Çıkan adres farklıysa `blogger-tema.xml` içindeki `API_URL:` satırına yeni adresi yazın.
+6. Adresi tarayıcıda açın: `{"ok":true,"servis":"ayet-ezber",…}` görmelisiniz.
+7. **Yöneticiler** sayfasına kendinizi yazın (A: kullanıcı adı, B: şifre). Şablondaki `BURAYI-DEGISTIRIN`
+   şifresini mutlaka değiştirin.
+8. **Ayarlar** sayfasında **Üst Başlık** (ve isterseniz **Alt Başlık**) satırının B sütununu doldurun.
+9. **İçerik** sayfasına içeriğinizi yazın (şablondaki örnek satırları silebilirsiniz).
+
+### Sayfalar (1. satır başlıktır, bilgiler 2. satırdan başlar)
+
+| Sayfa | Sütunlar | Kim doldurur |
+|---|---|---|
+| **Ayarlar** | A: Ayar · B: Değer · C: Açıklama. Satırlar: **Üst Başlık**, **Alt Başlık** | Siz (yalnız B sütunu) |
+| **İçerik** | A: **Bölüm** (1. kademe) · B: **Ayet** (2. kademe) · C: **İçerik** · D: Boşluklar · E: Konumlar | A–C siz, D–E site |
+| **Kullanıcılar** | A: Kullanıcı adı · B: Şifre · C: Ad Soyad · D: Durum · E: Kayıt tarihi | Katılımcı kendisi (Hesap Oluştur) ya da siz |
+| **Yöneticiler** | A: Yönetici kullanıcı adı · B: Şifre · C: Ad Soyad | **Yalnızca siz** |
+| **Çalışmalar** | Tarih · Kullanıcı · Ad · Bölüm · Ayetler · Çalışma · Doğru · Toplam · Başarı % · Süre (sn) · Ayrıntı | Site |
+| **İlerleme** | Kullanıcı · Ad · Çalışma sayısı · Çalışılan ayet · Ezberlenen ayet (%90+) · Son çalışma · (G ve sonrası otomatik) | Site |
+
+### İçerik sayfası
+
+| A: Bölüm (1. kademe) | B: Ayet (2. kademe) | C: İçerik |
+|---|---|---|
+| 1 | 1 | Rahmân ve Rahîm olan Allah'ın adıyla. |
+| 1 | 2 | Hamd, âlemlerin Rabbi Allah'a mahsustur. |
+| … | … | … |
+| 1 | 7 | Kendilerine nimet verdiğin kimselerin yolunu; … |
+| 2 | 1 | Elif Lâm Mîm. |
+| 2 | 2 | O kitap (Kur'an); onda asla şüphe yoktur. … |
+
+- **Bölüm (A):** `1`, `2`, `3`… (sitede "1. Bölüm" yazar) ya da bir ad (`Fatiha`, `Bakara`). Aynı bölümün alt alta
+  satırlarında boş bırakabilirsiniz: üstteki geçerlidir. Bölümler sitede E-Tablodaki sırayla görünür.
+- **Ayet (B):** `1`, `2`, `3`… Boşsa bir önceki ayetin bir fazlası sayılır. Aynı bölümde aynı ayet iki kez yazılırsa
+  ikincisi atlanır ve yönetici panelinde uyarı çıkar.
+- **İçerik (C):** o ayetin metni. Arapça da yazabilirsiniz (sağdan sola doğru görünür). C'si boş satırlar görünmez.
+- **Boşluklar (D) ve Konumlar (E):** yönetici sitede boşluk seçince site yazar. D'ye elle de yazabilirsiniz
+  (`Hamd | Rabbi`): site kelimeleri metinde kendisi bulur. Boş bırakılan ayetlerde site boşlukları kendisi seçer
+  (en az 3 harfli kelimelerin yaklaşık dörtte biri, her çalışmada farklı).
+- Bir ayetin **metnini değiştirirseniz** o ayetin boşluklarını sitede yeniden seçin (eski konumlar yeni metne uymayabilir;
+  site bulamadığı boşluk için uyarı gösterir).
+
+---
+
+## 2. Blogger
+
+1. blogger.com → blogunuz → **Tema** → *Özelleştir* yanındaki **▾** → **Yedekle** (eski temanızı indirin).
+2. Yine **▾ → HTML'yi düzenle** → içindekilerin hepsini silin → `blogger-tema.xml`'in tamamını yapıştırın → **Kaydet** (💾).
+   (Ya da **▾ → Geri yükle** ile dosyayı doğrudan seçin.)
+3. **Ayarlar → Temel → Başlık**: sitenin adı buradan gelir.
+4. Blogunuzu açın: giriş ekranı gelir. Telefonda farklı görünürse **Tema → ▾ → Mobil ayarlar → Masaüstü**.
+
+> Kaydederken Blogger bir hata gösterirse mesajın tam metnini bana iletin.
+
+Temanın başındaki ayarlar (`blogger-tema.xml` içinde, `AYAR` bölümü):
+- `API_URL`: Apps Script adresi (hazır yazılı).
+- `SITE_ADI`: boşsa blog başlığı kullanılır.
+- `SLOGAN`: giriş ekranındaki kısa yazı.
+- `CELDIRICI_SAYISI`: "Boşlukları doldurun"da doğru kelimelere eklenen yanıltıcı kelime sayısı (varsayılan 2; 0 = yok).
+
+---
+
+## 3. Kullanım
+
+### Katılımcı
+1. **Hesap oluşturun** (giriş ekranında, Katılımcı sekmesinin altında) ya da size verilen hesapla giriş yapın.
+2. Ana sayfada en üstte **Üst Başlık**, altında **📖 Bölümler** kartları vardır. Her kartta ayet sayısı, kaç ayetin
+   ezberlendiği ve ayet ayet renkli noktalar görünür. Daha önce çalıştıysa en üstte **Kaldığınız yerden devam edin**
+   kartı çıkar.
+3. Bir bölüme dokunun. Ayet numaraları kutucuk olarak sıralanır:
+   - **Önce ilk ayete, sonra son ayete dokunun**: aradaki ayetler seçilir (ör. 2'ye sonra 5'e → 2–5. ayetler).
+     Ters sırada dokunmak da olur. **Tümü** bütün bölümü, **Temizle** seçimi siler. Son seçim hatırlanır.
+   - Kutucuk renkleri: gri = çalışılmadı, mavi nokta = çalışıldı, yeşil nokta = ezberlendi (son çalışmada %90 ve üstü).
+   - Altta seçilen ayetlerin metni görünür; **🙈 Metni gizle** ile kapatıp kendinizi deneyebilirsiniz.
+4. Çalışma türünü seçin:
+   - **🧩 Boşlukları doldurun:** metindeki boşluklar sırayla seçilir; alttaki kutudan doğru kelimeye dokunun.
+     Yanlışta kelime sallanır. İki yanlıştan sonra **💡 Göster** öne çıkar. Başka bir boşluğa dokunarak sırayı
+     değiştirebilirsiniz. İlk denemede doğru bilinen boşluklar "doğru" sayılır.
+   - **🔀 Cümle Sıralaması:** seçilen ayetler cümlelere bölünür ve karışık kartlar olarak gelir; ilk cümleden başlayarak
+     sıradakine dokunun. Ayetler kısaysa virgüllerden ya da kelime gruplarından bölünür. **💡 Sıradakini göster**
+     ipucudur.
+   - **✍️ Cümleyi tamamlayın:** her ayeti bakmadan yazın, **✅ Kontrol et** (Ctrl+Enter) deyin. Doğru kelimeler yeşil,
+     eksik/yanlışlar kırmızı, fazladan yazılanlar soluk görünür. Büyük/küçük harf, noktalama ve şapkalı harfler
+     (â, î, û) önemsenmez. **🔤 İlk harfler** ipucu verir.
+5. Sonuç ekranında başarı yüzdesi, ayet ayet sonuçlar ve **Tekrar bakın** kelimeleri görünür. Sonuç
+   **Çalışmalarım**'a kaydedilir. Buradan **🔁 Tekrar dene**, diğer çalışma türlerine ya da **↔ Aralığı değiştir**'e geçilir.
+6. **🕒 Çalışmalarım:** çalışılan ayet, ezberlenen ayet ve çalışma sayısı; altında gün gün geçmiş çalışmalar.
+   Bir çalışmaya dokununca aynı aralık aynı türle yeniden açılır.
+
+Üst çubuktaki **Aa** yazı tipi, boyutu ve harf aralığını; **🌙** gece/gündüz modunu değiştirir (cihazda hatırlanır).
+
+### Yönetici
+Giriş ekranında **🛡️ Yönetici** sekmesi → Yöneticiler sayfasındaki kullanıcı adı ve şifre.
+- **✏️ Boşluklar:** İçerik sayfasındaki bütün bölümler ve ayetler listelenir. Her ayetin yanında kaç boşluk seçildiği
+  ya da **otomatik** yazar. Bir ayete dokunun:
+  - **Kelimenin tamamı:** kelimeye tıklayın / dokunun.
+  - **Kelimenin bir kısmı ya da birkaç kelime (harf harf):** bilgisayarda fareyle harflerin üzerinden sürükleyin;
+    telefonda harfe **basılı tutun**, parmağınızı kaydırarak seçin, bırakın. Parmağı hemen kaydırırsanız sayfa kayar.
+  - **İnce ayar:** işaretli yere dokunun → **Başı ◀ ▶**, **Sonu ◀ ▶** ile harf harf daraltıp genişletin
+    (ör. `Rahmân'dır` → `Rahmân`), **🗑️ Kaldır**, **✓ Tamam**. **🧽 Temizle** hepsini kaldırır (ayet "otomatik" olur).
+  - **💾 Kaydet** ya da **Kaydet ve sonraki ayet →**: E-Tablodaki D ve E sütunlarına yazılır; katılımcılar hemen görür.
+  - E-Tabloda içeriği değiştirdiyseniz **🔄 E-Tablodan yenile** deyin.
+- **📖 Bölümler:** siteyi katılımcı gibi deneyebilirsiniz. Yönetici denemeleri **kaydedilmez**.
+- **👥 Katılımcılar:** her katılımcının çalışma sayısı, çalışılan ve ezberlenen ayet sayısı, son çalışması; altında
+  herkesin son çalışmaları.
+
+### Hesaplar
+- Katılımcı **Hesap oluşturun**'a dokunur: ad soyad, kullanıcı adı, şifre ve şifre tekrarı. Hesap açılınca hemen girer.
+- Bilgiler **Kullanıcılar** sayfasına yeni satır olarak yazılır (şifre açık yazılır). **Şifresini unutan olursa**
+  B sütunundan bakıp söyleyebilir ya da değiştirebilirsiniz.
+- Kurallar: kullanıcı adı 3–30 karakter, boşluksuz (harf, rakam, `.` `_` `-`); büyük/küçük harf ve Türkçe karakter
+  farkı yok sayılır (`Ayşe` = `ayse`); alınmış ad ikinci kez alınamaz. Şifre en az 4 karakter.
+- **Yöneticiler siteden hesap açamaz.** Hesap Oluştur yalnızca katılımcı hesabı açar; Yöneticiler sayfasındaki adları
+  ve `admin`, `yonetici` gibi adları alamaz. Birini yönetici yapmak için **Yöneticiler** sayfasına siz yazarsınız.
+- Bir hesabı kapatmak için D sütununa `Pasif` yazın.
+- Başında 0 olan şifreleri (`0123`) hücreye `'0123` diye yazın, yoksa E-Tablo sıfırı siler.
+
+---
+
+## 4. Ayarlar (`Code.gs`'nin başında)
+
+| Ayar | Varsayılan | Ne yapar |
+|---|---|---|
+| `KAYIT_ACIK` | `true` | `false` → Hesap Oluştur kapanır, hesapları yalnız siz eklersiniz |
+| `YENI_HESAP_ONAYLI` | `true` | `false` → yeni hesaplar `Onay Bekliyor` yazılır; D sütununu `Aktif` yapınca girebilirler |
+| `SIFRE_EN_AZ` | `4` | Yeni hesaplarda en kısa şifre |
+| `KAYIT_SAATLIK_SINIR` | `60` | Bir saatte en fazla kaç hesap açılabilir (kötüye kullanıma karşı) |
+| `EZBER_ESIGI` | `90` | Bir ayet son çalışmada bu yüzdeye ulaşınca "ezberlendi" sayılır |
+| `OTURUM_GUN` | `30` | Giriş kaç gün hatırlanır |
+| `HATALI_GIRIS_SINIRI` / `HATALI_GIRIS_SURESI_DK` | `8` / `15` | Bu kadar hatalı denemeden sonra giriş bu kadar dakika kapanır |
+
+Değiştirdikten sonra **Dağıt → Dağıtımları yönet → Düzenle → Yeni sürüm → Dağıt** yapmayı unutmayın.
+
+---
+
+## 5. Güvenlik notları
+
+- E-Tabloyu kimseyle paylaşmayın: şifreler açık yazılıdır (unutan olursa bakabilmeniz için).
+- Site E-Tabloya yalnızca Apps Script üzerinden erişir; katılımcılar E-Tabloyu göremez.
+- Girişler imzalı bir anahtarla (token) korunur; yönetici işlemleri (boşluk kaydetme, katılımcı listesi) yalnızca
+  yönetici girişiyle çalışır. Hatalı giriş denemeleri sınırlanır.
+- Sitenin E-Tabloya yazdığı metinler formül olarak çalışmaz (hepsi düz metin olarak saklanır).
+
+---
+
+## 6. Deneme ve testler (isteğe bağlı)
+
+- `onizleme.html`'i tarayıcıda açın: Google'a bağlanmadan bütün site çalışır (veriler yalnızca o tarayıcıda tutulur).
+- Geliştirici için:
+
+```bash
+node ayet-ezber/araclar/test-sunucu.js
+```
+
+```bash
+node ayet-ezber/araclar/derle.js && node ayet-ezber/araclar/test-arayuz.js
+```
