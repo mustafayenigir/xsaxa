@@ -6,7 +6,7 @@ Bölüm bölüm, ayet ayet ezber sitesi. İçeriği siz E-Tabloya yazarsınız (
 | Çalışma | Ne yapar |
 |---|---|
 | 🧩 **Boşlukları doldurun** | Boşluğa uygun kelimeyi seçin. Cümleyi tamamlamaya çalışın! |
-| 🔀 **Cümle Sıralaması** | Cümleleri doğru sıraya göre düzenleyin. Metnin tamamını ezberlemeye çalışın! |
+| 🔀 **Kelime Sıralaması** | Kelimeleri doğru sıraya göre düzenleyin. Metnin tamamını ezberlemeye çalışın! |
 | ✍️ **Cümleyi tamamlayın** | Metnin tamamına bakmadan yazarak mükemmel bir şekilde öğrenin! |
 
 **Puan, gün ve liderlik sıralaması yoktur.** Her çalışmanın sonucu katılımcının **🕒 Çalışmalarım** sayfasına ve
@@ -90,8 +90,8 @@ başlık ise E-Tablodaki **Ayarlar** sayfasındaki **Üst Başlık** satırında
   > kutsalların<br>Ve yeryüzünde
 
   Bu, bütün ekranlarda geçerlidir: seçilen ayetlerin metni, "Boşlukları doldurun", "Cümleyi tamamlayın" (sonuçtaki
-  karşılaştırma ve ilk harf ipucu da satır satır görünür). **Cümle Sıralaması**'nda her satır ayrı bir kart olur
-  (satır, cümle sonu gibi sayılır). Katılımcı yazarken `/` ya da Enter kullanmak zorunda değildir; puanlamada önemsizdir.
+  karşılaştırma ve ilk harf ipucu da satır satır görünür). **Kelime Sıralaması**'nda dizilen ayet de satır satır
+  görünür. Katılımcı yazarken `/` ya da Enter kullanmak zorunda değildir; puanlamada önemsizdir.
   Yönetici boşluk seçerken `/` soluk görünür ve satır orada biter. E-Tablo hücresinde Alt+Enter ile alt satıra
   geçmeniz de aynı işi görür.
 - **Boşluklar (D) ve Konumlar (E):** yönetici sitede boşluk seçince site yazar. D'ye elle de yazabilirsiniz
@@ -136,9 +136,11 @@ Temanın başındaki ayarlar (`blogger-tema.xml` içinde, `AYAR` bölümü):
    - **🧩 Boşlukları doldurun:** metindeki boşluklar sırayla seçilir; alttaki kutudan doğru kelimeye dokunun.
      Yanlışta kelime sallanır. İki yanlıştan sonra **💡 Göster** öne çıkar. Başka bir boşluğa dokunarak sırayı
      değiştirebilirsiniz. İlk denemede doğru bilinen boşluklar "doğru" sayılır.
-   - **🔀 Cümle Sıralaması:** seçilen ayetler cümlelere bölünür ve karışık kartlar olarak gelir; ilk cümleden başlayarak
-     sıradakine dokunun. Ayetler kısaysa virgüllerden ya da kelime gruplarından bölünür. **💡 Sıradakini göster**
-     ipucudur.
+   - **🔀 Kelime Sıralaması:** seçilen ayetler sırayla gelir; her ayetin kelimeleri karışık olarak alttaki kutuda
+     durur. Ayetin ilk kelimesinden başlayarak sıradaki kelimeye dokunun; kelime yukarıda ayetin yerine dizilir.
+     Yanlış kelime sallanır; iki yanlıştan sonra **💡 Sıradakini göster** öne çıkar. Ayet tamamlanınca bir sonraki ayete
+     geçilir. Aynı kelime ayette iki kez geçiyorsa hangisine dokunulduğu önemsizdir. Çok uzun ayetler (18 kelimeden
+     fazla) satır, cümle ya da virgül sonlarından parçalara bölünür. İlk denemede doğru seçilen kelimeler "doğru" sayılır.
    - **✍️ Cümleyi tamamlayın:** her ayeti bakmadan yazın, **✅ Kontrol et** (Ctrl+Enter) deyin. Doğru kelimeler yeşil,
      eksik/yanlışlar kırmızı, fazladan yazılanlar soluk görünür. Büyük/küçük harf, noktalama ve şapkalı harfler
      (â, î, û) önemsenmez. **🔤 İlk harfler** ipucu verir.

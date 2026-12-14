@@ -35,7 +35,7 @@
  */
 
 // ======================= AYARLAR (isterseniz değiştirin) =======================
-const SURUM = '1.0.0';
+const SURUM = '1.1.0';
 
 // Betik E-Tablonun içinden (Uzantılar ▸ Apps Script) açıldıysa boş bırakın.
 // Ayrı bir betikse E-Tablonun adresindeki /d/ ile /edit arasındaki kimliği yazın.
@@ -97,7 +97,7 @@ const AYAR_SATIRLARI = [
   ['Alt Başlık', '', 'Üst başlığın altında küçük yazı (isteğe bağlı).']
 ];
 
-const CALISMA_ADI = { bosluk: 'Boşlukları doldurun', siralama: 'Cümle sıralaması', tamamlama: 'Cümleyi tamamlayın' };
+const CALISMA_ADI = { bosluk: 'Boşlukları doldurun', siralama: 'Kelime sıralaması', tamamlama: 'Cümleyi tamamlayın' };
 const ILERLEME_SUTUN = 7;         // G: ilerleme JSON'u buradan başlar
 const ILERLEME_PARCA = 45000;     // bir hücreye en çok bu kadar karakter (E-Tablo sınırı 50.000)
 const ILERLEME_EN_COK_SUTUN = 20; // G..Z

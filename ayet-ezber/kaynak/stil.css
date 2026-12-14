@@ -809,6 +809,19 @@ a.aye-calisma-karti:hover { transform: translateY(-2px); box-shadow: var(--golge
 .aye-sira-kartlari { display: grid; gap: 10px; }
 .aye-sira-kart { text-align: start; font-weight: 600; line-height: 1.6; padding: 12px 16px; }
 
+/* kelime sıralaması */
+.aye-havuz.aye-havuz-statik { position: static; }
+.aye-dizilen-metin .aye-ayet { padding: 8px 10px; border-radius: 14px; }
+.aye-dizilen-metin .aye-ayet.etkin { background: var(--yuzey2); }
+.aye-dizilen-metin .aye-ayet + .aye-ayet { margin-top: 6px; }
+.aye-dizilen-kelime { border-radius: 6px; padding: 1px 4px; animation: ezb-belir .2s ease-out; }
+.aye-dizilen-kelime.dogru { background: var(--basari-acik); }
+.aye-dizilen-kelime.duzeltildi { background: var(--uyari-acik); }
+.aye-dizilen-kelime.ipucu { background: var(--hata-acik); }
+.aye-imlec { display: inline-block; width: 2px; height: 1.15em; vertical-align: -.2em; margin-inline-start: 2px; background: var(--ana); animation: aye-imlec 1s steps(1) infinite; }
+@keyframes aye-imlec { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .aye-imlec { animation: none; } }
+
 /* ezberden yazma */
 .aye-tamamla-kart { display: grid; gap: 12px; }
 .aye-tamamla-ust { display: flex; align-items: center; gap: 10px; }

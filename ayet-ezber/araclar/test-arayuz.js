@@ -175,39 +175,36 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   }
   await foto('05-bosluk-sonuc');
 
-  // ---------------------------------------------------------------- 2) sıralama
-  adim('cümle sıralaması: yanlış kart sallanır, ipucu, doğru sırayla tamamla');
-  await s.click('.aye-sonuc-dugmeler a:has-text("Cümle Sıralaması")');
-  await s.waitForSelector('.aye-sira-kart');
-  const tumMetin = "Hamd, âlemlerin Rabbi Allah'a mahsustur. O, Rahmân'dır ve Rahîm'dir.".split(/\s+/);
-  const birimSay = await s.locator('.aye-sira-kart').count();
-  assert.ok(birimSay >= 3, 'iki kısa ayet en az 3 parçaya bölünür: ' + birimSay);
-  let konum = 0;
-  const siradaki = async () => {
-    const yazilar = await s.locator('.aye-sira-kart').allTextContents();
-    return yazilar.find(y => { const w = y.trim().split(/\s+/); return w.every((x, i) => x === tumMetin[konum + i]); });
-  };
-  // önce yanlış bir kart
-  const dogruIlk = await siradaki();
-  const yanlisKart = (await s.locator('.aye-sira-kart').allTextContents()).find(y => y !== dogruIlk);
-  await s.locator('.aye-sira-kart', { hasText: yanlisKart }).first().click();
-  assert.ok(await s.locator('.aye-sira-kart.yanlis').count(), 'yanlış kart işaretlenir');
-  assert.strictEqual(await s.locator('.aye-dizilen-oge').count(), 0);
+  // ---------------------------------------------------------------- 2) kelime sıralaması
+  adim('kelime sıralaması: ayet ayet karışık kelimeler, yanlış kelime sallanır, ipucu, sonuç kaydı');
+  await s.click('.aye-sonuc-dugmeler a:has-text("Kelime Sıralaması")');
+  await s.waitForSelector('.aye-havuz .aye-kelime');
+  const AYET2 = "Hamd, âlemlerin Rabbi Allah'a mahsustur.".split(' ');
+  const AYET3 = "O, Rahmân'dır ve Rahîm'dir.".split(' ');
+  const havuzKelimeleri = async () => (await s.locator('.aye-havuz .aye-kelime').allTextContents()).map(x => x.trim());
+  const kelimeTam = y => s.locator('.aye-havuz .aye-kelime').filter({ hasText: new RegExp('^' + y.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }).first();
+  assert.deepStrictEqual((await havuzKelimeleri()).sort(), AYET2.slice().sort(), 'önce yalnızca 2. ayetin kelimeleri karışık gelir');
+  assert.ok((await s.textContent('.aye-havuz-baslik')).includes('2. ayet'));
+  assert.ok((await s.textContent('.aye-calis-ust')).includes('0 / 9 kelime'));
+  await kelimeTam('mahsustur.').click();
+  assert.ok(await kelimeTam('mahsustur.').evaluate(e => e.classList.contains('yanlis')), 'yanlış kelime işaretlenir');
+  assert.strictEqual(await s.locator('.aye-dizilen-kelime').count(), 0);
   await s.click('button:has-text("Sıradakini göster")');
-  assert.strictEqual(await s.locator('.aye-dizilen-oge.ipucu').count(), 1);
-  konum += dogruIlk.trim().split(/\s+/).length;
+  assert.deepStrictEqual(await s.locator('.aye-dizilen-kelime.ipucu').allTextContents(), ['Hamd,']);
+  await kelimeTam('âlemlerin').click();
   await foto('06-siralama');
-  while (await s.locator('.aye-sira-kart').count()) {
-    const y = await siradaki();
-    assert.ok(y, 'sıradaki parça bulunur');
-    await s.locator('.aye-sira-kart', { hasText: y }).first().click();
-    konum += y.trim().split(/\s+/).length;
-  }
+  for (const w of AYET2.slice(2)) await kelimeTam(w).click();
+  await s.waitForFunction(() => document.querySelector('.aye-havuz-baslik').textContent.includes('3. ayet'));
+  assert.deepStrictEqual((await havuzKelimeleri()).sort(), AYET3.slice().sort(), 'ayet bitince sıradaki ayetin kelimeleri gelir');
+  assert.strictEqual((await s.locator('.aye-dizilen-metin .aye-ayet').first().locator('.aye-metin').innerText()).trim(), AYET2.join(' '));
+  assert.strictEqual(await s.locator('.aye-dizilen-metin .aye-ayet.etkin[data-a="3"]').count(), 1);
+  for (const w of AYET3) await kelimeTam(w).click();
   await s.waitForSelector('.aye-sonuc');
-  assert.strictEqual(konum, tumMetin.length);
-  assert.ok((await s.textContent('.aye-sonuc')).includes((birimSay - 1) + ' / ' + birimSay + ' doğru'));
+  assert.ok((await s.textContent('.aye-sonuc')).includes('8 / 9 doğru'), await s.textContent('.aye-sonuc'));
+  assert.deepStrictEqual((await s.locator('.aye-ayet-sonuc').allTextContents()).map(x => x.replace(/\s+/g, ' ').trim()), ['2 %80', '3 %100']);
+  assert.ok((await s.textContent('.aye-zorlanilan')).includes('Hamd,'));
   await s.waitForSelector('.aye-kayit-durumu.tamam');
-  assert.strictEqual((await sonSatir('Çalışmalar'))[5], 'Cümle sıralaması');
+  assert.deepStrictEqual((await sonSatir('Çalışmalar')).slice(5, 9), ['Kelime sıralaması', 8, 9, 89]);
 
   // ---------------------------------------------------------------- 3) tamamlama
   adim('cümleyi tamamlayın: noktalama/şapka önemsiz, eksik kelime, ilk harfler ipucu');
@@ -278,7 +275,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await s.waitForSelector('.aye-bosluk');
   assert.ok(await s.locator('.aye-bosluk').count() >= 1);
   await s.click('a.ezb-geri');
-  adim('çok kısa metin: tek parça olursa sıralama kapalı değil, en az 3 parçaya bölünür');
+  adim('kısa ayet (3 kelime): kelime sıralaması açık');
   await ayetDugme(4).click();
   await ayetDugme(4).click();
   assert.strictEqual(await s.locator('[data-calisma=siralama].kapali').count(), 0);
@@ -383,7 +380,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   assert.strictEqual(await s.locator('.ezb-isaret-alani .aye-satir-basi:visible').count(), 0, 'satır başındaki boşluk gizli');
   await cikis(s);
 
-  adim('"/" alt satıra geçer: önizleme, boşluk, sıralama (her satır ayrı kart), tamamlama');
+  adim('"/" alt satıra geçer: önizleme, boşluk, kelime sıralaması, tamamlama');
   await girisYap(s, 'ogrenci', '1234');
   await s.goto(SAYFA + '#/bolum/2');
   await s.waitForSelector('.aye-ayet-dugme');
@@ -400,9 +397,16 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   assert.ok(!(await s.textContent('.aye-metin-kutusu .aye-metin')).includes('/'));
   assert.ok((await s.locator('.aye-havuz .aye-kelime').allTextContents()).every(k => !k.includes('/')));
   await s.goto(SAYFA + '#/calis/2/3/siralama');
-  await s.waitForSelector('.aye-sira-kart');
-  assert.deepStrictEqual((await s.locator('.aye-sira-kart').allTextContents()).map(x => x.trim()).sort(),
-    ['Onlar gayba inanırlar,', 'kendilerine verdiğimiz rızıktan da Allah yolunda harcarlar.', 'namazı dosdoğru kılarlar,'].sort());
+  await s.waitForSelector('.aye-havuz .aye-kelime');
+  {
+    const sirali = SATIRLI.split(' ').filter(w => w !== '/');
+    assert.deepStrictEqual((await havuzKelimeleri()).sort(), sirali.slice().sort(), '"/" kelime olarak gelmez');
+    for (const w of sirali.slice(0, -1)) await kelimeTam(w).click();
+    assert.strictEqual(await brSay('.aye-dizilen-metin .aye-metin'), 2, 'dizilen ayet satır satır');
+    await foto('15-satir-siralama');
+    await kelimeTam(sirali[sirali.length - 1]).click();
+    await s.waitForSelector('.aye-sonuc:has-text("13 / 13 doğru")');
+  }
   await s.goto(SAYFA + '#/calis/2/3/tamamlama');
   await s.waitForSelector('.aye-yazi-kutu');
   assert.ok((await s.textContent('.aye-tamamla-ust')).includes('13 kelime'), '"/" kelime sayılmaz');
@@ -414,7 +418,23 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await s.waitForSelector('.aye-karsilastirma');
   assert.ok((await s.textContent('.aye-tamamla-yuzde')).includes('%100 · 13 / 13'), await s.textContent('.aye-tamamla-yuzde'));
   assert.strictEqual(await brSay('.aye-karsilastirma'), 2, 'karşılaştırma da satır satır');
-  await foto('15-satir-tamamlama');
+  await foto('15b-satir-tamamlama');
+
+  adim('kelime sıralaması: 18 kelimeden uzun ayet cümle sonundan parçalara bölünür');
+  await s.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v1'));
+    d.sayfalar.find(x => x.ad === 'İçerik').veri.push([3, 1, "O kitap (Kur'an); onda asla şüphe yoktur. O, müttakiler (sakınanlar) için bir yol göstericidir. " +
+      'Onlar gayba inanırlar, namazı dosdoğru kılarlar, kendilerine verdiğimiz rızıktan da Allah yolunda harcarlar.', '', '']);
+    localStorage.setItem('aye_demo_depo_v1', JSON.stringify(d));
+  });
+  await s.goto(SAYFA + '#/');
+  await s.reload();
+  await s.waitForSelector('.aye-bolum-karti[data-bolum="3"]');
+  await s.goto(SAYFA + '#/calis/3/1/siralama');
+  await s.waitForSelector('.aye-havuz .aye-kelime');
+  assert.ok((await s.textContent('.aye-havuz-baslik')).includes('1. ayet (1/2)'));
+  assert.strictEqual((await havuzKelimeleri()).length, 14, 'ilk parça ilk cümle sonunda biter');
+  assert.ok((await s.textContent('.aye-calis-ust')).includes('0 / 27 kelime'));
   await cikis(s);
 
   // ---------------------------------------------------------------- telefon

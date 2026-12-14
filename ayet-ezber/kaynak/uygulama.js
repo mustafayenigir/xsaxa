@@ -16,7 +16,7 @@
 
   const CALISMALAR = {
     bosluk: { ad: 'Boşlukları doldurun', ikon: '🧩', aciklama: 'Boşluğa uygun kelimeyi seçin. Cümleyi tamamlamaya çalışın!' },
-    siralama: { ad: 'Cümle Sıralaması', ikon: '🔀', aciklama: 'Cümleleri doğru sıraya göre düzenleyin. Metnin tamamını ezberlemeye çalışın!' },
+    siralama: { ad: 'Kelime Sıralaması', ikon: '🔀', aciklama: 'Kelimeleri doğru sıraya göre düzenleyin. Metnin tamamını ezberlemeye çalışın!', eskiAdlar: ['Cümle Sıralaması'] },
     tamamlama: { ad: 'Cümleyi tamamlayın', ikon: '✍️', aciklama: 'Metnin tamamına bakmadan yazarak mükemmel bir şekilde öğrenin!' }
   };
 
@@ -790,7 +790,7 @@
       Object.keys(CALISMALAR).forEach(function (k) {
         const c = CALISMALAR[k];
         let engel = !x ? 'Önce ayet seçin' : '';
-        if (!engel && k === 'siralama' && siraBirimleri(ayetler).length < 2) engel = 'Sıralamak için en az iki kelime gerekir';
+        if (!engel && k === 'siralama' && siraKelimeSayisi(ayetler) < 2) engel = 'Sıralamak için en az iki kelime gerekir';
         const kart = h(engel ? 'div' : 'a', {
           class: 'ezb-kart aye-calisma-karti' + (engel ? ' kapali' : ''), 'data-calisma': k,
           href: engel ? null : '#/' + yol('calis', b.anahtar, aralikYolu(b, x.bas, x.son), k), 'aria-disabled': engel ? 'true' : null
@@ -1024,89 +1024,128 @@
     setTimeout(function () { const x = bosluklar[etkin]; if (x) gorunurYap(ayetler[x.ai].el, false); }, 60);
   }
 
-  // ---------- 2) Cümle sıralaması
+  // ---------- 2) Kelime sıralaması
   const CUMLE_SONU = /[.!?؟۔…]["'’”»)\]]*$/;
   const ARA_SONU = /[,;:،؛]["'’”»)\]]*$/;
-  function parcala(sozcukler, son) {
-    const out = [];
-    let cur = [];
-    sozcukler.forEach(function (w) { cur.push(w); if (son.test(w)) { out.push(cur); cur = []; } });
-    if (cur.length) out.push(cur);
-    // "(Allah'ım!)" gibi 1–2 kelimelik parçalar tek başına kart olmasın: komşusuna eklenir.
-    for (let i = 0; i < out.length && out.length > 1; i++) {
-      if (out[i].length >= 3) continue;
-      if (i + 1 < out.length) { out[i + 1] = out[i].concat(out[i + 1]); out.splice(i, 1); i--; }
-      else { out[i - 1] = out[i - 1].concat(out[i]); out.splice(i, 1); }
-    }
-    return out;
+  const ADIM_EN_FAZLA = 18; // bir seferde dizilecek en fazla kelime; uzun ayetler satır/cümle/virgül sonlarından bölünür
+
+  /** Ayetin kelimeleri: { w, sade, satirSonu }. Yalnız işaretten oluşan parçalar ("—" gibi) komşu kelimeye eklenir. */
+  function siraKelimeleri(metin) {
+    const k = [];
+    let onEk = '';
+    satirlar(metin).forEach(function (satir, si, tum) {
+      kelimeler(satir).forEach(function (w) {
+        const sd = kelimeSade(w);
+        if (!sd) {
+          if (k.length && !k[k.length - 1].satirSonu) k[k.length - 1].w += ' ' + w; else onEk += w + ' ';
+          return;
+        }
+        k.push({ w: onEk + w, sade: sd, satirSonu: false });
+        onEk = '';
+      });
+      if (k.length && si < tum.length - 1) k[k.length - 1].satirSonu = true;
+    });
+    if (onEk && k.length) k[k.length - 1].w += ' ' + onEk.trim();
+    if (k.length) k[k.length - 1].satirSonu = false;
+    return k;
   }
-  /** Sıralanacak parçalar: cümleler (ayet sınırları her zaman ayırır); az çıkarsa virgüllerden, yine azsa kelime gruplarından bölünür. */
-  function siraBirimleri(ayetler) {
-    let birimler = [];
+  function siraKelimeSayisi(ayetler) {
+    return ayetler.reduce(function (t, a) { return t + siraKelimeleri(a.metin).length; }, 0);
+  }
+  /** Her ayet bir adım; çok uzun ayetler satır/cümle sonlarından (yoksa virgülden) en fazla ~18 kelimelik parçalara bölünür. */
+  function siraAdimlari(ayetler) {
+    const adimlar = [];
     ayetler.forEach(function (a) {
-      satirlar(a.metin).forEach(function (satir) {
-        parcala(kelimeler(satir), CUMLE_SONU).forEach(function (k) { birimler.push({ a: a.no, k: k }); });
+      const k = siraKelimeleri(a.metin);
+      const parcalar = [];
+      let bas = 0;
+      while (bas < k.length) {
+        let son = k.length;
+        if (k.length - bas > ADIM_EN_FAZLA) {
+          const ust = bas + ADIM_EN_FAZLA, enAz = bas + Math.ceil(ADIM_EN_FAZLA / 2);
+          const kesBul = function (f) { for (let i = ust - 1; i >= enAz - 1; i--) if (f(k[i])) return i + 1; return -1; };
+          son = kesBul(function (x) { return x.satirSonu || CUMLE_SONU.test(x.w); });
+          if (son < 0) son = kesBul(function (x) { return ARA_SONU.test(x.w); });
+          if (son < 0) son = ust;
+          if (k.length - son < 4) son = k.length; // sona birkaç kelimelik artık kalmasın
+        }
+        parcalar.push(k.slice(bas, son));
+        bas = son;
+      }
+      parcalar.forEach(function (p, i) {
+        adimlar.push({ a: a.no, kelimeler: p, parca: parcalar.length > 1 ? (i + 1) + '/' + parcalar.length : '' });
       });
     });
-    if (birimler.length < 3) {
-      const yeni = [];
-      birimler.forEach(function (x) {
-        parcala(x.k, { test: function (w) { return CUMLE_SONU.test(w) || ARA_SONU.test(w); } }).forEach(function (k) { yeni.push({ a: x.a, k: k }); });
-      });
-      birimler = yeni;
-    }
-    if (birimler.length < 3) {
-      const kelimeSayisi = birimler.reduce(function (t, x) { return t + x.k.length; }, 0);
-      const boy = Math.max(1, Math.ceil(kelimeSayisi / 5));
-      const yeni = [];
-      birimler.forEach(function (x) { for (let i = 0; i < x.k.length; i += boy) yeni.push({ a: x.a, k: x.k.slice(i, i + boy) }); });
-      birimler = yeni;
-    }
-    return birimler.map(function (x, i) { return { a: x.a, yazi: x.k.join(' '), i: i, sade: kelimeSade(x.k.join(' ')) }; });
+    return adimlar;
   }
 
   function siralamaCalismasi(C) {
-    const birimler = siraBirimleri(C.ayetler);
-    if (birimler.length < 2) { C.govde.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, 'Sıralanacak kadar metin yok.')); return; }
-    birimler.forEach(function (x) { x.hata = 0; x.ipucu = false; x.yerde = false; });
-    let karisik = karistir(birimler);
-    for (let d = 0; d < 5 && karisik.every(function (x, i) { return x === birimler[i]; }); d++) karisik = karistir(birimler);
-    let sira = 0;
+    const adimlar = siraAdimlari(C.ayetler);
+    const toplam = adimlar.reduce(function (t, A) { return t + A.kelimeler.length; }, 0);
+    if (toplam < 2) { C.govde.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, 'Sıralanacak kadar kelime yok.')); return; }
+    adimlar.forEach(function (A) {
+      A.sira = 0;
+      A.kelimeler.forEach(function (x, i) { x.i = i; x.hata = 0; x.ipucu = false; x.yerde = false; });
+      let k = karistir(A.kelimeler);
+      for (let d = 0; d < 5 && A.kelimeler.length > 1 && k.every(function (x, i) { return x === A.kelimeler[i]; }); d++) k = karistir(A.kelimeler);
+      A.karisik = k;
+    });
+    let ai = 0, yerlesen = 0;
 
-    C.govde.appendChild(h('p', { class: 'aye-yonerge' }, '👆 Cümleleri doğru sırayla seçin: ilk cümleden başlayarak sıradakine dokunun.'));
-    const dizilen = h('ol', { class: 'ezb-kart aye-dizilen', 'aria-label': 'Sıralanan cümleler' });
-    const kartlar = h('div', { class: 'aye-sira-kartlari', role: 'group', 'aria-label': 'Karışık cümleler' });
+    C.govde.appendChild(h('p', { class: 'aye-yonerge' }, '👆 Kelimeleri doğru sırayla seçin: ayetin ilk kelimesinden başlayarak sıradaki kelimeye dokunun.'));
+    const dizilen = h('div', { class: 'ezb-kart aye-metin-kutusu aye-dizilen-metin', 'aria-live': 'polite' });
+    const havuzEl = h('div', { class: 'aye-havuz-ic', role: 'group', 'aria-label': 'Karışık kelimeler' });
+    const baslik = h('b', { class: 'aye-havuz-baslik' });
     const ipucuDugme = h('button', { class: 'ezb-dugme kucuk', type: 'button', onclick: goster }, '💡 Sıradakini göster');
+    const havuzKart = h('div', { class: 'ezb-kart aye-havuz aye-havuz-statik' }, h('div', { class: 'aye-havuz-ust' }, baslik, ipucuDugme), havuzEl);
     C.govde.appendChild(dizilen);
-    C.govde.appendChild(h('div', { class: 'aye-havuz-ust' }, h('b', null, 'Karışık cümleler'), ipucuDugme));
-    C.govde.appendChild(kartlar);
+    C.govde.appendChild(havuzKart);
 
     function ciz() {
-      C.ilerle(sira, birimler.length, sira + ' / ' + birimler.length + ' cümle');
+      C.ilerle(yerlesen, toplam, yerlesen + ' / ' + toplam + ' kelime');
       dizilen.textContent = '';
-      if (!sira) dizilen.appendChild(h('li', { class: 'aye-dizilen-bos' }, 'Seçtiğiniz cümleler burada sırayla dizilecek.'));
-      let oncekiAyet = null;
-      birimler.slice(0, sira).forEach(function (x) {
-        dizilen.appendChild(h('li', { class: 'aye-dizilen-oge' + (x.ipucu ? ' ipucu' : x.hata ? ' duzeltildi' : ' dogru') },
-          x.a !== oncekiAyet ? h('span', { class: 'aye-ayet-no' }, x.a) : h('span', { class: 'aye-ayet-no bos', 'aria-hidden': 'true' }),
-          h('span', { dir: 'auto' }, x.yazi)));
-        oncekiAyet = x.a;
+      let oncekiAyet = null, metin = null, kutu = null;
+      adimlar.slice(0, ai + 1).forEach(function (A, j) {
+        if (A.a !== oncekiAyet) {
+          metin = h('div', { class: 'aye-metin', dir: 'auto' });
+          kutu = h('div', { class: 'aye-ayet', 'data-a': A.a }, h('span', { class: 'aye-ayet-no' }, A.a), metin);
+          dizilen.appendChild(kutu);
+          oncekiAyet = A.a;
+        }
+        if (j === ai) kutu.classList.add('etkin');
+        A.kelimeler.slice(0, A.sira).forEach(function (x) {
+          metin.appendChild(h('span', { class: 'aye-dizilen-kelime ' + (x.ipucu ? 'ipucu' : x.hata ? 'duzeltildi' : 'dogru') }, x.w));
+          metin.appendChild(x.satirSonu ? document.createElement('br') : document.createTextNode(' '));
+        });
+        if (j === ai && A.sira < A.kelimeler.length) metin.appendChild(h('span', { class: 'aye-imlec', 'aria-hidden': 'true' }));
       });
-      const odak = document.activeElement && kartlar.contains(document.activeElement);
-      kartlar.textContent = '';
-      karisik.forEach(function (x) {
+      const A = adimlar[ai];
+      baslik.textContent = ayetAdi(A.a) + (A.parca ? ' (' + A.parca + ')' : '') + ' · sıradaki kelimeyi seçin';
+      const odak = document.activeElement && havuzEl.contains(document.activeElement);
+      havuzEl.textContent = '';
+      A.karisik.forEach(function (x) {
         if (x.yerde) return;
-        kartlar.appendChild(h('button', { type: 'button', class: 'aye-sira-kart', dir: 'auto', 'data-i': x.i, onclick: function () { sec(x, this); } }, x.yazi));
+        havuzEl.appendChild(h('button', { type: 'button', class: 'aye-kelime', dir: 'auto', 'data-i': x.i, onclick: function () { sec(x, this); } }, x.w));
       });
-      if (odak) { const d = kartlar.querySelector('.aye-sira-kart'); if (d) d.focus({ preventScroll: true }); }
+      if (odak) { const d = havuzEl.querySelector('.aye-kelime'); if (d) d.focus({ preventScroll: true }); }
+    }
+    /** Dizilen ayet ve kelime kutusu birlikte görünsün. */
+    function gorunurYap(yumusak) {
+      const el = dizilen.querySelector('.aye-ayet.etkin');
+      if (!el || !document.body.contains(el)) return;
+      const r = el.getBoundingClientRect(), hk = havuzKart.getBoundingClientRect();
+      const altMenu = document.querySelector('.ezb-alt-menu');
+      const alt = window.innerHeight - (altMenu && altMenu.offsetParent ? altMenu.getBoundingClientRect().height : 0);
+      if (r.top < 70 || hk.bottom > alt) el.scrollIntoView({ block: 'start', behavior: yumusak ? 'smooth' : 'auto' });
     }
     function sec(x, el) {
-      const beklenen = birimler[sira];
+      const A = adimlar[ai];
+      const beklenen = A.kelimeler[A.sira];
       if (!beklenen) return;
       if (x === beklenen || x.sade === beklenen.sade) {
-        // Aynı yazılı iki parça varsa hangisine dokunulduğu önemsiz
-        if (x !== beklenen) { const t = karisik.indexOf(x), u = karisik.indexOf(beklenen); karisik[t] = beklenen; karisik[u] = x; }
-        yerlestir(beklenen);
+        // Aynı kelime iki kez geçiyorsa hangisine dokunulduğu önemsiz
+        if (x !== beklenen) { const t = A.karisik.indexOf(x), u = A.karisik.indexOf(beklenen); A.karisik[t] = beklenen; A.karisik[u] = x; }
+        yerlestir();
       } else {
         beklenen.hata++;
         el.classList.remove('ezb-salla', 'yanlis');
@@ -1116,33 +1155,43 @@
       }
     }
     function goster() {
-      const beklenen = birimler[sira];
+      const A = adimlar[ai];
+      const beklenen = A.kelimeler[A.sira];
       if (!beklenen) return;
       beklenen.ipucu = true;
-      yerlestir(beklenen);
+      yerlestir();
     }
-    function yerlestir(x) {
+    function yerlestir() {
+      const A = adimlar[ai];
+      A.kelimeler[A.sira].yerde = true;
+      A.sira++;
+      yerlesen++;
       ipucuDugme.classList.remove('vurgu');
-      x.yerde = true;
-      sira++;
       ciz();
-      if (sira >= birimler.length) {
-        const dogruMu = function (y) { return !y.hata && !y.ipucu; };
-        const sonuclar = C.ayetler.map(function (a) {
-          const ait = birimler.filter(function (y) { return y.a === a.no; });
-          return { a: a.no, d: ait.filter(dogruMu).length, t: ait.length };
-        }).filter(function (s) { return s.t; });
-        const zor = birimler.filter(function (y) { return !dogruMu(y); }).map(function (y) { return kisalt(y.yazi, 40); });
-        setTimeout(function () {
-          C.bitir({
-            dogru: birimler.filter(dogruMu).length, toplam: birimler.length, ayetSonuclari: sonuclar,
-            ayrinti: zor.length ? 'Zorlanılan: ' + zor.join(' / ') : 'Hepsi ilk denemede doğru',
-            yanlislar: zor
-          });
-        }, 450);
+      if (A.sira < A.kelimeler.length) return;
+      if (ai < adimlar.length - 1) {
+        setTimeout(function () { ai++; ciz(); gorunurYap(true); }, 400);
+        return;
       }
+      const dogruMu = function (y) { return !y.hata && !y.ipucu; };
+      const sonuclar = C.ayetler.map(function (a) {
+        const ait = [];
+        adimlar.forEach(function (B) { if (B.a === a.no) ait.push.apply(ait, B.kelimeler); });
+        return { a: a.no, d: ait.filter(dogruMu).length, t: ait.length };
+      }).filter(function (x) { return x.t; });
+      const zor = [];
+      adimlar.forEach(function (B) { B.kelimeler.forEach(function (y) { if (!dogruMu(y) && zor.length < 30) zor.push(y.w); }); });
+      const dogru = sonuclar.reduce(function (t, x) { return t + x.d; }, 0);
+      setTimeout(function () {
+        C.bitir({
+          dogru: dogru, toplam: toplam, ayetSonuclari: sonuclar,
+          ayrinti: zor.length ? 'Zorlanılan: ' + zor.join(', ') : 'Hepsi ilk denemede doğru',
+          yanlislar: zor
+        });
+      }, 450);
     }
     ciz();
+    setTimeout(function () { gorunurYap(false); }, 60);
   }
 
   // ---------- 3) Cümleyi tamamlayın (ezberden yazma)
@@ -1286,7 +1335,7 @@
     const renk = yuzde >= esik() ? 'var(--basari)' : yuzde >= 60 ? 'var(--uyari)' : 'var(--hata)';
     C.govde.textContent = '';
     C.ilerle(1, 1, '✓ Bitti');
-    const digerleri = Object.keys(CALISMALAR).filter(function (k) { return k !== C.tur && (k !== 'siralama' || siraBirimleri(C.ayetler).length >= 2); });
+    const digerleri = Object.keys(CALISMALAR).filter(function (k) { return k !== C.tur && (k !== 'siralama' || siraKelimeSayisi(C.ayetler) >= 2); });
     C.govde.appendChild(h('div', { class: 'ezb-kart aye-sonuc' },
       h('div', { class: 'ezb-halka', style: { '--yuzde': yuzde, '--halka-renk': renk } }, h('b', null, '%' + yuzde)),
       h('h2', { class: 'aye-sonuc-baslik' }, baslik),
@@ -1363,7 +1412,10 @@
     liste.forEach(function (x) {
       const g = String(x.tarih).slice(0, 10);
       if (g !== gun) { gun = g; kutu.appendChild(h('h3', { class: 'aye-gecmis-gun' }, g)); }
-      const tur = Object.keys(CALISMALAR).filter(function (k) { return CALISMALAR[k].ad.toLowerCase() === String(x.calisma).toLowerCase(); })[0];
+      const ad = trKucuk(x.calisma);
+      const tur = Object.keys(CALISMALAR).filter(function (k) {
+        return [CALISMALAR[k].ad].concat(CALISMALAR[k].eskiAdlar || []).some(function (y) { return trKucuk(y) === ad; });
+      })[0];
       const b = bolumler().filter(function (y) { return y.ad === x.bolum || y.anahtar === sade(x.bolum); })[0];
       const ilk = String(x.ayetler).split(/[,–-]/)[0].trim();
       const sonu = String(x.ayetler).split(/[,–-]/).pop().trim();
