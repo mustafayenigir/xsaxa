@@ -85,6 +85,15 @@ başlık ise E-Tablodaki **Ayarlar** sayfasındaki **Üst Başlık** satırında
 - **Ayet (B):** `1`, `2`, `3`… Boşsa bir önceki ayetin bir fazlası sayılır. Aynı bölümde aynı ayet iki kez yazılırsa
   ikincisi atlanır ve yönetici panelinde uyarı çıkar.
 - **İçerik (C):** o ayetin metni. Arapça da yazabilirsiniz (sağdan sola doğru görünür). C'si boş satırlar görünmez.
+- **Alt satıra geçmek için `/`:** içerikte `/` yazdığınız yerde sitede alt satıra geçilir (Enter gibi); `/` işaretinin
+  kendisi görünmez. Örneğin `kutsalların / Ve yeryüzünde` sitede iki satır olur:
+  > kutsalların<br>Ve yeryüzünde
+
+  Bu, bütün ekranlarda geçerlidir: seçilen ayetlerin metni, "Boşlukları doldurun", "Cümleyi tamamlayın" (sonuçtaki
+  karşılaştırma ve ilk harf ipucu da satır satır görünür). **Cümle Sıralaması**'nda her satır ayrı bir kart olur
+  (satır, cümle sonu gibi sayılır). Katılımcı yazarken `/` ya da Enter kullanmak zorunda değildir; puanlamada önemsizdir.
+  Yönetici boşluk seçerken `/` soluk görünür ve satır orada biter. E-Tablo hücresinde Alt+Enter ile alt satıra
+  geçmeniz de aynı işi görür.
 - **Boşluklar (D) ve Konumlar (E):** yönetici sitede boşluk seçince site yazar. D'ye elle de yazabilirsiniz
   (`Hamd | Rabbi`): site kelimeleri metinde kendisi bulur. Boş bırakılan ayetlerde site boşlukları kendisi seçer
   (en az 3 harfli kelimelerin yaklaşık dörtte biri, her çalışmada farklı).

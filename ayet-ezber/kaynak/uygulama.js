@@ -67,7 +67,19 @@
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
     return a;
   }
-  function kelimeler(s) { return String(s || '').split(/\s+/).filter(Boolean); }
+  // İçerikte "/" (ya da hücre içindeki Alt+Enter) alt satıra geçmek demektir; "/" işaretinin kendisi görünmez.
+  const SATIR_RE = /\s*[\/\n]\s*/;
+  function satirlar(s) { return String(s || '').split(SATIR_RE); }
+  function satirsiz(s) { return satirlar(s).filter(Boolean).join(' '); }
+  /** Metni satır satır ekler: her "/" yerine <br>. */
+  function satirliEkle(el, s) {
+    satirlar(s).forEach(function (p, i) {
+      if (i) el.appendChild(document.createElement('br'));
+      if (p) el.appendChild(document.createTextNode(p));
+    });
+    return el;
+  }
+  function kelimeler(s) { return String(s || '').split(/[\s\/]+/).filter(Boolean); }
   function sayi(n) { return Number(n || 0).toLocaleString('tr-TR'); }
   function iki(n) { return String(n).padStart(2, '0'); }
   function sureYaz(sn) {
@@ -794,7 +806,7 @@
       ayetler.forEach(function (a) {
         onizleme.appendChild(h('div', { class: 'aye-ayet' },
           h('span', { class: 'aye-ayet-no' }, a.no),
-          h('div', { class: 'aye-metin', dir: 'auto' }, a.metin)));
+          satirliEkle(h('div', { class: 'aye-metin', dir: 'auto' }), a.metin)));
       });
     }
     guncelle();
@@ -880,7 +892,7 @@
       const metin = h('div', { class: 'aye-metin', dir: 'auto' });
       let bas = 0;
       A.bosluklar.forEach(function (x) {
-        if (x.s > bas) metin.appendChild(document.createTextNode(A.a.metin.slice(bas, x.s)));
+        if (x.s > bas) satirliEkle(metin, A.a.metin.slice(bas, x.s));
         const i = bosluklar.indexOf(x);
         x.el = h('button', {
           type: 'button', class: 'aye-bosluk', 'data-i': i, 'aria-label': (i + 1) + '. boşluk',
@@ -890,7 +902,7 @@
         metin.appendChild(x.el);
         bas = x.e;
       });
-      if (bas < A.a.metin.length) metin.appendChild(document.createTextNode(A.a.metin.slice(bas)));
+      if (bas < A.a.metin.length) satirliEkle(metin, A.a.metin.slice(bas));
       A.el = h('div', { class: 'aye-ayet', 'data-a': A.a.no }, h('span', { class: 'aye-ayet-no' }, A.a.no), metin);
       metinKutusu.appendChild(A.el);
     });
@@ -929,7 +941,7 @@
       const x = bosluklar[etkin];
       bosluklar.forEach(function (y, i) {
         y.el.className = 'aye-bosluk' + (y.dolu ? (y.ipucu ? ' ipucu' : y.hata ? ' duzeltildi' : ' dogru') : '') + (i === etkin && !y.dolu ? ' etkin' : '');
-        y.el.textContent = y.dolu ? y.cevap : '';
+        y.el.textContent = y.dolu ? satirsiz(y.cevap) : '';
         y.el.disabled = y.dolu;
       });
       ayetler.forEach(function (A, ai) { A.el.classList.toggle('etkin', !!x && x.ai === ai); });
@@ -943,7 +955,7 @@
         havuzEl.appendChild(h('button', {
           type: 'button', class: 'aye-kelime', 'data-k': ki, dir: 'auto',
           onclick: function () { sec(k, this); }
-        }, k.yazi));
+        }, satirsiz(k.yazi)));
       });
       if (odakYazi !== null) {
         const d = havuzEl.querySelector('[data-k="' + odakYazi + '"]') || havuzEl.querySelector('.aye-kelime');
@@ -992,7 +1004,7 @@
         const sonuclar = ayetler.map(function (A) {
           return { a: A.a.no, d: A.bosluklar.filter(dogruMu).length, t: A.bosluklar.length };
         });
-        const yanlis = bosluklar.filter(function (y) { return !dogruMu(y); }).map(function (y) { return y.cevap; });
+        const yanlis = bosluklar.filter(function (y) { return !dogruMu(y); }).map(function (y) { return satirsiz(y.cevap); });
         setTimeout(function () {
           C.bitir({
             dogru: bosluklar.filter(dogruMu).length, toplam: bosluklar.length, ayetSonuclari: sonuclar,
@@ -1032,7 +1044,9 @@
   function siraBirimleri(ayetler) {
     let birimler = [];
     ayetler.forEach(function (a) {
-      parcala(kelimeler(a.metin), CUMLE_SONU).forEach(function (k) { birimler.push({ a: a.no, k: k }); });
+      satirlar(a.metin).forEach(function (satir) {
+        parcala(kelimeler(satir), CUMLE_SONU).forEach(function (k) { birimler.push({ a: a.no, k: k }); });
+      });
     });
     if (birimler.length < 3) {
       const yeni = [];
@@ -1162,7 +1176,12 @@
   }
   /** Yazılanı doğrusuyla karşılaştırır. Noktalama, büyük/küçük harf, şapka ve harekeler önemsiz. */
   function karsilastir(metin, yazilan) {
-    const asil = kelimeler(metin).map(function (w) { return { w: w, s: kelimeSade(w) }; }).filter(function (x) { return x.s; });
+    const asil = [];
+    satirlar(metin).forEach(function (satir, si, tum) {
+      const ws = kelimeler(satir).map(function (w) { return { w: w, s: kelimeSade(w) }; }).filter(function (x) { return x.s; });
+      if (ws.length && si < tum.length - 1) ws[ws.length - 1].satirSonu = true;
+      ws.forEach(function (x) { asil.push(x); });
+    });
     const yaz = kelimeler(yazilan).map(function (w) { return { w: w, s: kelimeSade(w) }; }).filter(function (x) { return x.s; });
     const adimlar = hizala(asil.map(function (x) { return x.s; }), yaz.map(function (x) { return x.s; }));
     const dogru = adimlar.filter(function (x) { return x.t === 'es'; }).length;
@@ -1185,11 +1204,13 @@
         autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': ayetAdi(a.no) + ' — ezberden yazın',
         onkeydown: function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); kontrol(); } }
       });
-      const ipucu = h('div', { class: 'aye-ilk-harfler', dir: 'auto', hidden: true },
-        kelimeler(a.metin).map(function (w) {
-          const ilk = Array.from(w).filter(harfMi)[0] || w.charAt(0);
-          return ilk + '…';
-        }).join(' '));
+      const ipucu = satirliEkle(h('div', { class: 'aye-ilk-harfler', dir: 'auto', hidden: true }),
+        satirlar(a.metin).map(function (satir) {
+          return kelimeler(satir).map(function (w) {
+            const ilk = Array.from(w).filter(harfMi)[0] || w.charAt(0);
+            return ilk + '…';
+          }).join(' ');
+        }).join(' / '));
       let ipucuKullanildi = false;
       const kontrolDugme = h('button', { class: 'ezb-dugme ana', type: 'button', onclick: kontrol }, '✅ Kontrol et');
       kutu.appendChild(h('div', { class: 'ezb-kart aye-tamamla-kart' },
@@ -1219,7 +1240,7 @@
           if (x.t === 'es') satir.appendChild(h('span', { class: 'es' }, k.asil[x.d].w));
           else if (x.t === 'eksik') satir.appendChild(h('span', { class: 'eksik', title: 'Eksik ya da yanlış yazıldı' }, k.asil[x.d].w));
           else satir.appendChild(h('span', { class: 'fazla', title: 'Fazladan yazıldı' }, k.yaz[x.y].w));
-          satir.appendChild(document.createTextNode(' '));
+          satir.appendChild(x.t !== 'fazla' && k.asil[x.d].satirSonu ? document.createElement('br') : document.createTextNode(' '));
         });
         const son = ai === C.ayetler.length - 1;
         const devam = h('button', { class: 'ezb-dugme ana', type: 'button', onclick: function () { if (son) bitir(); else { ai++; ayetCiz(); } } }, son ? '🏁 Sonucu gör' : 'Sonraki ayet →');
@@ -1487,7 +1508,10 @@
         sp.textContent = cift ? t.slice(i, i + 2) : t.charAt(i);
         sp.dataset.k = i;
         harfler[i] = sp;
+        if (sp.textContent === '/') sp.className = 'aye-satir-isareti';
+        else if (/\s/.test(sp.textContent) && /\/\s*$/.test(t.slice(Math.max(0, i - 40), i))) sp.className = 'aye-satir-basi';
         parca.appendChild(sp);
+        if (sp.textContent === '/') parca.appendChild(document.createElement('br'));
         if (cift) i++;
       }
       ebeveyn.appendChild(parca);

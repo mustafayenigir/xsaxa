@@ -505,6 +505,8 @@ textarea.ezb-bosluk-girdi { width: 100%; text-align: left; min-height: 3em; resi
   border: 2px dashed var(--cizgi); background: var(--yuzey2); cursor: pointer; min-height: 160px; position: relative;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow-wrap: anywhere;
 }
+.ezb-isaret-alani .aye-satir-isareti { color: var(--soluk); opacity: .55; }
+.ezb-isaret-alani .aye-satir-basi { display: none; }
 .ezb-isaret-alani.seciyor { border-color: var(--ana); cursor: text; }
 .ezb-isaret-alani [data-k] { border-radius: 3px; }
 .ezb-isaret-alani .secim { background: color-mix(in srgb, var(--ana) 34%, transparent); }

@@ -42,7 +42,7 @@
     [
       'Elif Lâm Mîm.',
       'O kitap (Kur\'an); onda asla şüphe yoktur. O, müttakiler (sakınanlar) için bir yol göstericidir.',
-      'Onlar gayba inanırlar, namazı dosdoğru kılarlar, kendilerine verdiğimiz rızıktan da Allah yolunda harcarlar.',
+      'Onlar gayba inanırlar, / namazı dosdoğru kılarlar, / kendilerine verdiğimiz rızıktan da Allah yolunda harcarlar.',
       'Yine onlar, sana indirilene ve senden önce indirilenlere iman ederler. Ahirete de kesinkes inanırlar.',
       'İşte onlar Rab\'lerinden gelen bir hidayet üzeredirler ve kurtuluşa erenler de ancak onlardır.'
     ].forEach(function (m, i) { ic.push([2, i + 1, m]); });
