@@ -9,9 +9,15 @@ Bölüm bölüm, ayet ayet ezber sitesi. İçeriği siz E-Tabloya yazarsınız (
 | 🔀 **Kelime Sıralaması** | Kelimeleri doğru sıraya göre düzenleyin. Metnin tamamını ezberlemeye çalışın! |
 | ✍️ **Cümleyi tamamlayın** | Metnin tamamına bakmadan yazarak mükemmel bir şekilde öğrenin! |
 
-**Puan, gün ve liderlik sıralaması yoktur.** Her çalışmanın sonucu katılımcının **🕒 Çalışmalarım** sayfasına ve
+**Puan ve liderlik sıralaması yoktur.** Her çalışmanın sonucu katılımcının **🕒 Çalışmalarım** sayfasına ve
 E-Tablodaki **Çalışmalar** sayfasına yazılır. Yönetici, "Boşlukları doldurun"da hangi kelimelerin boşluk olacağını
 sitede harf harf seçer.
+
+**Tekrar sistemi:** her katılımcının her ayeti bir renktedir: ⚪ yeni · 🔴 her gün · 🟠 3 günde bir · 🟡 haftada bir ·
+🟢 ayda bir. Site her gün **📅 Bugünün Tekrarı**'nı hazırlar: önce ilk defa çalışılacak ayetler, sonra tekrar günü
+gelenler (🔴 → 🟢). Katılımcı **▶ Başla** der: okur → çalışır → renklerin nasıl değiştiğini görür → **Devam et**.
+İsteyen ayeti ezberden yazıp **⭐** kazanır. Her gün çalışanın **🔥 serisi** artar. Ayrıntılar aşağıda
+([Tekrar sistemi](#tekrar-sistemi-renkler)).
 
 Sitenin adı **blogunuzun başlığından** gelir (Blogger ▸ Ayarlar ▸ Temel ▸ Başlık). Ana sayfanın en üstündeki büyük
 başlık ise E-Tablodaki **Ayarlar** sayfasındaki **Üst Başlık** satırından gelir.
@@ -47,6 +53,10 @@ başlık ise E-Tablodaki **Ayarlar** sayfasındaki **Üst Başlık** satırında
    - Menü çıkmıyorsa betik E-Tabloya bağlı değildir (ayrı bir Apps Script projesidir). O zaman `Code.gs`'nin
      başındaki `E_TABLO_KIMLIGI` satırına E-Tablonun adresindeki `/d/` ile `/edit` arasındaki kimliği yazın;
      Apps Script'te üstteki işlev listesinden `kurulum`'u seçip **Çalıştır**'a basın.
+   - **Eski sürümden güncelliyorsanız:** yeni `Code.gs`'yi yapıştırıp kaydettikten sonra **Kurulumu yap**'a bir kez
+     basın: Ayarlar'a üç yeni satır (Kutu Aralıkları, Günlük Yeni Ayet, Günlük En Çok Tekrar) eklenir, İlerleme
+     sayfası yeni düzene (renk sütunları) taşınır. Basmasanız da site ilk çalışmada İlerleme'yi kendisi taşır.
+     Eski çalışmalar kaybolmaz: son sonucu %90 ve üstü olan ayetler 🟠, diğerleri 🔴 olarak başlar.
 5. **Dağıtın:** Apps Script'te **Dağıt → Dağıtımları yönet → kalem (Düzenle) → Sürüm: Yeni sürüm → Dağıt.**
    Ayarlar: *Şu kullanıcı olarak yürüt: Ben*, *Erişimi olan: Herkes*. Adres (…/exec) aynı kalır.
    **Kodu her değiştirdiğinizde bu adımı yeniden yapın**; yapmazsanız site eski kodla çalışır.
@@ -55,19 +65,32 @@ başlık ise E-Tablodaki **Ayarlar** sayfasındaki **Üst Başlık** satırında
 6. Adresi tarayıcıda açın: `{"ok":true,"servis":"ayet-ezber",…}` görmelisiniz.
 7. **Yöneticiler** sayfasına kendinizi yazın (A: kullanıcı adı, B: şifre). Şablondaki `BURAYI-DEGISTIRIN`
    şifresini mutlaka değiştirin.
-8. **Ayarlar** sayfasında **Üst Başlık** (ve isterseniz **Alt Başlık**) satırının B sütununu doldurun.
+8. **Ayarlar** sayfasında **Üst Başlık** (ve isterseniz **Alt Başlık**) satırının B sütununu doldurun. Tekrar
+   sisteminin üç ayarı da buradadır (aşağıdaki tabloya bakın); değiştirmezseniz varsayılanlar geçerlidir.
 9. **İçerik** sayfasına içeriğinizi yazın (şablondaki örnek satırları silebilirsiniz).
 
 ### Sayfalar (1. satır başlıktır, bilgiler 2. satırdan başlar)
 
 | Sayfa | Sütunlar | Kim doldurur |
 |---|---|---|
-| **Ayarlar** | A: Ayar · B: Değer · C: Açıklama. Satırlar: **Üst Başlık**, **Alt Başlık** | Siz (yalnız B sütunu) |
+| **Ayarlar** | A: Ayar · B: Değer · C: Açıklama. Satırlar: **Üst Başlık**, **Alt Başlık**, **Kutu Aralıkları (gün)**, **Günlük Yeni Ayet**, **Günlük En Çok Tekrar** | Siz (yalnız B sütunu) |
 | **İçerik** | A: **Bölüm** (1. kademe) · B: **Ayet** (2. kademe) · C: **İçerik** · D: Boşluklar · E: Konumlar | A–C siz, D–E site |
 | **Kullanıcılar** | A: Kullanıcı adı · B: Şifre · C: Ad Soyad · D: Durum · E: Kayıt tarihi | Katılımcı kendisi (Hesap Oluştur) ya da siz |
 | **Yöneticiler** | A: Yönetici kullanıcı adı · B: Şifre · C: Ad Soyad | **Yalnızca siz** |
 | **Çalışmalar** | Tarih · Kullanıcı · Ad · Bölüm · Ayetler · Çalışma · Doğru · Toplam · Başarı % · Süre (sn) · Ayrıntı | Site |
-| **İlerleme** | Kullanıcı · Ad · Çalışma sayısı · Çalışılan ayet · Ezberlenen ayet (%90+) · Son çalışma · (G ve sonrası otomatik) | Site |
+| **İlerleme** | Kullanıcı · Ad · Çalışma sayısı · Çalışılan ayet · 🔴 · 🟠 · 🟡 · 🟢 · ⭐ Ezberden yazdı · 🔥 Seri · En uzun seri · Son çalışma · (M ve sonrası otomatik) | Site |
+
+### Ayarlar sayfası
+
+| A: Ayar | B: Değer (örnek) | Ne yapar |
+|---|---|---|
+| Üst Başlık | `Ayet Ayet Ezber` | Ana sayfanın en üstündeki büyük başlık |
+| Alt Başlık | `Bölümü seçin, …` | Üst başlığın altındaki küçük yazı (isteğe bağlı) |
+| Kutu Aralıkları (gün) | `1, 3, 7, 30` | 🔴 🟠 🟡 🟢 ayetler kaç günde bir tekrar edilsin. Dört sayı, virgülle (ör. `1, 2, 5, 15`). Hücreye `'1, 3, 7, 30` diye yazarsanız E-Tablo onu tarihe çevirmez |
+| Günlük Yeni Ayet | `3` | Bugünün Tekrarı'na her gün en çok kaç yeni (ilk defa) ayet gelsin. `0` = yeni ayet gelmez |
+| Günlük En Çok Tekrar | `30` | Bugünün Tekrarı'nda en çok kaç tekrar ayeti olsun; fazlası ertesi güne kalır |
+
+Satırlar yoksa **Kurulumu yap** ekler. Yanlış bir değer yazılırsa site varsayılanı kullanır.
 
 ### İçerik sayfası
 
@@ -100,6 +123,34 @@ başlık ise E-Tablodaki **Ayarlar** sayfasındaki **Üst Başlık** satırında
 - Bir ayetin **metnini değiştirirseniz** o ayetin boşluklarını sitede yeniden seçin (eski konumlar yeni metne uymayabilir;
   site bulamadığı boşluk için uyarı gösterir).
 
+### Tekrar sistemi (renkler)
+
+Her katılımcının her ayeti bir **renkte** (kutuda) durur. Renk, ayetin ne sıklıkla tekrar edileceğini gösterir:
+
+| Renk | Ne zaman tekrar | Çalışma |
+|---|---|---|
+| ⚪ Yeni | henüz çalışılmadı | 🧩 Boşlukları doldurun · 🔊 3 kez sesli okuma |
+| 🔴 Kırmızı | her gün | 🧩 Boşlukları doldurun · 🔊 3 kez sesli okuma |
+| 🟠 Turuncu | 3 günde bir | 🔀 Kelime Sıralaması |
+| 🟡 Sarı | haftada bir | 🔀 Kelime Sıralaması |
+| 🟢 Yeşil | ayda bir | 🔀 Kelime Sıralaması |
+| ⭐ | ezberden yazıldı (en üst mertebe) | ✍️ Cümleyi tamamlayın (isteğe bağlı) |
+
+- **İlk çalışma:** ayet 🔴 olur, ertesi gün tekrar gelir.
+- **Tekrar günü gelmiş** ayet (⏰): %90 ve üstü → **bir üst renk** · %60–89 → **bir alt renk** · %60 altı → **🔴**.
+- **Tekrar günü gelmeden** yapılan çalışma (ör. bölümden kendi seçtiği aralık): iyi sonuç rengi yükseltmez (ezber
+  aralığı korunsun diye), düşük sonuç yine düşürür.
+- **⭐ Ezberden yazma isteğe bağlıdır.** Sonuç ekranında **✍️ Ezberden yaz, ⭐ kazan** çıkar. %90 ve üstü ayete ⭐
+  kazandırır; düşük sonuç rengi düşürmez. Ayet 🔴'ye düşerse ⭐ silinir (yeniden kazanılabilir).
+- **📅 Bugünün Tekrarı:** her gün şu sırayla hazırlanır: 🆕 ilk defa → 🔴 → 🟠 → 🟡 → 🟢. Her grubun içindeki sıra her
+  gün farklıdır (gün içinde aynı kalır). Yeni ayetler en son çalışılan bölümden sırayla seçilir. Tekrarlar birikmişse
+  (Günlük En Çok Tekrar dolduysa) o gün yeni ayet eklenmez.
+- **Akış:** 📖 önce okuyun (yeni ve 🔴 ayetlerde **🔊 Sesli okudum (1/3)** sayacı) → **Devam et** → çalışma → sonuçta
+  renk değişimleri (ör. 🟠 → 🟡) → **Devam et** → sıradaki grup → **Bugünlük tamam 🎉**.
+- **🔥 Seri:** o gün en az bir çalışma tamamlanırsa seri sürer; bir gün atlanırsa sıfırdan başlar. Seriyi yalnızca
+  katılımcı (ve gözünden bakan yönetici) görür.
+- Gün, E-Tablonun saat dilimine göre (`SAAT_DILIMI`, varsayılan İstanbul) gece yarısı değişir.
+
 ---
 
 ## 2. Blogger
@@ -124,13 +175,16 @@ Temanın başındaki ayarlar (`blogger-tema.xml` içinde, `AYAR` bölümü):
 
 ### Katılımcı
 1. **Hesap oluşturun** (giriş ekranında, Katılımcı sekmesinin altında) ya da size verilen hesapla giriş yapın.
-2. Ana sayfada en üstte **Üst Başlık**, altında **📖 Bölümler** kartları vardır. Her kartta ayet sayısı, kaç ayetin
-   ezberlendiği ve ayet ayet renkli noktalar görünür. Daha önce çalıştıysa en üstte **Kaldığınız yerden devam edin**
-   kartı çıkar.
+2. Ana sayfada en üstte **Üst Başlık**, altında **📅 Bugünün Tekrarı** kartı vardır: bugün kaç ayetin beklediği,
+   renklere göre dağılımı ve **🔥 seri**. **▶ Başla** ile günün çalışmasına girilir, **📋 Listeyi gör** ile bugün
+   çalışılacak ayetler gruplar hâlinde görünür (menüdeki **📅 Bugün** de aynı listeyi açar). Altında **📖 Bölümler**
+   kartları: ayet sayısı, renklerin dağılımı, bugün tekrarı gelen (⏰) ayet sayısı ve ayet ayet renkli noktalar.
+   Daha önce çalıştıysa **Kaldığınız yerden devam edin** kartı da çıkar.
 3. Bir bölüme dokunun. Ayet numaraları kutucuk olarak sıralanır:
    - **Önce ilk ayete, sonra son ayete dokunun**: aradaki ayetler seçilir (ör. 2'ye sonra 5'e → 2–5. ayetler).
      Ters sırada dokunmak da olur. **Tümü** bütün bölümü, **Temizle** seçimi siler. Son seçim hatırlanır.
-   - Kutucuk renkleri: gri = çalışılmadı, mavi nokta = çalışıldı, yeşil nokta = ezberlendi (son çalışmada %90 ve üstü).
+   - Kutucuk renkleri: ⚪ yeni · 🔴 · 🟠 · 🟡 · 🟢 (yukarıdaki tekrar sistemi). ⏰ tekrar günü geldi, ⭐ ezberden yazıldı.
+     Kutucuğun üzerine gelince bir sonraki tekrar günü yazar.
    - Altta seçilen ayetlerin metni görünür; **🙈 Metni gizle** ile kapatıp kendinizi deneyebilirsiniz.
 4. Çalışma türünü seçin:
    - **🧩 Boşlukları doldurun:** metindeki boşluklar sırayla seçilir; alttaki kutudan doğru kelimeye dokunun.
@@ -144,10 +198,11 @@ Temanın başındaki ayarlar (`blogger-tema.xml` içinde, `AYAR` bölümü):
    - **✍️ Cümleyi tamamlayın:** her ayeti bakmadan yazın, **✅ Kontrol et** (Ctrl+Enter) deyin. Doğru kelimeler yeşil,
      eksik/yanlışlar kırmızı, fazladan yazılanlar soluk görünür. Büyük/küçük harf, noktalama ve şapkalı harfler
      (â, î, û) önemsenmez. **🔤 İlk harfler** ipucu verir.
-5. Sonuç ekranında başarı yüzdesi, ayet ayet sonuçlar ve **Tekrar bakın** kelimeleri görünür. Sonuç
-   **Çalışmalarım**'a kaydedilir. Buradan **🔁 Tekrar dene**, diğer çalışma türlerine ya da **↔ Aralığı değiştir**'e geçilir.
-6. **🕒 Çalışmalarım:** çalışılan ayet, ezberlenen ayet ve çalışma sayısı; altında gün gün geçmiş çalışmalar.
-   Bir çalışmaya dokununca aynı aralık aynı türle yeniden açılır.
+5. Sonuç ekranında başarı yüzdesi, ayet ayet sonuçlar, **🎨 Renkler** (her ayetin rengi nasıl değişti) ve **Tekrar
+   bakın** kelimeleri görünür. Sonuç **Çalışmalarım**'a kaydedilir. Buradan **🔁 Tekrar dene**, diğer çalışma türlerine
+   ya da **↔ Aralığı değiştir**'e geçilir.
+6. **🕒 Çalışmalarım:** 🔴 🟠 🟡 🟢 renklerdeki ayet sayıları, ⭐ sayısı, 🔥 seri ve çalışma sayısı; altında gün gün geçmiş
+   çalışmalar. Bir çalışmaya dokununca aynı aralık aynı türle yeniden açılır.
 
 Üst çubuktaki **Aa** yazı tipi, boyutu ve harf aralığını; **🌙** gece/gündüz modunu değiştirir (cihazda hatırlanır).
 
@@ -163,8 +218,11 @@ Giriş ekranında **🛡️ Yönetici** sekmesi → Yöneticiler sayfasındaki k
   - **💾 Kaydet** ya da **Kaydet ve sonraki ayet →**: E-Tablodaki D ve E sütunlarına yazılır; katılımcılar hemen görür.
   - E-Tabloda içeriği değiştirdiyseniz **🔄 E-Tablodan yenile** deyin.
 - **📖 Bölümler:** siteyi katılımcı gibi deneyebilirsiniz. Yönetici denemeleri **kaydedilmez**.
-- **👥 Katılımcılar:** her katılımcının çalışma sayısı, çalışılan ve ezberlenen ayet sayısı, son çalışması; altında
-  herkesin son çalışmaları.
+- **👥 Katılımcılar:** her katılımcının renklere göre ayet sayıları (🔴 🟠 🟡 🟢), ⭐ sayısı, çalışma sayısı ve son
+  çalışması; altında herkesin son çalışmaları. Henüz çalışmamış katılımcılar da listelenir.
+- **👁️ Gözünden bak:** bir katılımcının adına ya da **Gözünden bak** düğmesine dokunun: site onun ekranını onun gördüğü
+  gibi açar (Bugünün Tekrarı, renkler, seri, Çalışmalarım). Üstte **👁️ Gözünden bakıyorsunuz · ✕ Çık** şeridi durur.
+  Bu sırada yaptığınız denemeler **kaydedilmez**, katılımcının renkleri değişmez. **✕ Çık** Katılımcılar'a döner.
 
 ### Hesaplar
 - Katılımcı **Hesap oluşturun**'a dokunur: ad soyad, kullanıcı adı, şifre ve şifre tekrarı. Hesap açılınca hemen girer.
@@ -187,7 +245,9 @@ Giriş ekranında **🛡️ Yönetici** sekmesi → Yöneticiler sayfasındaki k
 | `YENI_HESAP_ONAYLI` | `true` | `false` → yeni hesaplar `Onay Bekliyor` yazılır; D sütununu `Aktif` yapınca girebilirler |
 | `SIFRE_EN_AZ` | `4` | Yeni hesaplarda en kısa şifre |
 | `KAYIT_SAATLIK_SINIR` | `60` | Bir saatte en fazla kaç hesap açılabilir (kötüye kullanıma karşı) |
-| `EZBER_ESIGI` | `90` | Bir ayet son çalışmada bu yüzdeye ulaşınca "ezberlendi" sayılır |
+| `EZBER_ESIGI` | `90` | Bu yüzde ve üstü başarılı: tekrar günü gelmiş ayet bir üst renge çıkar; ezberden yazmada ⭐ verir |
+| `ORTA_ESIK` | `60` | `EZBER_ESIGI`'nin altı ama bu ve üstü: bir alt renk · bunun altı: 🔴 |
+| `KUTU_ARALIK`, `GUNLUK_YENI`, `GUNLUK_TEKRAR` | `1,3,7,30` · `3` · `30` | Ayarlar sayfası boşsa kullanılan varsayılanlar (asıl ayar Ayarlar sayfasındadır) |
 | `OTURUM_GUN` | `30` | Giriş kaç gün hatırlanır |
 | `HATALI_GIRIS_SINIRI` / `HATALI_GIRIS_SURESI_DK` | `8` / `15` | Bu kadar hatalı denemeden sonra giriş bu kadar dakika kapanır |
 

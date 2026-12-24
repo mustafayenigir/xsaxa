@@ -5,7 +5,7 @@
  */
 (function () {
   'use strict';
-  var ANAHTAR = 'aye_demo_depo_v1';
+  var ANAHTAR = 'aye_demo_depo_v2';
 
   var kayitli = null;
   try { kayitli = localStorage.getItem(ANAHTAR); } catch (e) { /* yoksay */ }
@@ -60,10 +60,32 @@
     bosluk(1, 3, ['Rahmân', 'Rahîm']);
     bosluk(1, 4, ['Din', 'sahibidir']);
 
-    // Ayşe'nin geçmiş çalışmaları
+    // Geçmiş günlerde yapılmış çalışmalar: renkler (🔴 🟠 🟡 🟢), ⭐ ve seri dolu görünsün
+    var asilSimdi = window.simdi_;
+    function gunOnce(n, f) {
+      var t = new Date();
+      t.setDate(t.getDate() - n);
+      t.setHours(12, 0, 0, 0);
+      window.simdi_ = function () { return t; };
+      try { f(); } finally { window.simdi_ = asilSimdi; }
+    }
+    function calis(token, bolum, ayetler, tur, yuzde, sure) {
+      istek({ action: 'calismaKaydet', token: token, bolum: bolum, ayetler: ayetler, tur: tur, dogru: yuzde, toplam: 100, sure: sure || 40 });
+    }
+    // Deneme Öğrenci: bugün 3 yeni, 4 🔴, 2 🟠, 1 🟡 ayet bekler; 🔥 5 günlük seri
+    var ot = istek({ action: 'giris', kullanici: 'ogrenci', sifre: '1234' }).token;
+    gunOnce(12, function () { calis(ot, '1', ['1', '2', '3', '4'], 'siralama', 100); });
+    gunOnce(11, function () { calis(ot, '1', ['1', '2', '3', '4'], 'siralama', 100); });
+    gunOnce(8, function () { calis(ot, '1', ['1', '2'], 'siralama', 100); calis(ot, '1', ['3', '4'], 'bosluk', 70); });
+    gunOnce(5, function () { calis(ot, '2', ['1', '2'], 'bosluk', 100); });
+    gunOnce(4, function () { calis(ot, '2', ['1', '2'], 'siralama', 100); });
+    gunOnce(3, function () { calis(ot, '2', ['3'], 'bosluk', 50); });
+    gunOnce(2, function () { calis(ot, '2', ['4'], 'bosluk', 100); });
+    gunOnce(1, function () { calis(ot, '1', ['1'], 'siralama', 100); calis(ot, '1', ['1'], 'tamamlama', 100); });
+    // Ayşe Yılmaz: bugün 1 🔴 ve 3 yeni ayet bekler
     var at = istek({ action: 'giris', kullanici: 'ayse', sifre: '1234' }).token;
-    istek({ action: 'calismaKaydet', token: at, bolum: '1', ayetler: ['1', '2', '3'], tur: 'bosluk', dogru: 7, toplam: 8, sure: 41 });
-    istek({ action: 'calismaKaydet', token: at, bolum: '1', ayetler: ['1', '2', '3', '4'], tur: 'siralama', dogru: 5, toplam: 5, sure: 33 });
+    gunOnce(3, function () { istek({ action: 'calismaKaydet', token: at, bolum: '1', ayetler: ['1', '2', '3'], tur: 'bosluk', dogru: 7, toplam: 8, sure: 41 }); });
+    gunOnce(2, function () { calis(at, '1', ['1', '2', '3', '4'], 'siralama', 100, 33); calis(at, '1', ['1'], 'tamamlama', 100, 25); });
     kaydet();
   }
   if (!kayitli) tohumla();

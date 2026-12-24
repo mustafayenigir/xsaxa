@@ -10,6 +10,9 @@
  *  1. "Ayarlar"       A: Ayar | B: Değer
  *       - Üst Başlık: sitenin ana sayfasında en üstte büyük yazılır. Boşsa görünmez.
  *       - Alt Başlık: üst başlığın altında küçük yazı (isteğe bağlı).
+ *       - Kutu Aralıkları (gün): 🔴 🟠 🟡 🟢 ayetlerin kaç günde bir tekrar edileceği. Varsayılan "1, 3, 7, 30".
+ *       - Günlük Yeni Ayet: "Bugünün Tekrarı"na her gün en çok kaç yeni ayet gelsin. Varsayılan 3.
+ *       - Günlük En Çok Tekrar: "Bugünün Tekrarı"nda en çok kaç tekrar ayeti olsun. Fazlası ertesi güne kalır. Varsayılan 30.
  *  2. "İçerik"        A: Bölüm (1. kademe) | B: Ayet (2. kademe) | C: İçerik
  *                     D: Boşluklar (yönetici sitede seçer) | E: Konumlar (site yazar)
  *       - Bölüm (A): 1, 2, 3… ya da bir ad (ör. Fatiha). Boş bırakılırsa üst satırın bölümü geçerlidir.
@@ -28,14 +31,22 @@
  *  SİTENİN DOLDURDUKLARI (okuyabilirsiniz; elle değiştirmeyin)
  *  5. "Çalışmalar"  A: Tarih | B: Kullanıcı | C: Ad | D: Bölüm | E: Ayetler | F: Çalışma | G: Doğru | H: Toplam
  *                   I: Başarı % | J: Süre (sn) | K: Ayrıntı
- *  6. "İlerleme"    A: Kullanıcı | B: Ad | C: Çalışma sayısı | D: Çalışılan ayet | E: Ezberlenen ayet (son başarı %90+)
- *                   F: Son çalışma | G ve sonrası: ayet ayet ilerleme (otomatik)
+ *  6. "İlerleme"    A: Kullanıcı | B: Ad | C: Çalışma sayısı | D: Çalışılan ayet | E–H: 🔴 🟠 🟡 🟢 ayet sayısı
+ *                   I: ⭐ ezberden yazılan | J: 🔥 seri (gün) | K: en uzun seri | L: Son çalışma
+ *                   M ve sonrası: ayet ayet ilerleme (otomatik)
+ *
+ * TEKRAR SİSTEMİ (Leitner kutuları): her katılımcının her ayeti bir kutudadır.
+ *   ⚪ yeni · 🔴 1. kutu (her gün) · 🟠 2. kutu (3 günde bir) · 🟡 3. kutu (haftada bir) · 🟢 4. kutu (ayda bir)
+ *   - İlk kez çalışılan ayet 🔴 olur. Tekrar günü gelmiş ayet %90+ yapılırsa bir üst kutuya çıkar.
+ *   - %60–89: bir alt kutuya iner · %60 altı: 🔴'ye döner. Günü gelmeden yapılan çalışma ayeti yükseltmez.
+ *   - "Cümleyi tamamlayın" (ezberden yazma) isteğe bağlıdır: %90+ yapılan ayet ⭐ alır; düşük sonuç kutuyu düşürmez.
+ *     Ayet 🔴'ye düşerse ⭐ silinir.
  *
  * Puan ve sıralama yoktur. Şifreler açık yazılır (unutan olursa bakabilesiniz diye; E-Tabloyu kimseyle paylaşmayın).
  */
 
 // ======================= AYARLAR (isterseniz değiştirin) =======================
-const SURUM = '1.1.0';
+const SURUM = '2.0.0';
 
 // Betik E-Tablonun içinden (Uzantılar ▸ Apps Script) açıldıysa boş bırakın.
 // Ayrı bir betikse E-Tablonun adresindeki /d/ ile /edit arasındaki kimliği yazın.
@@ -50,7 +61,12 @@ const KAYIT_SAATLIK_SINIR = 60;   // Bir saatte en fazla bu kadar yeni hesap aç
 const SIFRE_EN_AZ = 4;            // Yeni hesaplarda şifre en az kaç karakter
 
 // Ezber
-const EZBER_ESIGI = 90;           // Bir ayetin son çalışmadaki başarısı bu yüzde ve üstündeyse "ezberlendi" sayılır
+const EZBER_ESIGI = 90;           // Bu yüzde ve üstü başarılı sayılır: tekrar günü gelmiş ayet bir üst kutuya çıkar
+const ORTA_ESIK = 60;             // EZBER_ESIGI'nin altı ama bu ve üstü: bir alt kutu · bunun altı: 1. kutu (🔴)
+// Aşağıdakilerin varsayılanı; E-Tablodaki "Ayarlar" sayfasından değiştirilir
+const KUTU_ARALIK = [1, 3, 7, 30]; // 🔴 🟠 🟡 🟢 kaç günde bir tekrar
+const GUNLUK_YENI = 3;            // Bugünün Tekrarı'na her gün en çok kaç yeni ayet
+const GUNLUK_TEKRAR = 30;         // Bugünün Tekrarı'nda en çok kaç tekrar ayeti
 
 // Güvenlik
 const OTURUM_GUN = 30;            // Giriş kaç gün hatırlansın
@@ -87,20 +103,26 @@ const TANIMLAR = {
   ilerleme: {
     ad: 'İlerleme',
     takma: ['ilerleme', 'ilerlemeler'],
-    basliklar: ['Kullanıcı', 'Ad', 'Çalışma Sayısı', 'Çalışılan Ayet', 'Ezberlenen Ayet (%' + EZBER_ESIGI + '+)', 'Son Çalışma', 'İlerleme (otomatik)']
+    basliklar: ['Kullanıcı', 'Ad', 'Çalışma Sayısı', 'Çalışılan Ayet', '🔴 Kırmızı', '🟠 Turuncu', '🟡 Sarı', '🟢 Yeşil',
+      '⭐ Ezberden Yazdı', '🔥 Seri (gün)', 'En Uzun Seri', 'Son Çalışma', 'İlerleme (otomatik)']
   }
 };
 const SAYFA_SIRASI = ['ayar', 'icerik', 'kullanici', 'yonetici', 'calisma', 'ilerleme'];
 
 const AYAR_SATIRLARI = [
   ['Üst Başlık', '', 'Ana sayfada en üstte büyük yazılır. Boşsa görünmez.'],
-  ['Alt Başlık', '', 'Üst başlığın altında küçük yazı (isteğe bağlı).']
+  ['Alt Başlık', '', 'Üst başlığın altında küçük yazı (isteğe bağlı).'],
+  ['Kutu Aralıkları (gün)', "'" + KUTU_ARALIK.join(', '), '🔴 🟠 🟡 🟢 ayetler kaç günde bir tekrar edilsin (dört sayı, virgülle). Örn. 1, 3, 7, 15'],
+  ['Günlük Yeni Ayet', GUNLUK_YENI, 'Bugünün Tekrarı\'na her gün en çok kaç yeni ayet gelsin.'],
+  ['Günlük En Çok Tekrar', GUNLUK_TEKRAR, 'Bugünün Tekrarı\'nda en çok kaç tekrar ayeti olsun. Fazlası ertesi güne kalır.']
 ];
 
 const CALISMA_ADI = { bosluk: 'Boşlukları doldurun', siralama: 'Kelime sıralaması', tamamlama: 'Cümleyi tamamlayın' };
-const ILERLEME_SUTUN = 7;         // G: ilerleme JSON'u buradan başlar
+const ILERLEME_OZET = 12;         // A..L: özet sütunları
+const ILERLEME_SUTUN = 13;        // M: ilerleme JSON'u buradan başlar
+const ESKI_ILERLEME_SUTUN = 7;    // 1.x sürümünde JSON G'den başlıyordu (otomatik taşınır)
 const ILERLEME_PARCA = 45000;     // bir hücreye en çok bu kadar karakter (E-Tablo sınırı 50.000)
-const ILERLEME_EN_COK_SUTUN = 20; // G..Z
+const ILERLEME_EN_COK_SUTUN = 20; // M..AF
 
 let KILIT_BENDE = false;
 
@@ -151,10 +173,11 @@ function doGet() {
 function kurulum() {
   const adlar = SAYFA_SIRASI.map(function (k) { return sayfa_(k).getName(); });
   ayarSatirlariniTamamla_();
+  ilerlemeTablosu_(); // 1.x düzenindeki İlerleme sayfası varsa yeni düzene taşınır
   return adlar;
 }
 
-const SADECE_OKUMA = { giris: 1, baslangic: 1, calismalarim: 1, yonetimVeri: 1 };
+const SADECE_OKUMA = { giris: 1, baslangic: 1, calismalarim: 1, yonetimVeri: 1, kisiVerisi: 1 };
 
 function doPost(e) {
   let b;
@@ -188,6 +211,7 @@ function yonlendir_(islem, b) {
     case 'calismaKaydet': return calismaKaydet_(b);
     case 'calismalarim': return calismalarim_(b);
     case 'yonetimVeri': return yonetimVeri_(b);
+    case 'kisiVerisi': return kisiVerisi_(b);
     case 'bosluklariKaydet': return bosluklariKaydet_(b);
     default: return hata_('gecersiz', 'Bilinmeyen işlem: ' + islem);
   }
@@ -364,10 +388,33 @@ function ayarlarOku_() {
       if (k && d[k] === undefined) d[k] = tekSatir_(hucre_(r[1])).slice(0, 300);
     });
   }
+  function bul(onekler) {
+    const k = Object.keys(d).filter(function (x) { return onekler.some(function (o) { return x.indexOf(o) === 0; }); })[0];
+    return k ? d[k] : '';
+  }
   return {
     ustBaslik: d['ust baslik'] || d['ust basligi'] || d['baslik'] || '',
-    altBaslik: d['alt baslik'] || d['alt basligi'] || d['alt yazi'] || ''
+    altBaslik: d['alt baslik'] || d['alt basligi'] || d['alt yazi'] || '',
+    ezberEsigi: EZBER_ESIGI,
+    ortaEsik: ORTA_ESIK,
+    aralik: aralikOku_(bul(['kutu aralik', 'tekrar aralik'])),
+    gunlukYeni: sayiAyar_(bul(['gunluk yeni']), GUNLUK_YENI, 0, 100),
+    gunlukTekrar: sayiAyar_(bul(['gunluk en cok tekrar', 'gunluk tekrar']), GUNLUK_TEKRAR, 1, 1000)
   };
+}
+
+/** "1, 3, 7, 30" → [1, 3, 7, 30]. Dört sayı (1–365) değilse varsayılan. */
+function aralikOku_(v) {
+  const n = String(v === null || v === undefined ? '' : v).split(/[^0-9]+/).filter(Boolean).map(Number);
+  if (n.length !== 4 || n.some(function (x) { return !(x >= 1 && x <= 365); })) return KUTU_ARALIK.slice();
+  return n;
+}
+
+function sayiAyar_(v, varsayilan, en, enCok) {
+  const s = String(v === null || v === undefined ? '' : v).trim();
+  if (!s) return varsayilan;
+  const n = Math.floor(Number(s.replace(',', '.')));
+  return isFinite(n) ? Math.max(en, Math.min(enCok, n)) : varsayilan;
 }
 
 /** Ayarlar sayfasında Üst Başlık / Alt Başlık satırları yoksa ekler. */
@@ -445,19 +492,30 @@ function baslangic_(b) {
 
 function baslangicVerisi_(o) {
   const ic = icerikOku_();
-  let ilerleme = {};
-  if (o.rol === 'katilimci') {
-    const t = ilerlemeTablosu_();
-    const i = ilerlemeSirasi_(t, o.kullanici);
-    if (i >= 0) ilerleme = ilerlemeOku_(t.sh, i + 2);
-  }
-  return {
+  const ay = ayarlarOku_();
+  const tk = takvim_();
+  const v = {
     kullanici: { kullanici: o.kullanici, ad: o.ad, rol: o.rol },
-    ayarlar: Object.assign(ayarlarOku_(), { ezberEsigi: EZBER_ESIGI }),
+    ayarlar: ay,
     icerik: istemciIcerigi_(ic, o.rol === 'yonetici'),
-    ilerleme: ilerleme,
-    zaman: Date.now()
+    ilerleme: {},
+    seri: seriGoster_(null, tk.bugun)
   };
+  if (o.rol === 'katilimci') Object.assign(v, kisiIlerlemesi_(o.kullanici, ay, tk));
+  return Object.assign(v, takvimBilgisi_(tk));
+}
+
+/** Kişinin ayet ayet ilerlemesi (kutularıyla) ve serisi. */
+function kisiIlerlemesi_(kullanici, ay, tk) {
+  const t = ilerlemeTablosu_();
+  const i = ilerlemeSirasi_(t, kullanici);
+  const ayr = ilerlemeAyir_(i >= 0 ? ilerlemeOku_(t.sh, i + 2) : {}, ay.aralik, tk);
+  return { ilerleme: ayr.ayetler, seri: seriGoster_(ayr.seri, tk.bugun) };
+}
+
+/** Site "bugün"ü telefonun saatine göre değil, buradaki saat dilimine göre bilir. */
+function takvimBilgisi_(tk) {
+  return { bugun: tk.bugun, gunSaniye: tk.gunSn, zaman: tk.sn * 1000 };
 }
 
 /**
@@ -497,51 +555,63 @@ function calismaKaydet_(b) {
     if (t) ayetSonuc[no] = Math.round(d * 100 / t);
   });
 
-  const simdi = new Date();
+  const simdi = simdi_();
   sayfa_('calisma').appendRow([
     Utilities.formatDate(simdi, SAAT_DILIMI, 'dd.MM.yyyy HH:mm'),
     yazi_(o.kullanici), yazi_(o.ad), yazi_(bolum.ad), yazi_(araliklariYaz_(ayetler)), CALISMA_ADI[tur],
     dogru, toplam, yuzde, sure, yazi_(tekSatir_(b.ayrinti).slice(0, 1000))
   ]);
 
+  const ay = ayarlarOku_();
+  const tk = takvim_(simdi);
   const t = ilerlemeTablosu_();
   let i = ilerlemeSirasi_(t, o.kullanici);
   const satir = i >= 0 ? i + 2 : Math.max(t.sh.getLastRow(), 1) + 1;
-  const il = i >= 0 ? ilerlemeOku_(t.sh, satir) : {};
-  const sn = Math.floor(simdi.getTime() / 1000);
+  const ayr = ilerlemeAyir_(i >= 0 ? ilerlemeOku_(t.sh, satir) : {}, ay.aralik, tk);
+  const il = ayr.ayetler;
+  const degisim = {};
   ayetler.forEach(function (no) {
     const k = bolum.anahtar + '|' + sade_(no);
     const y = ayetSonuc[no] !== undefined ? ayetSonuc[no] : yuzde;
-    const e = il[k] || [0, 0, 0, 0];
-    il[k] = [e[0] + 1, y, Math.max(e[2], y), sn];
+    const once = il[k] || null;
+    il[k] = kutuGuncelle_(once, y, tur, tk, ay.aralik);
+    degisim[no] = { once: once ? once[4] : 0, sonra: il[k][4], yildiz: il[k][6], yildizOnce: once ? once[6] : 0, yuzde: y };
   });
+  const seri = seriIlerlet_(ayr.seri, tk.bugun);
   const onceki = i >= 0 ? t.sh.getRange(satir, 3, 1, 1).getValues()[0][0] : 0;
-  ilerlemeYaz_(t.sh, satir, o, (Number(onceki) || 0) + 1, il, simdi);
-  return { ok: true, yuzde: yuzde, ilerleme: il };
+  ilerlemeYaz_(t.sh, satir, o, (Number(onceki) || 0) + 1, il, seri, simdi, tk.bugun);
+  return Object.assign({ ok: true, yuzde: yuzde, ilerleme: il, seri: seriGoster_(seri, tk.bugun), degisim: degisim }, takvimBilgisi_(tk));
 }
 
 /** Katılımcının son çalışmaları. Yönetici herkesinkini görür (isterse b.kullanici ile süzer). */
 function calismalarim_(b) {
   const o = oturum_(b);
+  return { ok: true, liste: calismaListesi_(o.rol === 'yonetici' ? sade_(b.kullanici || '') : sade_(o.kullanici)) };
+}
+
+/** "Çalışmalar" sayfasından en yeni 300 kayıt; aranan boşsa herkesinki. */
+function calismaListesi_(aranan) {
   const sh = sayfa_('calisma');
   const son = sh.getLastRow();
   const liste = [];
   if (son >= 2) {
     const bas = Math.max(2, son - 4999);
-    const aranan = o.rol === 'yonetici' ? sade_(b.kullanici || '') : sade_(o.kullanici);
     const r = sh.getRange(bas, 1, son - bas + 1, 11).getValues();
-    for (let i = r.length - 1; i >= 0 && liste.length < 300; i--) {
+    for (let i = r.length - 1; i >= 0; i--) {
       const x = r[i];
       if (aranan && sade_(hucre_(x[1])) !== aranan) continue;
       if (!hucre_(x[1])) continue;
       liste.push({
         tarih: hucre_tarihSaat_(x[0]), kullanici: hucre_(x[1]), ad: hucre_(x[2]), bolum: hucre_(x[3]),
         ayetler: hucre_(x[4]), calisma: hucre_(x[5]), dogru: Number(x[6]) || 0, toplam: Number(x[7]) || 0,
-        yuzde: Number(x[8]) || 0, sure: Number(x[9]) || 0
+        yuzde: Number(x[8]) || 0, sure: Number(x[9]) || 0,
+        _t: x[0] instanceof Date ? x[0].getTime() : 0, _i: i
       });
     }
   }
-  return { ok: true, liste: liste };
+  // en yeni en üstte (satırlar elle taşınmış olsa bile tarihe göre)
+  liste.sort(function (a, b) { return (b._t - a._t) || (b._i - a._i); });
+  return liste.slice(0, 300).map(function (o) { delete o._t; delete o._i; return o; });
 }
 
 // ------------------------------------------------------------------ yönetici işlemleri
@@ -553,10 +623,35 @@ function yonetimVeri_(b) {
   const kisiler = t.satirlar.map(function (r) {
     return {
       kullanici: hucre_(r[0]), ad: hucre_(r[1]), calisma: Number(r[2]) || 0, calisilan: Number(r[3]) || 0,
-      ezber: Number(r[4]) || 0, son: hucre_tarihSaat_(r[5])
+      kutular: [4, 5, 6, 7].map(function (c) { return Number(r[c]) || 0; }), yildiz: Number(r[8]) || 0,
+      son: hucre_tarihSaat_(r[11])
     };
   }).filter(function (k) { return k.kullanici; });
+  // Henüz hiç çalışmamış katılımcılar da listelenir (yönetici onların gözünden de bakabilsin)
+  const var_ = {};
+  kisiler.forEach(function (k) { var_[sade_(k.kullanici)] = true; });
+  kisiler_('katilimci').forEach(function (k) {
+    if (var_[sade_(k.kullanici)] || k.pasif || k.bekliyor) return;
+    kisiler.push({ kullanici: k.kullanici, ad: k.ad || k.kullanici, calisma: 0, calisilan: 0, kutular: [0, 0, 0, 0], yildiz: 0, son: '' });
+  });
   return { ok: true, icerik: istemciIcerigi_(ic, true), uyarilar: ic.uyarilar, kisiler: kisiler };
+}
+
+/**
+ * "Kullanıcının gözüyle": yönetici bir katılımcının ekranını görür (ilerleme, seri, çalışmalar).
+ * Yalnızca okur; yöneticinin o ekranda yaptığı denemeler kaydedilmez.
+ */
+function kisiVerisi_(b) {
+  oturum_(b, 'yonetici');
+  const kisi = kisiBul_('katilimci', b.kullanici);
+  const t = ilerlemeTablosu_();
+  const i = ilerlemeSirasi_(t, b.kullanici);
+  if (!kisi && i < 0) return hata_('yok', 'Bu kişi bulunamadı.');
+  const ay = ayarlarOku_(), tk = takvim_();
+  const kullanici = kisi ? kisi.kullanici : hucre_(t.satirlar[i][0]);
+  const ad = kisi ? (kisi.ad || kisi.kullanici) : (hucre_(t.satirlar[i][1]) || kullanici);
+  return Object.assign({ ok: true, kisi: { kullanici: kullanici, ad: ad } }, kisiIlerlemesi_(kullanici, ay, tk),
+    { liste: calismaListesi_(sade_(kullanici)) }, takvimBilgisi_(tk));
 }
 
 /** Yönetici bir ayette boşluk olacak yerleri seçer: D'ye boşluklar, E'ye konumlar yazılır. Boş liste = otomatik. */
@@ -646,10 +741,15 @@ function konumDuzelt_(ham, metin) {
 
 // ------------------------------------------------------------------ ilerleme
 
+/**
+ * "İlerleme" sayfası. 1.x düzeninde (JSON G sütunundaysa) önce yeni düzene taşınır.
+ * satirlar: A..L özet sütunları.
+ */
 function ilerlemeTablosu_() {
   const sh = sayfa_('ilerleme');
+  if (eskiIlerlemeMi_(sh)) ilerlemeTasi_(sh);
   const son = sh.getLastRow();
-  return { sh: sh, satirlar: son >= 2 ? sh.getRange(2, 1, son - 1, 6).getValues() : [] };
+  return { sh: sh, satirlar: son >= 2 ? sh.getRange(2, 1, son - 1, ILERLEME_OZET).getValues() : [] };
 }
 
 function ilerlemeSirasi_(t, kullanici) {
@@ -658,26 +758,153 @@ function ilerlemeSirasi_(t, kullanici) {
   return -1;
 }
 
-/** G sütunundan başlayan (gerekirse birkaç hücreye bölünmüş) JSON: { "bölüm|ayet": [kez, son %, en iyi %, zaman] } */
+/** M sütunundan başlayan (gerekirse birkaç hücreye bölünmüş) JSON: { "bölüm|ayet": kayıt, "~": seri } */
 function ilerlemeOku_(sh, satir) {
-  const parca = sh.getRange(satir, ILERLEME_SUTUN, 1, ILERLEME_EN_COK_SUTUN).getValues()[0];
+  return jsonParcaOku_(sh.getRange(satir, ILERLEME_SUTUN, 1, ILERLEME_EN_COK_SUTUN).getValues()[0]);
+}
+
+function jsonParcaOku_(parca) {
   let s = '';
   for (let i = 0; i < parca.length; i++) { const x = hucre_(parca[i]); if (!x) break; s += x; }
   try { const v = JSON.parse(s || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (err) { return {}; }
 }
 
-function ilerlemeYaz_(sh, satir, o, calismaSayisi, il, zaman) {
+function ilerlemeYaz_(sh, satir, o, calismaSayisi, il, seri, zaman, bugun) {
+  const sonYazi = Utilities.formatDate(zaman, SAAT_DILIMI, 'dd.MM.yyyy HH:mm');
+  sh.getRange(satir, 1, 1, ILERLEME_OZET + ILERLEME_EN_COK_SUTUN)
+    .setValues([ilerlemeSatiri_(o.kullanici, o.ad, calismaSayisi, il, seri, sonYazi, bugun)]);
+}
+
+/** Bir kişinin İlerleme satırı: A..L özet + M.. JSON parçaları. */
+function ilerlemeSatiri_(kullanici, ad, calismaSayisi, il, seri, sonYazi, bugun) {
   const anahtarlar = Object.keys(il);
-  const ezber = anahtarlar.filter(function (k) { return il[k][1] >= EZBER_ESIGI; }).length;
-  let json = JSON.stringify(il);
+  const kutu = [0, 0, 0, 0];
+  let yildiz = 0;
+  anahtarlar.forEach(function (k) { kutu[il[k][4] - 1]++; if (il[k][6]) yildiz++; });
+  const hepsi = {};
+  anahtarlar.forEach(function (k) { hepsi[k] = il[k]; });
+  if (seri) hepsi['~'] = seri;
+  let json = JSON.stringify(hepsi);
   const parcalar = [];
   while (json.length && parcalar.length < ILERLEME_EN_COK_SUTUN) { parcalar.push(json.slice(0, ILERLEME_PARCA)); json = json.slice(ILERLEME_PARCA); }
   while (parcalar.length < ILERLEME_EN_COK_SUTUN) parcalar.push('');
-  sh.getRange(satir, 1, 1, 6).setValues([[
-    yazi_(o.kullanici), yazi_(o.ad), calismaSayisi, anahtarlar.length, ezber,
-    Utilities.formatDate(zaman, SAAT_DILIMI, 'dd.MM.yyyy HH:mm')
-  ]]);
-  sh.getRange(satir, ILERLEME_SUTUN, 1, ILERLEME_EN_COK_SUTUN).setValues([parcalar.map(function (p) { return p ? yazi_(p) : ''; })]);
+  const sg = seriGoster_(seri, bugun);
+  return [yazi_(kullanici), yazi_(ad), calismaSayisi, anahtarlar.length, kutu[0], kutu[1], kutu[2], kutu[3], yildiz,
+    sg.gun, sg.enUzun, yazi_(sonYazi)].concat(parcalar.map(function (p) { return p ? yazi_(p) : ''; }));
+}
+
+/** 1.x: G1 "İlerleme (otomatik)" ise eski düzendir. */
+function eskiIlerlemeMi_(sh) {
+  if (sh.getLastRow() === 0) return false;
+  const b = sh.getRange(1, ESKI_ILERLEME_SUTUN, 1, 1).getValues()[0][0];
+  return sade_(hucre_(b)).indexOf('ilerleme') === 0;
+}
+
+/** Eski düzendeki satırları (JSON G..Z) yeni düzene (özet A..L, JSON M..) çevirir. Ayetler son başarısına göre kutuya yerleşir. */
+function ilerlemeTasi_(sh) {
+  const kilit = KILIT_BENDE ? null : LockService.getScriptLock();
+  if (kilit) kilit.waitLock(25000);
+  try {
+    if (!eskiIlerlemeMi_(sh)) return;
+    const son = sh.getLastRow();
+    const eskiGen = ESKI_ILERLEME_SUTUN - 1 + ILERLEME_EN_COK_SUTUN;
+    const gen = ILERLEME_OZET + ILERLEME_EN_COK_SUTUN;
+    const ay = ayarlarOku_(), tk = takvim_();
+    const satirlar = son >= 2 ? sh.getRange(2, 1, son - 1, eskiGen).getValues() : [];
+    const yeni = satirlar.map(function (r) {
+      if (!hucre_(r[0])) return bosDizi_(gen);
+      const ayr = ilerlemeAyir_(jsonParcaOku_(r.slice(ESKI_ILERLEME_SUTUN - 1)), ay.aralik, tk);
+      return ilerlemeSatiri_(hucre_(r[0]), hucre_(r[1]), Number(r[2]) || 0, ayr.ayetler, null, hucre_tarihSaat_(r[5]), tk.bugun);
+    });
+    const baslik = TANIMLAR.ilerleme.basliklar;
+    sh.getRange(1, 1, 1, gen).setValues([baslik.concat(bosDizi_(gen - baslik.length))]).setFontWeight('bold');
+    if (yeni.length) sh.getRange(2, 1, yeni.length, gen).setValues(yeni);
+  } finally {
+    if (kilit) kilit.releaseLock();
+  }
+}
+
+function bosDizi_(n) { const a = []; for (let i = 0; i < n; i++) a.push(''); return a; }
+
+// ------------------------------------------------------------------ tekrar (Leitner kutuları)
+
+function simdi_() { return new Date(); }
+
+/** Saat dilimine göre gün numarası (1970'ten beri) ve günün kaçıncı saniyesi. */
+function takvim_(d) {
+  d = d || simdi_();
+  const g = Utilities.formatDate(d, SAAT_DILIMI, 'yyyy-MM-dd HH:mm:ss').split(/[- :]/).map(Number);
+  const bugun = Math.round(Date.UTC(g[0], g[1] - 1, g[2]) / 86400000);
+  const gunSn = g[3] * 3600 + g[4] * 60 + g[5];
+  const sn = Math.floor(d.getTime() / 1000);
+  const fark = bugun * 86400 + gunSn - sn; // saat dilimi farkı (sn)
+  return { bugun: bugun, gunSn: gunSn, sn: sn, gun: function (t) { return Math.floor((Number(t) + fark) / 86400); } };
+}
+
+/**
+ * Ham ilerleme → { ayetler: { "bölüm|ayet": kayıt }, seri: [seri, en uzun, son gün] | null }
+ * Kayıt: [kez, son %, en iyi %, zaman (sn), kutu 1–4, tekrar günü, yıldız 0/1, ilk gün]
+ * 1.x kayıtları ([kez, son, en iyi, zaman]) son başarısına göre kutuya yerleşir: %90+ 🟠, altı 🔴.
+ */
+function ilerlemeAyir_(ham, aralik, tk) {
+  const ayetler = {};
+  let seri = null;
+  Object.keys(ham || {}).forEach(function (k) {
+    const e = ham[k];
+    if (k === '~') {
+      if (Array.isArray(e) && e.length >= 3) seri = [Number(e[0]) || 0, Number(e[1]) || 0, Number(e[2]) || 0];
+      return;
+    }
+    if (k.indexOf('|') < 0 || !Array.isArray(e)) return;
+    const x = [0, 1, 2, 3].map(function (i) { return Number(e[i]) || 0; });
+    const gun = x[3] ? tk.gun(x[3]) : tk.bugun;
+    let kutu = Math.floor(Number(e[4]));
+    let vade = typeof e[5] === 'number' ? Math.floor(e[5]) : NaN;
+    if (!(kutu >= 1 && kutu <= 4)) { kutu = x[1] >= EZBER_ESIGI ? 2 : 1; vade = NaN; }
+    if (!isFinite(vade)) vade = gun + aralik[kutu - 1];
+    const ilk = typeof e[7] === 'number' ? Math.floor(e[7]) : gun;
+    ayetler[k] = [x[0], x[1], x[2], x[3], kutu, vade, e[6] ? 1 : 0, ilk];
+  });
+  return { ayetler: ayetler, seri: seri };
+}
+
+/**
+ * Bir çalışmanın bir ayete etkisi. e: önceki kayıt (yoksa null: ilk kez çalışılıyor). y: ayetin bu çalışmadaki yüzdesi.
+ * - İlk kez: 🔴 1. kutu, yarın tekrar.
+ * - %90+: tekrar günü geldiyse bir üst kutu (günü gelmediyse kutu değişmez).
+ * - %60–89: bir alt kutu · %60 altı: 1. kutu. 1. kutuya düşen ayetin ⭐'ı silinir.
+ * - Ezberden yazma (tamamlama) isteğe bağlıdır: %90+ ⭐ verir; düşük sonuç kutuyu düşürmez.
+ */
+function kutuGuncelle_(e, y, tur, tk, aralik) {
+  const yazma = tur === 'tamamlama';
+  const bugun = tk.bugun;
+  if (!e) return [1, y, y, tk.sn, 1, bugun + aralik[0], yazma && y >= EZBER_ESIGI ? 1 : 0, bugun];
+  let kutu = e[4], vade = e[5], yildiz = e[6];
+  if (y >= EZBER_ESIGI) {
+    if (bugun >= vade) { kutu = Math.min(4, kutu + 1); vade = bugun + aralik[kutu - 1]; }
+    if (yazma) yildiz = 1;
+  } else if (!yazma) {
+    kutu = y >= ORTA_ESIK ? Math.max(1, kutu - 1) : 1;
+    vade = bugun + aralik[kutu - 1];
+    if (kutu === 1) yildiz = 0;
+  }
+  return [e[0] + 1, y, Math.max(e[2], y), tk.sn, kutu, vade, yildiz, e[7]];
+}
+
+/** Seri: o gün en az bir çalışma bitirildiyse devam eder. [seri, en uzun, son çalışma günü] */
+function seriIlerlet_(m, bugun) {
+  m = m ? m.slice() : [0, 0, 0];
+  if (m[2] === bugun) return m;
+  m[0] = m[2] === bugun - 1 ? m[0] + 1 : 1;
+  m[2] = bugun;
+  m[1] = Math.max(m[1], m[0]);
+  return m;
+}
+
+/** Ekranda görünen seri: dün ya da bugün çalışıldıysa sürer, yoksa 0. */
+function seriGoster_(m, bugun) {
+  if (!m) return { gun: 0, enUzun: 0, bugunCalisildi: false };
+  return { gun: m[2] >= bugun - 1 ? m[0] : 0, enUzun: m[1], bugunCalisildi: m[2] === bugun };
 }
 
 // ------------------------------------------------------------------ sayfalar

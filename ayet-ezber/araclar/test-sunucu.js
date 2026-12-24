@@ -60,9 +60,11 @@ test('kurulum: sayfalar başlıklarıyla oluşur, Ayarlar\'a Üst/Alt Başlık s
   assert.strictEqual(r.ok, true);
   assert.deepStrictEqual(r.sayfalar, ['Ayarlar', 'İçerik', 'Kullanıcılar', 'Yöneticiler', 'Çalışmalar', 'İlerleme']);
   assert.deepStrictEqual(o.sayfa('İçerik').veri[0], ['Bölüm (1. kademe)', 'Ayet (2. kademe)', 'İçerik', 'Boşluklar (yönetici seçer)', 'Konumlar (otomatik)']);
-  assert.deepStrictEqual(o.sayfa('Ayarlar').veri.map(x => x[0]), ['Ayar', 'Üst Başlık', 'Alt Başlık']);
+  assert.deepStrictEqual(o.sayfa('Ayarlar').veri.map(x => x[0]), ['Ayar', 'Üst Başlık', 'Alt Başlık', 'Kutu Aralıkları (gün)', 'Günlük Yeni Ayet', 'Günlük En Çok Tekrar']);
+  assert.deepStrictEqual(j(o.sayfa('Ayarlar').veri.slice(3).map(x => x[1])), ['1, 3, 7, 30', 3, 30]);
   o.b.kurulum();
-  assert.strictEqual(o.sayfa('Ayarlar').veri.length, 3, 'ikinci kurulumda satırlar çoğalmaz');
+  assert.strictEqual(o.sayfa('Ayarlar').veri.length, 6, 'ikinci kurulumda satırlar çoğalmaz');
+  assert.strictEqual(o.sayfa('İlerleme').veri[0][12], 'İlerleme (otomatik)');
 });
 
 test('kurulum: kullanıcının kendi "1. kademe | 2. kademe | içerik" sayfası içerik sayfası olarak tanınır', () => {
@@ -140,7 +142,10 @@ test('çalışma kaydı: Çalışmalar\'a satır, İlerleme\'ye ayet ayet son/en
   const r2 = o.istek({ action: 'calismaKaydet', token: o.kt, bolum: '1', ayetler: ['2'], tur: 'tamamlama', dogru: 3, toplam: 5, sure: 20 });
   assert.deepStrictEqual(r2.ilerleme['1|2'].slice(0, 3), [2, 60, 100]);
   const il = o.sayfa('İlerleme').veri;
-  assert.deepStrictEqual(j(il[1].slice(0, 5)), ['ayse', 'Ayşe Yılmaz', 2, 3, 0]);
+  // A..K: kullanıcı, ad, çalışma, çalışılan ayet, 🔴 🟠 🟡 🟢, ⭐, seri, en uzun seri
+  assert.deepStrictEqual(j(il[1].slice(0, 11)), ['ayse', 'Ayşe Yılmaz', 2, 3, 3, 0, 0, 0, 0, 1, 1]);
+  assert.deepStrictEqual(r2.ilerleme['1|2'].slice(4, 7), [1, r2.bugun + 1, 0], 'ilk çalışma 🔴; düşük ezberden yazma kutuyu değiştirmez');
+  assert.deepStrictEqual(j(r2.seri), { gun: 1, enUzun: 1, bugunCalisildi: true });
   // başlangıçta ilerleme geri gelir
   const b = o.istek({ action: 'baslangic', token: o.kt });
   assert.deepStrictEqual(b.ilerleme['1|3'].slice(0, 3), [1, 33, 33]);
@@ -199,14 +204,129 @@ test('elle yazılan boşluklar: metin değişse de kelimeler yeniden bulunur; bu
 test('ilerleme çok büyürse birkaç hücreye bölünür ve doğru okunur', () => {
   const o = hazir();
   const il = {};
-  for (let i = 0; i < 4000; i++) il['bolum-' + i + '|' + i] = [3, 95, 100, 1765000000];
+  for (let i = 0; i < 4000; i++) il['bolum-' + i + '|' + i] = [3, 95, 100, 1765000000, 2, 20500, i % 2, 20400];
   const t = o.b.ilerlemeTablosu_();
-  o.b.ilerlemeYaz_(t.sh, 2, { kullanici: 'ayse', ad: 'Ayşe' }, 1, il, new Date());
+  o.b.ilerlemeYaz_(t.sh, 2, { kullanici: 'ayse', ad: 'Ayşe' }, 1, il, [2, 5, 20499], new Date(), 20500);
   const satir = o.sayfa('İlerleme').veri[1];
-  assert.ok(satir.slice(6).filter(Boolean).length >= 3, 'en az üç hücre');
-  assert.ok(satir.slice(6).every(x => String(x).length <= 45000));
-  assert.strictEqual(Object.keys(o.b.ilerlemeOku_(t.sh, 2)).length, 4000);
-  assert.strictEqual(satir[4], 4000);
+  assert.ok(satir.slice(12).filter(Boolean).length >= 3, 'en az üç hücre');
+  assert.ok(satir.slice(12).every(x => String(x).length <= 45000));
+  assert.strictEqual(Object.keys(o.b.ilerlemeOku_(t.sh, 2)).length, 4001, '4000 ayet + seri');
+  assert.deepStrictEqual(j(satir.slice(3, 11)), [4000, 0, 4000, 0, 0, 2000, 2, 5]);
+});
+
+// ------------------------------------------------------------------ tekrar sistemi
+
+/** Testte "bugün"ü elle ayarlar: D gün sonrası, öğlen 12:00 (yerel saat). */
+function gunAyarla(o, d) {
+  const t = new Date(2026, 0, 5 + d, 12, 0, 0);
+  o.b.simdi_ = () => t;
+}
+
+test('kutular: ilk çalışma 🔴; günü gelince %90+ bir üst kutu, günü gelmeden yükselmez; ⭐ ezberden yazmayla', () => {
+  const o = hazir();
+  const k = (tur, yuzde, ayet) => {
+    const r = o.istek({ action: 'calismaKaydet', token: o.kt, bolum: '1', ayetler: [ayet || '1'], tur, dogru: yuzde, toplam: 100 });
+    assert.strictEqual(r.ok, true, JSON.stringify(r));
+    return r;
+  };
+  gunAyarla(o, 0);
+  let r = k('siralama', 100);
+  const D = r.bugun;
+  const e = () => j(r.ilerleme['1|1']).slice(4); // [kutu, tekrar günü, yıldız, ilk gün]
+  assert.deepStrictEqual(e(), [1, D + 1, 0, D], 'ilk kez: 🔴, yarın');
+  assert.deepStrictEqual(j(r.degisim['1']), { once: 0, sonra: 1, yildiz: 0, yildizOnce: 0, yuzde: 100 });
+  r = k('siralama', 100);
+  assert.deepStrictEqual(e(), [1, D + 1, 0, D], 'aynı gün yeniden: yükselmez');
+  gunAyarla(o, 1); r = k('bosluk', 100);
+  assert.deepStrictEqual(e(), [2, D + 4, 0, D], 'günü geldi: 🟠, 3 gün sonra');
+  gunAyarla(o, 2); r = k('bosluk', 100);
+  assert.deepStrictEqual(e(), [2, D + 4, 0, D], 'günü gelmeden: değişmez');
+  gunAyarla(o, 4); r = k('siralama', 95);
+  assert.deepStrictEqual(e(), [3, D + 11, 0, D], '🟡, 7 gün sonra');
+  assert.deepStrictEqual(j(r.seri), { gun: 1, enUzun: 3, bugunCalisildi: true }, '3. günde ara verildi: seri yeniden başlar');
+  gunAyarla(o, 11); r = k('siralama', 100);
+  assert.deepStrictEqual(e(), [4, D + 41, 0, D], '🟢, 30 gün sonra');
+  gunAyarla(o, 41); r = k('tamamlama', 100);
+  assert.deepStrictEqual(e(), [4, D + 71, 1, D], '🟢 kalır, ezberden yazma ⭐ verir');
+  gunAyarla(o, 42); r = k('tamamlama', 50);
+  assert.deepStrictEqual(e(), [4, D + 71, 1, D], 'düşük ezberden yazma bir şey düşürmez');
+  r = k('bosluk', 75);
+  assert.deepStrictEqual(e(), [3, D + 49, 1, D], '%60–89: bir alt kutu, ⭐ kalır');
+  r = k('siralama', 40);
+  assert.deepStrictEqual(e(), [1, D + 43, 0, D], '%60 altı: 🔴, ⭐ silinir');
+  assert.deepStrictEqual(j(r.degisim['1']), { once: 3, sonra: 1, yildiz: 0, yildizOnce: 1, yuzde: 40 });
+  const il = o.sayfa('İlerleme').veri[1];
+  assert.deepStrictEqual(j(il.slice(2, 11)), [10, 1, 1, 0, 0, 0, 0, 2, 3]);
+  // başlangıçta gün ve ayarlar gelir
+  const b = o.istek({ action: 'baslangic', token: o.kt });
+  assert.strictEqual(b.bugun, D + 42);
+  assert.deepStrictEqual(j(b.ayarlar.aralik), [1, 3, 7, 30]);
+  assert.deepStrictEqual(j(b.seri), { gun: 2, enUzun: 3, bugunCalisildi: true });
+  gunAyarla(o, 44);
+  assert.deepStrictEqual(j(o.istek({ action: 'baslangic', token: o.kt }).seri), { gun: 0, enUzun: 3, bugunCalisildi: false }, 'bir gün ara: seri biter');
+});
+
+test('kutular: aralıklar ve günlük sayılar Ayarlar sayfasından', () => {
+  const o = hazir();
+  const a = o.sayfa('Ayarlar').veri;
+  a[3][1] = '1-2-5-15';
+  a[4][1] = 5;
+  a[5][1] = 'çok';
+  gunAyarla(o, 0);
+  const b = o.istek({ action: 'baslangic', token: o.kt });
+  assert.deepStrictEqual(j(b.ayarlar).aralik, [1, 2, 5, 15]);
+  assert.strictEqual(b.ayarlar.gunlukYeni, 5);
+  assert.strictEqual(b.ayarlar.gunlukTekrar, 30, 'geçersiz değer: varsayılan');
+  o.istek({ action: 'calismaKaydet', token: o.kt, bolum: '1', ayetler: ['1'], tur: 'bosluk', dogru: 1, toplam: 1 });
+  gunAyarla(o, 1);
+  const r = o.istek({ action: 'calismaKaydet', token: o.kt, bolum: '1', ayetler: ['1'], tur: 'bosluk', dogru: 1, toplam: 1 });
+  assert.deepStrictEqual(j(r.ilerleme['1|1']).slice(4, 6), [2, r.bugun + 2]);
+  a[3][1] = '1, 3, 7';
+  assert.deepStrictEqual(j(o.istek({ action: 'baslangic', token: o.kt }).ayarlar.aralik), [1, 3, 7, 30], 'dört sayı değilse varsayılan');
+});
+
+test('eski (1.x) İlerleme sayfası yeni düzene taşınır; ayetler son başarısına göre kutuya yerleşir', () => {
+  const o = ortam();
+  const eskiJson = JSON.stringify({ '1|1': [2, 95, 100, 1767600000], '1|2': [1, 70, 70, 1767600000] });
+  o.g.depo.sayfalar.push({ ad: 'İlerleme', veri: [
+    ['Kullanıcı', 'Ad', 'Çalışma Sayısı', 'Çalışılan Ayet', 'Ezberlenen Ayet (%90+)', 'Son Çalışma', 'İlerleme (otomatik)'],
+    ['ayse', 'Ayşe Yılmaz', 3, 2, 1, '05.01.2026 10:00', eskiJson.slice(0, 20), eskiJson.slice(20)]
+  ] });
+  o.b.kurulum();
+  o.sayfa('Kullanıcılar').veri.push(['ayse', 1234, 'Ayşe Yılmaz', '']);
+  o.sayfa('İçerik').veri.push([1, 1, 'Bir'], [1, 2, 'İki']);
+  const il = o.sayfa('İlerleme').veri;
+  assert.strictEqual(il[0][12], 'İlerleme (otomatik)');
+  assert.strictEqual(il[0][4], '🔴 Kırmızı');
+  assert.deepStrictEqual(j(il[1].slice(0, 12)), ['ayse', 'Ayşe Yılmaz', 3, 2, 1, 1, 0, 0, 0, 0, 0, '05.01.2026 10:00']);
+  const k = o.istek({ action: 'giris', kullanici: 'ayse', sifre: '1234' });
+  assert.strictEqual(k.ok, true, JSON.stringify(k));
+  assert.deepStrictEqual(j(k.veri.ilerleme['1|1']).slice(0, 5), [2, 95, 100, 1767600000, 2]);
+  assert.deepStrictEqual(j(k.veri.ilerleme['1|2']).slice(0, 5), [1, 70, 70, 1767600000, 1]);
+  o.b.kurulum();
+  assert.strictEqual(o.sayfa('İlerleme').veri[1][4], 1, 'ikinci kurulum bir şey bozmaz');
+});
+
+test('yönetici: kullanıcının gözüyle (ilerleme, seri, çalışmalar); katılımcı başkasınınkini göremez', () => {
+  const o = hazir();
+  gunAyarla(o, 0);
+  o.istek({ action: 'calismaKaydet', token: o.kt, bolum: '1', ayetler: ['1', '2'], tur: 'bosluk', dogru: 4, toplam: 4 });
+  const v = o.istek({ action: 'kisiVerisi', token: o.yt, kullanici: 'AYSE' });
+  assert.strictEqual(v.ok, true, JSON.stringify(v));
+  assert.deepStrictEqual(j(v.kisi), { kullanici: 'ayse', ad: 'Ayşe Yılmaz' });
+  assert.deepStrictEqual(Object.keys(v.ilerleme), ['1|1', '1|2']);
+  assert.strictEqual(v.seri.gun, 1);
+  assert.deepStrictEqual(v.liste.map(x => x.ayetler), ['1–2']);
+  assert.strictEqual(typeof v.bugun, 'number');
+  assert.strictEqual(o.istek({ action: 'kisiVerisi', token: o.kt, kullanici: 'ayse' }).hata, 'yetki');
+  assert.strictEqual(o.istek({ action: 'kisiVerisi', token: o.yt, kullanici: 'kimse' }).hata, 'yok');
+  const y = o.istek({ action: 'yonetimVeri', token: o.yt });
+  assert.deepStrictEqual(j(y.kisiler[0].kutular), [2, 0, 0, 0]);
+  assert.deepStrictEqual(y.kisiler.map(k => k.kullanici), ['ayse'], 'pasif hesap listelenmez');
+  o.sayfa('Kullanıcılar').veri.push(['yeni', 'x', 'Yeni Kişi', 'Aktif']);
+  const y2 = o.istek({ action: 'yonetimVeri', token: o.yt });
+  assert.deepStrictEqual(j(y2.kisiler[1]), { kullanici: 'yeni', ad: 'Yeni Kişi', calisma: 0, calisilan: 0, kutular: [0, 0, 0, 0], yildiz: 0, son: '' }, 'hiç çalışmamış katılımcı da listelenir');
+  assert.strictEqual(o.istek({ action: 'kisiVerisi', token: o.yt, kullanici: 'yeni' }).ok, true);
 });
 
 test('aralık yazısı', () => {

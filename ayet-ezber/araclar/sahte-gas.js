@@ -166,7 +166,8 @@
       formatDate: function (d, tz, kalip) {
         var iki = function (n) { return String(n).padStart(2, '0'); };
         return kalip.replace('dd', iki(d.getDate())).replace('MM', iki(d.getMonth() + 1))
-          .replace('yyyy', d.getFullYear()).replace('HH', iki(d.getHours())).replace('mm', iki(d.getMinutes()));
+          .replace('yyyy', d.getFullYear()).replace('HH', iki(d.getHours())).replace('mm', iki(d.getMinutes()))
+          .replace('ss', iki(d.getSeconds()));
       }
     };
     g.depo = depo;

@@ -17,8 +17,9 @@
   const CALISMALAR = {
     bosluk: { ad: 'Boşlukları doldurun', ikon: '🧩', aciklama: 'Boşluğa uygun kelimeyi seçin. Cümleyi tamamlamaya çalışın!' },
     siralama: { ad: 'Kelime Sıralaması', ikon: '🔀', aciklama: 'Kelimeleri doğru sıraya göre düzenleyin. Metnin tamamını ezberlemeye çalışın!', eskiAdlar: ['Cümle Sıralaması'] },
-    tamamlama: { ad: 'Cümleyi tamamlayın', ikon: '✍️', aciklama: 'Metnin tamamına bakmadan yazarak mükemmel bir şekilde öğrenin!' }
+    tamamlama: { ad: 'Cümleyi tamamlayın', ikon: '✍️', aciklama: 'İsteğe bağlı: metne bakmadan ezberden yazın. %' + 90 + ' ve üstü ayete ⭐ kazandırır!' }
   };
+  const ADIM_AYET = 5; // Bugünün Tekrarı'nda bir adımda en çok kaç ayet
 
   const S = {
     oturum: depoOku('aye_oturum'),
@@ -26,7 +27,9 @@
     temizle: [],
     sonRota: '',
     yonetim: null,
-    secim: {}
+    secim: {},
+    bakis: null,     // yönetici bir katılımcının gözünden bakıyorsa: { kisi, ilerleme, seri, liste, bugun, … }
+    gunYapilan: null // bu oturumda bitirilen ama sunucuya henüz yansımayan ayetler (yönetici denemesi ya da kayıt hatası)
   };
   if (S.oturum) {
     S.veri = depoOku('aye_veri_' + S.oturum.kullanici);
@@ -132,22 +135,146 @@
     }
     return null;
   }
-  function ilerlemeAl(b, no) {
-    const il = (S.veri && S.veri.ilerleme) || {};
-    return il[b.anahtar + '|' + sade(no)] || null;
+  // ------------------------------------------------------------------ tekrar sistemi (Leitner kutuları)
+  // Her ayet bir kutudadır: 0 yeni (⚪) · 1 🔴 her gün · 2 🟠 3 günde bir · 3 🟡 haftada bir · 4 🟢 ayda bir
+  const KUTU = [
+    { ad: 'Yeni', ikon: '⚪' }, { ad: 'Kırmızı', ikon: '🔴' }, { ad: 'Turuncu', ikon: '🟠' },
+    { ad: 'Sarı', ikon: '🟡' }, { ad: 'Yeşil', ikon: '🟢' }
+  ];
+  function ayarlar() { return (S.veri && S.veri.ayarlar) || {}; }
+  function esik() { return ayarlar().ezberEsigi || 90; }
+  function kutuAraligi(k) { const a = ayarlar().aralik; return (Array.isArray(a) && a[k - 1]) || [1, 3, 7, 30][k - 1]; }
+  function siklikYazisi(gun) {
+    return gun === 1 ? 'Her gün' : gun === 7 ? 'Haftada bir' : gun === 14 ? '2 haftada bir' : gun === 30 ? 'Ayda bir' : gun + ' günde bir';
   }
-  function esik() { return (S.veri && S.veri.ayarlar && S.veri.ayarlar.ezberEsigi) || 90; }
-  /** 'yeni' | 'calisildi' | 'ezber' */
-  function ayetDurumu(b, no) {
+  function kutuSiklik(k) { return k ? siklikYazisi(kutuAraligi(k)) : 'İlk defa'; }
+  /** Ekrandaki kişinin verisi: katılımcının kendisi ya da yöneticinin gözünden baktığı kişi. */
+  function kaynak() { return S.bakis || S.veri || {}; }
+  function kaynakKullanici() { return S.bakis ? S.bakis.kisi.kullanici : (S.oturum ? S.oturum.kullanici : ''); }
+  function katilimciGibi() { return !yonetici() || !!S.bakis; }
+  function ilerleme() { return kaynak().ilerleme || {}; }
+  function seriAl() { return kaynak().seri || { gun: 0, enUzun: 0, bugunCalisildi: false }; }
+  /** Bugünün numarası: telefonun saatine değil, sunucunun bildirdiği güne göre (sayfa açık kalsa da gece yarısı ilerler). */
+  function bugunNo() {
+    const v = kaynak();
+    if (typeof v.bugun !== 'number') return Math.floor(Date.now() / 86400000);
+    const gecen = Math.max(0, (Date.now() - (v.alindi || Date.now())) / 1000);
+    return v.bugun + Math.floor(((v.gunSaniye || 0) + gecen) / 86400);
+  }
+  /** Bir zamanın (saniye) gün numarası. */
+  function gunu(sn) {
+    const v = kaynak();
+    const fark = typeof v.bugun === 'number' ? v.bugun * 86400 + (v.gunSaniye || 0) - (v.zaman || 0) / 1000 : 0;
+    return Math.floor((Number(sn) + fark) / 86400);
+  }
+  function ilerlemeAl(b, no) { return ilerleme()[b.anahtar + '|' + sade(no)] || null; }
+  /** Ayetin durumu: { kutu 0–4, vade (tekrar günü), yildiz, bekliyor (tekrar günü geldi), x (ham kayıt) } */
+  function ayetKaydi(b, no) {
     const x = ilerlemeAl(b, no);
-    if (!x) return 'yeni';
-    return x[1] >= esik() ? 'ezber' : 'calisildi';
+    if (!x) return { kutu: 0, vade: null, yildiz: false, bekliyor: false, x: null };
+    const kutu = x[4] >= 1 && x[4] <= 4 ? x[4] : (x[1] >= esik() ? 2 : 1);
+    const vade = typeof x[5] === 'number' ? x[5] : bugunNo();
+    return { kutu: kutu, vade: vade, yildiz: !!x[6], bekliyor: vade <= bugunNo(), x: x };
+  }
+  function vadeYazisi(d) {
+    const f = d.vade - bugunNo();
+    return f <= 0 ? 'bugün tekrar' : f === 1 ? 'yarın tekrar' : f + ' gün sonra tekrar';
   }
   function bolumOzeti(b) {
-    let ezber = 0, calisildi = 0;
-    b.ayetler.forEach(function (a) { const d = ayetDurumu(b, a.no); if (d === 'ezber') ezber++; if (d !== 'yeni') calisildi++; });
-    return { ezber: ezber, calisildi: calisildi, toplam: b.ayetler.length };
+    const kutular = [0, 0, 0, 0, 0];
+    let yildiz = 0, bekleyen = 0;
+    b.ayetler.forEach(function (a) {
+      const d = ayetKaydi(b, a.no);
+      kutular[d.kutu]++;
+      if (d.yildiz) yildiz++;
+      if (d.kutu && d.bekliyor) bekleyen++;
+    });
+    return { kutular: kutular, yildiz: yildiz, bekleyen: bekleyen, toplam: b.ayetler.length, calisildi: b.ayetler.length - kutular[0] };
   }
+  /** Kapsülün sınıfları: k0–k4, tekrar günü geldiyse "vade", ⭐ varsa "yildiz". */
+  function kapsulSinifi(d) { return 'k' + d.kutu + (d.kutu && d.bekliyor ? ' vade' : '') + (d.yildiz ? ' yildiz' : ''); }
+  function kutuRozeti(k, sayi_, kucuk) {
+    return h('span', { class: 'aye-kutu-rozet k' + k + (kucuk ? ' kucuk' : ''), title: KUTU[k].ad + ' · ' + kutuSiklik(k) },
+      h('i', { 'aria-hidden': 'true' }), sayi_ === undefined ? KUTU[k].ad : sayi(sayi_));
+  }
+
+  /** Kişiye ve güne bağlı, her gün farklı ama gün içinde değişmeyen sıra için. */
+  function ozet32(s) {
+    let x = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619) >>> 0;
+    x ^= x >>> 15; x = Math.imul(x, 2246822507) >>> 0; x ^= x >>> 13;
+    return x >>> 0;
+  }
+  function oturumYapilanlari() {
+    const g = bugunNo(), kim = kaynakKullanici();
+    if (!S.gunYapilan || S.gunYapilan.gun !== g || S.gunYapilan.kim !== kim) S.gunYapilan = { gun: g, kim: kim, k: {} };
+    return S.gunYapilan.k;
+  }
+
+  /**
+   * Bugünün Tekrarı: tekrar günü gelmiş ayetler (en acil olanlar, günlük sınır kadar) ve birkaç yeni ayet.
+   * Sıra: 🆕 ilk defa → 🔴 → 🟠 → 🟡 → 🟢; her grubun içi her gün farklı karışık.
+   * Adım: aynı gruptan ve aynı bölümden en çok ADIM_AYET ayet.
+   */
+  function bugununPlani() {
+    const il = ilerleme(), bugun = bugunNo(), ay = ayarlar();
+    const gunlukYeni = ay.gunlukYeni >= 0 ? ay.gunlukYeni : 3;
+    const gunlukTekrar = ay.gunlukTekrar >= 1 ? ay.gunlukTekrar : 30;
+    const yapilan = oturumYapilanlari();
+    const liste = bolumler();
+    const bekleyen = [], yeniAday = [];
+    let bugunYeni = 0, bugunTekrar = 0, sonB = -1, sonZaman = -1, yarin = 0;
+    liste.forEach(function (b, bi) {
+      b.ayetler.forEach(function (a, ai) {
+        const k = b.anahtar + '|' + sade(a.no);
+        const x = il[k];
+        if (yapilan[k]) return;
+        if (!x) { yeniAday.push({ b: b, a: a, k: k, bi: bi, ai: ai, kutu: 0 }); return; }
+        if (x[3] > sonZaman) { sonZaman = x[3]; sonB = bi; }
+        if (x[7] === bugun) bugunYeni++; else if (gunu(x[3]) === bugun) bugunTekrar++;
+        const d = ayetKaydi(b, a.no);
+        if (d.vade <= bugun) bekleyen.push({ b: b, a: a, k: k, kutu: d.kutu, vade: d.vade, yildiz: d.yildiz });
+        else if (d.vade === bugun + 1) yarin++;
+      });
+    });
+    Object.keys(yapilan).forEach(function (k) { if (yapilan[k] === 'yeni') bugunYeni++; else bugunTekrar++; });
+    bekleyen.sort(function (x, y) { return x.kutu - y.kutu || x.vade - y.vade; });
+    const tekrarlar = bekleyen.slice(0, Math.max(0, gunlukTekrar - bugunTekrar));
+    const ertelenen = bekleyen.length - tekrarlar.length;
+    const yeniHakki = ertelenen > 0 ? 0 : Math.max(0, gunlukYeni - bugunYeni); // tekrar birikmişse yeni ayet gelmez
+    const n = liste.length || 1;
+    if (sonB >= 0) {
+      yeniAday.sort(function (x, y) { return ((x.bi - sonB + n) % n) - ((y.bi - sonB + n) % n) || x.ai - y.ai; });
+    }
+    const yeniler = yeniAday.slice(0, yeniHakki);
+    const tohum = kaynakKullanici() + '|' + bugun + '|';
+    const gruplar = [{ kutu: 0, liste: yeniler }].concat([1, 2, 3, 4].map(function (k) {
+      return { kutu: k, liste: tekrarlar.filter(function (x) { return x.kutu === k; }) };
+    }));
+    const adimlar = [];
+    gruplar.forEach(function (g) {
+      g.liste.sort(function (x, y) { return ozet32(tohum + x.k) - ozet32(tohum + y.k); });
+      const sira = [], bolumde = {};
+      g.liste.forEach(function (x) {
+        if (!bolumde[x.b.anahtar]) { bolumde[x.b.anahtar] = []; sira.push(x.b.anahtar); }
+        bolumde[x.b.anahtar].push(x);
+      });
+      sira.forEach(function (an) {
+        const l = bolumde[an];
+        for (let i = 0; i < l.length; i += ADIM_AYET) adimlar.push({ kutu: g.kutu, b: l[0].b, ogeler: l.slice(i, i + ADIM_AYET) });
+      });
+    });
+    return {
+      gruplar: gruplar, adimlar: adimlar, toplam: yeniler.length + tekrarlar.length, ertelenen: ertelenen,
+      yarin: yarin + ertelenen, bugunYapilan: bugunYeni + bugunTekrar
+    };
+  }
+  /** Adımın çalışması: yeni ve 🔴 → Boşlukları doldurun (metnin çoğu görünür) · 🟠 🟡 🟢 → Kelime Sıralaması. */
+  function adimTuru(adim) {
+    const ayetler = adim.ogeler.map(function (x) { return x.a; });
+    return adim.kutu >= 2 && siraKelimeSayisi(ayetler) >= 2 ? 'siralama' : 'bosluk';
+  }
+
   function secimAl(b) {
     const x = S.secim[b.anahtar];
     if (!x || !(x.bas >= 0) || !(x.son >= x.bas) || x.son >= b.ayetler.length) return null;
@@ -319,12 +446,13 @@
       if (!oturum || S.oturum !== oturum) return j;
       const bekliyordu = !S.veri;
       S.veri = j;
+      S.veri.alindi = Date.now();
       veriKaydet();
-      const ad = rota().ad;
+      const r = rota(), ad = r.ad;
       const yaziyor = document.activeElement && document.activeElement.closest &&
         document.activeElement.closest('input, textarea, .ezb-isaret-alani');
       // Çalışma ya da işaretleme sürerken ekran yeniden çizilmez
-      if ((bekliyordu || ad === 'bolumler' || ad === 'bolum') && !yaziyor) ciz();
+      if ((bekliyordu || ad === 'bolumler' || ad === 'bolum' || (ad === 'bugun' && !r.p[0]) || ad === 'calismalarim') && !yaziyor && !S.bakis) ciz();
       return j;
     }).catch(function (e) {
       if (e.kod !== 'oturum') bildir(e.message, 'hata');
@@ -333,7 +461,7 @@
 
   function oturumuKapat(mesaj) {
     if (S.oturum) depoYaz('aye_veri_' + S.oturum.kullanici, null);
-    S.oturum = null; S.veri = null; S.yonetim = null; S.secim = {};
+    S.oturum = null; S.veri = null; S.yonetim = null; S.secim = {}; S.bakis = null; S.gunYapilan = null;
     depoYaz('aye_oturum', null);
     if (mesaj) S.girisMesaji = mesaj;
     if (location.hash && location.hash !== '#/') location.hash = '#/'; // hashchange yeniden çizer
@@ -440,20 +568,23 @@
     if (!S.oturum) { girisEkrani(); return; }
 
     const ad = r.ad;
+    if (S.bakis && (ad === 'yonetim' || ad === 'kisiler' || ad === 'bakis')) S.bakis = null; // yönetici ekranlarına dönünce bakış biter
     const aktif = ad === 'bolum' || ad === 'calis' ? 'bolumler' : ad;
     const icerik = iskelet(aktif);
     if (!S.veri) { icerik.appendChild(yukleniyor('İçerik yükleniyor…')); return; }
     if (ad === 'bolum') bolumEkrani(icerik, r.p[0]);
     else if (ad === 'calis') calismaEkrani(icerik, r.p[0], r.p[1], r.p[2]);
-    else if (ad === 'calismalarim') calismalarimEkrani(icerik);
+    else if (ad === 'bugun' && katilimciGibi()) { if (r.p[0] === 'adim') adimEkrani(icerik); else bugunEkrani(icerik); }
+    else if (ad === 'calismalarim' && katilimciGibi()) calismalarimEkrani(icerik);
     else if (ad === 'yonetim' && yonetici()) yonetimEkrani(icerik, r.p[0], r.p[1]);
     else if (ad === 'kisiler' && yonetici()) kisilerEkrani(icerik);
+    else if (ad === 'bakis' && yonetici()) bakisBaslat(icerik, r.p[0]);
     else anaSayfa(icerik);
   }
 
   function menuOgeleri() {
-    if (yonetici()) return [['bolumler', '📖', 'Bölümler'], ['yonetim', '✏️', 'Boşluklar'], ['kisiler', '👥', 'Katılımcılar']];
-    return [['bolumler', '📖', 'Bölümler'], ['calismalarim', '🕒', 'Çalışmalarım']];
+    if (yonetici() && !S.bakis) return [['bolumler', '📖', 'Bölümler'], ['yonetim', '✏️', 'Boşluklar'], ['kisiler', '👥', 'Katılımcılar']];
+    return [['bolumler', '📖', 'Bölümler'], ['bugun', '📅', 'Bugün'], ['calismalarim', '🕒', 'Çalışmalarım']];
   }
 
   function iskelet(aktif) {
@@ -465,12 +596,19 @@
         return h('a', { href: '#/' + o[0], class: sec(o[0]) }, o[1] + ' ' + o[2]);
       })),
       h('div', { class: 'ezb-bosluk-esnek' }),
-      yonetici() ? h('span', { class: 'ezb-rozet-puan', title: 'Yönetici olarak giriş yaptınız' }, '🛡️ Yönetici') : null,
+      yonetici() && !S.bakis ? h('span', { class: 'ezb-rozet-puan', title: 'Yönetici olarak giriş yaptınız' }, '🛡️ Yönetici') : null,
       okumaDugmesi(),
       temaDugmesi(),
       h('button', { class: 'ezb-dugme kucuk', type: 'button', title: 'Çıkış yap', onclick: cikisSor }, '⎋', h('span', { class: 'ezb-cikis-yazi' }, ' Çıkış'))
     );
     const icerik = h('main', { class: 'ezb-icerik', id: 'ezb-icerik' });
+    if (S.bakis) {
+      icerik.appendChild(h('div', { class: 'aye-bakis-serit', role: 'status' },
+        h('span', { class: 'aye-bakis-ikon', 'aria-hidden': 'true' }, '👁️'),
+        h('span', { class: 'aye-bakis-yazi' }, 'Gözünden bakıyorsunuz: ', h('b', null, S.bakis.kisi.ad),
+          h('small', null, 'Gördüğünüz her şey onun ekranıdır. Denemeleriniz kaydedilmez, renkleri değişmez.')),
+        h('a', { class: 'ezb-dugme kucuk', href: '#/kisiler', onclick: function () { S.bakis = null; } }, '✕ Çık')));
+    }
     const alt = h('nav', { class: 'ezb-alt-menu', 'aria-label': 'Alt menü' }, ogeler.map(function (o) {
       return h('a', { href: '#/' + o[0], class: sec(o[0]) }, h('span', { 'aria-hidden': 'true' }, o[1]), o[2]);
     }));
@@ -495,6 +633,8 @@
   function oturumAc(j, karsilama) {
     S.oturum = { token: j.token, kullanici: j.veri.kullanici.kullanici, ad: j.veri.kullanici.ad, rol: j.veri.kullanici.rol };
     S.veri = j.veri;
+    S.veri.alindi = Date.now();
+    S.bakis = null;
     S.secim = depoOku('aye_secim_' + S.oturum.kullanici) || {};
     depoYaz('aye_oturum', S.oturum);
     veriKaydet();
@@ -659,10 +799,18 @@
   function anaSayfa(icerik) {
     ustBaslik(icerik);
     const liste = bolumler();
+    if (liste.length && katilimciGibi()) icerik.appendChild(bugunKarti());
+    if (liste.length && yonetici() && !S.bakis) {
+      icerik.appendChild(h('a', { class: 'ezb-kart aye-ipucu-karti', href: '#/kisiler' },
+        h('span', { class: 'aye-devam-ikon', 'aria-hidden': 'true' }, '👁️'),
+        h('span', { class: 'aye-devam-yazi' }, h('b', null, 'Bir katılımcının gözünden bakın'),
+          h('span', null, 'Katılımcılar\'da bir kişiye dokunun: onun Bugünün Tekrarı listesini, renklerini ve çalışmalarını onun ekranındaki gibi görürsünüz.')),
+        h('span', { class: 'aye-ok', 'aria-hidden': 'true' }, '›')));
+    }
     icerik.appendChild(h('div', { class: 'aye-bolum-ust' },
       h('h2', { class: 'ezb-baslik' }, '📖 Bölümler'),
       h('p', { class: 'ezb-alt-baslik' }, liste.length
-        ? 'Bir bölüm seçin, ezberleyeceğiniz ayet aralığını işaretleyin ve çalışmaya başlayın.'
+        ? 'Kendiniz de çalışabilirsiniz: bir bölüm seçin, ayet aralığını işaretleyin ve başlayın.'
         : '')));
     if (!liste.length) {
       icerik.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' },
@@ -686,18 +834,65 @@
     }
     icerik.appendChild(h('div', { class: 'aye-bolumler' }, liste.map(function (b) {
       const o = bolumOzeti(b);
-      const yuzde = o.toplam ? Math.round(o.ezber * 100 / o.toplam) : 0;
+      const ozet = [];
+      if (katilimciGibi() && o.calisildi) {
+        [1, 2, 3, 4].forEach(function (k) { if (o.kutular[k]) ozet.push(kutuRozeti(k, o.kutular[k], true)); });
+        if (o.yildiz) ozet.push(h('span', { class: 'aye-kutu-rozet yildiz kucuk', title: 'Ezberden yazılan ayet' }, '⭐ ' + sayi(o.yildiz)));
+      }
       return h('a', { class: 'ezb-kart aye-bolum-karti', href: '#/' + yol('bolum', b.anahtar), 'data-bolum': b.anahtar },
         h('span', { class: 'aye-bolum-no', 'aria-hidden': 'true', dir: 'auto' }, /^\d+$/.test(b.ad) ? b.ad : b.ad.slice(0, 2)),
         h('span', { class: 'aye-bolum-govde' },
           h('b', { class: 'aye-bolum-ad', dir: 'auto' }, bolumAdi(b)),
-          h('small', { class: 'ezb-soluk' }, b.ayetler.length + ' ayet' + (o.calisildi ? ' · ' + o.ezber + ' ezberlendi · ' + o.calisildi + ' çalışıldı' : '')),
-          h('span', { class: 'ezb-cubuk yesil', title: '%' + yuzde + ' ezberlendi' }, h('span', { style: { width: yuzde + '%' } })),
+          h('small', { class: 'ezb-soluk' }, b.ayetler.length + ' ayet' + (o.calisildi && katilimciGibi()
+            ? ' · ' + o.calisildi + ' çalışıldı' + (o.bekleyen ? ' · ⏰ ' + o.bekleyen + ' bugün tekrar' : '') : '')),
+          ozet.length ? h('span', { class: 'aye-rozetler' }, ozet) : null,
+          katilimciGibi() ? renkCubugu(o) : null,
           b.ayetler.length <= 60 ? h('span', { class: 'aye-noktalar', 'aria-hidden': 'true' }, b.ayetler.map(function (a) {
-            return h('i', { class: ayetDurumu(b, a.no) });
+            return h('i', { class: kapsulSinifi(katilimciGibi() ? ayetKaydi(b, a.no) : { kutu: 0 }) });
           })) : null),
         h('span', { class: 'aye-ok', 'aria-hidden': 'true' }, '›'));
     })));
+  }
+
+  /** Bölümün renk dağılımı: 🟢 🟡 🟠 🔴 dilimleri soldan sağa. */
+  function renkCubugu(o) {
+    return h('span', { class: 'aye-renk-cubugu', title: [4, 3, 2, 1].map(function (k) { return KUTU[k].ikon + ' ' + o.kutular[k]; }).join(' · ') + ' · ⚪ ' + o.kutular[0] },
+      [4, 3, 2, 1].map(function (k) {
+        return o.kutular[k] ? h('i', { class: 'k' + k, style: { width: (o.kutular[k] * 100 / o.toplam) + '%' } }) : null;
+      }));
+  }
+
+  function seriRozeti() {
+    const sr = seriAl();
+    const yazi = sr.gun ? '🔥 ' + sr.gun + ' gün' : '🔥 0';
+    const ipucu = sr.gun
+      ? (sr.bugunCalisildi ? sr.gun + ' gündür aralıksız çalışıyorsunuz.' : 'Bugün bir çalışma yaparsanız seriniz ' + (sr.gun + 1) + ' gün olur.') + (sr.enUzun > sr.gun ? ' En uzun seri: ' + sr.enUzun + ' gün.' : '')
+      : 'Bugün bir çalışma yapın, seriniz başlasın.' + (sr.enUzun ? ' En uzun seri: ' + sr.enUzun + ' gün.' : '');
+    return h('span', { class: 'aye-seri' + (sr.gun ? ' acik' : '') + (sr.gun && !sr.bugunCalisildi ? ' bekliyor' : ''), title: ipucu, 'data-seri': sr.gun },
+      yazi, h('small', null, sr.gun ? (sr.bugunCalisildi ? 'seri' : 'bugün sürdür') : 'seri başlat'));
+  }
+
+  /** Ana sayfanın en üstündeki kart: bugün kaç ayet bekliyor, renklere göre; Başla. */
+  function bugunKarti() {
+    const p = bugununPlani();
+    const sayilar = p.gruplar.map(function (g) { return g.liste.length; });
+    const bitti = !p.toplam;
+    return h('div', { class: 'ezb-kart aye-bugun-karti' + (bitti ? ' bitti' : '') },
+      h('div', { class: 'aye-bugun-ust' },
+        h('span', { class: 'aye-bugun-ikon', 'aria-hidden': 'true' }, bitti ? '✅' : '📅'),
+        h('div', { class: 'aye-bugun-yazi' },
+          h('small', null, 'Bugünün Tekrarı'),
+          h('b', null, bitti ? (p.bugunYapilan ? 'Bugünlük tamam! 🎉' : 'Bugün bekleyen ayet yok') : p.toplam + ' ayet sizi bekliyor'),
+          h('span', null, bitti
+            ? (p.yarin ? 'Yarın ' + p.yarin + ' ayet sizi bekliyor.' : 'Bölümlerden yeni ayetler çalışabilirsiniz.')
+            : 'Önce ilk defa çalışacaklarınız, sonra zorluğa göre tekrarlar.')),
+        seriRozeti()),
+      bitti ? null : h('div', { class: 'aye-rozetler' }, sayilar.map(function (n, k) {
+        return n ? h('span', { class: 'aye-kutu-rozet k' + k }, h('i', { 'aria-hidden': 'true' }), (k ? KUTU[k].ad : 'İlk defa') + ' ' + n) : null;
+      })),
+      h('div', { class: 'aye-bugun-dugmeler' },
+        bitti ? null : h('a', { class: 'ezb-dugme ana', href: '#/bugun/adim' }, '▶ Başla'),
+        h('a', { class: 'ezb-dugme', href: '#/bugun' }, bitti ? '📅 Bugün' : '📋 Listeyi gör')));
   }
 
   // ------------------------------------------------------------------ bölüm: aralık seçimi
@@ -733,10 +928,7 @@
           h('button', { class: 'ezb-dugme kucuk', type: 'button', 'data-secim': 'tumu', onclick: function () { sec(0, b.ayetler.length - 1); } }, 'Tümü'),
           h('button', { class: 'ezb-dugme kucuk', type: 'button', 'data-secim': 'temizle', onclick: function () { bekleyen = -1; x = null; secimYaz(b, null); guncelle(); } }, 'Temizle'))),
       izgara, bilgi,
-      h('div', { class: 'aye-lejant ezb-kucuk ezb-soluk' },
-        h('span', null, h('i', { class: 'yeni' }), 'Çalışılmadı'),
-        h('span', null, h('i', { class: 'calisildi' }), 'Çalışıldı'),
-        h('span', null, h('i', { class: 'ezber' }), 'Ezberlendi (%' + esik() + '+)'))));
+      katilimciGibi() ? renkLejanti() : null));
 
     icerik.appendChild(h('h2', { class: 'ezb-h2 aye-ara-baslik' }, 'Çalışma türünü seçin'));
     icerik.appendChild(kartlar);
@@ -761,14 +953,17 @@
       izgara.textContent = '';
       b.ayetler.forEach(function (a, i) {
         const icinde = x && i >= x.bas && i <= x.son;
-        const sinif = ['aye-ayet-dugme', ayetDurumu(b, a.no)];
+        const d = katilimciGibi() ? ayetKaydi(b, a.no) : { kutu: 0 };
+        const sinif = ['aye-ayet-dugme', kapsulSinifi(d)];
         if (icinde) sinif.push('secili');
         if (x && (i === x.bas || i === x.son) && icinde) sinif.push('uc');
         if (i === bekleyen) sinif.push('bekliyor');
-        const il = ilerlemeAl(b, a.no);
         izgara.appendChild(h('button', {
-          type: 'button', class: sinif.join(' '), 'data-i': i, 'aria-pressed': String(!!icinde),
-          title: ayetAdi(a.no) + (il ? ' · son %' + il[1] + ' · ' + il[0] + ' kez çalışıldı' : ' · henüz çalışılmadı'),
+          type: 'button', class: sinif.join(' '), 'data-i': i, 'data-kutu': d.kutu, 'aria-pressed': String(!!icinde),
+          title: ayetAdi(a.no) + (d.x
+            ? ' · ' + KUTU[d.kutu].ikon + ' ' + KUTU[d.kutu].ad + ' (' + kutuSiklik(d.kutu).toLowerCase() + ') · ' + vadeYazisi(d) +
+              ' · son %' + d.x[1] + ' · ' + d.x[0] + ' kez çalışıldı' + (d.yildiz ? ' · ⭐ ezberden yazıldı' : '')
+            : katilimciGibi() ? ' · ⚪ henüz çalışılmadı' : ''),
           onclick: function () { dokun(i); }
         }, a.no));
       });
@@ -812,9 +1007,187 @@
     guncelle();
   }
 
+  function renkLejanti() {
+    return h('div', { class: 'aye-lejant ezb-kucuk ezb-soluk' },
+      [0, 1, 2, 3, 4].map(function (k) {
+        return h('span', null, h('i', { class: 'k' + k }), k ? KUTU[k].ad + ' · ' + kutuSiklik(k).toLowerCase() : 'Yeni');
+      }),
+      h('span', null, '⭐ Ezberden yazıldı'),
+      h('span', null, '⏰ Tekrar günü geldi'));
+  }
+
   function bulunamadi(icerik, yazi) {
     icerik.appendChild(h('a', { class: 'ezb-geri', href: '#/' }, '← Bölümler'));
     icerik.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('div', { class: 'ezb-buyuk-ikon' }, '🔎'), h('p', null, yazi)));
+  }
+
+  // ------------------------------------------------------------------ Bugünün Tekrarı
+  function grupEtiketi(kutu) {
+    return h('span', { class: 'aye-kutu-rozet k' + kutu }, h('i', { 'aria-hidden': 'true' }),
+      kutu ? KUTU[kutu].ad + ' · ' + kutuSiklik(kutu).toLowerCase() : 'İlk defa');
+  }
+  function nolarYazisi(ayetler) {
+    if (ayetler.length === 1) return ayetAdi(ayetler[0].no);
+    const nolar = ayetler.map(function (a) { return a.no; });
+    return nolar.join(', ') + (nolar.every(function (n) { return /^\d+$/.test(n); }) ? '. ayetler' : '');
+  }
+
+  /** Bugün çalışılacakların listesi: önce ilk defa, sonra 🔴 → 🟢; her grubun içi karışık. */
+  function bugunEkrani(icerik) {
+    const p = bugununPlani();
+    icerik.appendChild(h('div', { class: 'aye-bolum-ust aye-yonetim-ust' },
+      h('div', null,
+        h('h1', { class: 'ezb-baslik' }, '📅 Bugünün Tekrarı'),
+        h('p', { class: 'ezb-alt-baslik' }, 'Bugün çalışacaklarınız bunlar. Önce ilk defa çalışacaklarınız, ardından zorluğa göre tekrarlar gelir (🔴 → 🟢). Her grubun sırası her gün karışık.')),
+      seriRozeti()));
+    if (!p.toplam) {
+      icerik.appendChild(bittiKarti(p));
+    } else {
+      icerik.appendChild(h('div', { class: 'aye-bugun-dugmeler ust' },
+        h('a', { class: 'ezb-dugme ana', href: '#/bugun/adim', 'data-bugun': 'basla' }, '▶ Başla · ' + p.toplam + ' ayet')));
+      p.gruplar.forEach(function (g) {
+        if (!g.liste.length) return;
+        const tur = adimTuru({ kutu: g.kutu, ogeler: g.liste });
+        const bolumde = [], dizin = {};
+        g.liste.forEach(function (x) {
+          if (!dizin[x.b.anahtar]) { dizin[x.b.anahtar] = { b: x.b, ogeler: [] }; bolumde.push(dizin[x.b.anahtar]); }
+          dizin[x.b.anahtar].ogeler.push(x);
+        });
+        icerik.appendChild(h('section', { class: 'ezb-kart aye-bugun-grup k' + g.kutu, 'data-grup': g.kutu },
+          h('div', { class: 'aye-bugun-grup-ust' },
+            grupEtiketi(g.kutu),
+            h('b', null, g.liste.length + ' ayet'),
+            h('span', { class: 'ezb-soluk ezb-kucuk' }, CALISMALAR[tur].ikon + ' ' + CALISMALAR[tur].ad + (g.kutu <= 1 ? ' · 🔊 3 kez sesli okuma' : ''))),
+          bolumde.map(function (x) {
+            return h('div', { class: 'aye-bugun-bolum' },
+              h('span', { class: 'aye-bugun-bolum-ad', dir: 'auto' }, bolumAdi(x.b)),
+              h('span', { class: 'aye-bugun-ayetler' }, x.ogeler.map(function (o) {
+                return h('span', { class: 'aye-kapsul ' + kapsulSinifi(g.kutu ? ayetKaydi(o.b, o.a.no) : { kutu: 0 }), title: ayetAdi(o.a.no) }, o.a.no);
+              })));
+          })));
+      });
+      if (p.ertelenen) {
+        icerik.appendChild(h('p', { class: 'ezb-bilgi-kutusu' }, '⏳ ' + p.ertelenen + ' tekrar ayeti yarına kaldı (günlük en çok ' + (ayarlar().gunlukTekrar || 30) + ' tekrar). Birikme varken yeni ayet eklenmez.'));
+      }
+    }
+    icerik.appendChild(h('details', { class: 'ezb-kart aye-nasil' },
+      h('summary', null, 'ℹ️ Renkler nasıl değişir?'),
+      h('ul', null,
+        h('li', null, [1, 2, 3, 4].map(function (k) { return KUTU[k].ikon + ' ' + kutuSiklik(k).toLowerCase(); }).join(' · ')),
+        h('li', null, 'İlk defa çalışılan ayet 🔴 olur.'),
+        h('li', null, 'Tekrar günü gelmiş ayeti %' + esik() + ' ve üstü yaparsanız bir üst renge çıkar. Günü gelmeden yapılan çalışma rengi yükseltmez.'),
+        h('li', null, '%' + (ayarlar().ortaEsik || 60) + '–' + (esik() - 1) + ': bir alt renge iner · %' + (ayarlar().ortaEsik || 60) + ' altı: 🔴\'ye döner.'),
+        h('li', null, '✍️ Ezberden yazma isteğe bağlıdır: %' + esik() + ' ve üstü ayete ⭐ verir. Ayet 🔴\'ye düşerse ⭐ silinir.'))));
+  }
+
+  function bittiKarti(p) {
+    return h('div', { class: 'ezb-kart ezb-bos-durum aye-bitti' },
+      h('div', { class: 'ezb-buyuk-ikon', 'aria-hidden': 'true' }, p.bugunYapilan ? '🎉' : '🌿'),
+      h('h2', null, p.bugunYapilan ? 'Bugünlük tamam!' : 'Bugün bekleyen ayet yok'),
+      h('p', null, p.yarin ? 'Yarın ' + p.yarin + ' ayet sizi bekliyor.' : 'Bölümlerden kendiniz de ayet seçip çalışabilirsiniz.'),
+      seriRozeti(),
+      h('div', { class: 'aye-sonuc-dugmeler' },
+        h('a', { class: 'ezb-dugme ana', href: '#/' }, '📖 Bölümler'),
+        h('a', { class: 'ezb-dugme', href: '#/calismalarim' }, '🕒 Çalışmalarım')));
+  }
+
+  /** Bugünün Tekrarı akışı: Oku → Devam et → Çalış → Sonuç (renk değişimi) → Devam et → sıradaki adım. */
+  function adimEkrani(icerik) {
+    icerik.appendChild(h('a', { class: 'ezb-geri', href: '#/bugun' }, '← Bugünün Tekrarı'));
+    const alan = h('div', { class: 'aye-adim-alani' });
+    icerik.appendChild(alan);
+    adimCiz(alan);
+  }
+
+  function adimCiz(alan) {
+    if (!document.body.contains(alan)) return;
+    alan.textContent = '';
+    window.scrollTo(0, 0);
+    const p = bugununPlani();
+    if (!p.adimlar.length) {
+      alan.appendChild(bittiKarti(p));
+      if (p.bugunYapilan) konfeti();
+      return;
+    }
+    okuCiz(alan, p.adimlar[0], p);
+  }
+
+  function okuCiz(alan, adim, p) {
+    const ayetler = adim.ogeler.map(function (x) { return x.a; });
+    const tur = adimTuru(adim);
+    const sesli = adim.kutu <= 1;
+    const HEDEF = 3;
+    let okunan = 0;
+    alan.appendChild(h('div', { class: 'aye-adim-ust' }, grupEtiketi(adim.kutu),
+      h('span', { class: 'aye-sayac' }, 'Bugün kalan: ' + p.toplam + ' ayet')));
+    alan.appendChild(h('h1', { class: 'ezb-baslik' }, '📖 Önce okuyun'));
+    alan.appendChild(h('p', { class: 'ezb-alt-baslik' }, h('span', { dir: 'auto' }, bolumAdi(adim.b)), ' · ' + nolarYazisi(ayetler)));
+    alan.appendChild(h('p', { class: 'aye-yonerge' }, sesli
+      ? '🔊 Ayetleri sesli okuyun. Her okuyuşta aşağıdaki düğmeye dokunun; ' + HEDEF + ' kez okuyunca devam edin.'
+      : 'Ayetleri okuyup hatırlayın. Hazır olunca devam edin: ardından ' + CALISMALAR[tur].ikon + ' ' + CALISMALAR[tur].ad + ' gelecek.'));
+    alan.appendChild(h('div', { class: 'ezb-kart aye-metin-kutusu aye-oku-metin' }, adim.ogeler.map(function (x) {
+      const d = adim.kutu ? ayetKaydi(x.b, x.a.no) : { kutu: 0 };
+      return h('div', { class: 'aye-ayet', 'data-a': x.a.no },
+        h('span', { class: 'aye-kapsul ' + kapsulSinifi(d) }, x.a.no),
+        satirliEkle(h('div', { class: 'aye-metin', dir: 'auto' }), x.a.metin));
+    })));
+    const devam = h('button', {
+      class: 'ezb-dugme' + (sesli ? '' : ' ana'), type: 'button', 'data-akis': 'oku-devam',
+      onclick: function () { calisCiz(alan, adim, tur, false); }
+    }, 'Devam et → ' + CALISMALAR[tur].ikon + ' ' + CALISMALAR[tur].ad);
+    const sesliDugme = sesli ? h('button', {
+      class: 'ezb-dugme aye-sesli', type: 'button', 'data-akis': 'sesli', onclick: function () {
+        if (okunan >= HEDEF) return;
+        okunan++;
+        sesliYaz();
+        if (okunan >= HEDEF) { devam.classList.add('ana'); devam.focus(); }
+      }
+    }) : null;
+    function sesliYaz() {
+      sesliDugme.textContent = okunan >= HEDEF ? '✓ ' + HEDEF + ' kez sesli okudunuz' : '🔊 Sesli okudum (' + okunan + '/' + HEDEF + ')';
+      sesliDugme.classList.toggle('tamam', okunan >= HEDEF);
+      sesliDugme.setAttribute('aria-label', 'Sesli okudum, ' + okunan + ' / ' + HEDEF);
+    }
+    if (sesli) sesliYaz();
+    alan.appendChild(h('div', { class: 'aye-oku-dugmeler' }, sesliDugme, devam));
+  }
+
+  function calisCiz(alan, adim, tur, ekstra) {
+    alan.textContent = '';
+    window.scrollTo(0, 0);
+    const ayetler = adim.ogeler.map(function (x) { return x.a; });
+    calismaKur(alan, {
+      b: adim.b, ayetler: ayetler, tur: tur,
+      ust: h('div', { class: 'aye-adim-ust' }, grupEtiketi(adim.kutu),
+        ekstra ? h('span', { class: 'aye-kutu-rozet yildiz' }, '⭐ İsteğe bağlı') : null),
+      altBaslik: [h('span', { dir: 'auto' }, bolumAdi(adim.b)), ' · ' + nolarYazisi(ayetler)],
+      akis: {
+        bitti: function () {
+          if (ekstra) return;
+          // Kayıt gelmeden "Devam et"e basılsa da aynı adım yeniden gelmesin
+          const y = oturumYapilanlari();
+          adim.ogeler.forEach(function (x) { y[x.k] = x.kutu ? 'tekrar' : 'yeni'; });
+        },
+        devam: function () { adimCiz(alan); },
+        ekstra: function () { calisCiz(alan, adim, 'tamamlama', true); }
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------ yönetici: katılımcının gözüyle
+  function bakisBaslat(icerik, kullanici) {
+    const y = yukleniyor('Katılımcının ekranı hazırlanıyor…');
+    icerik.appendChild(y);
+    api('kisiVerisi', { kullanici: kullanici || '' }).then(function (j) {
+      j.alindi = Date.now();
+      S.bakis = j;
+      S.gunYapilan = null;
+      location.hash = '#/';
+    }, function (e) {
+      y.remove();
+      icerik.appendChild(h('p', { class: 'ezb-uyari-yazi' }, e.message));
+      icerik.appendChild(h('a', { class: 'ezb-dugme', href: '#/kisiler' }, '← Katılımcılar'));
+    });
   }
 
   // ------------------------------------------------------------------ çalışma ekranı
@@ -822,18 +1195,25 @@
     const b = bolumBul(anahtar);
     const ar = b && aralikCoz(b, aralik || '');
     if (!b || !ar || !CALISMALAR[tur]) { bulunamadi(icerik, 'Bu çalışma bulunamadı. Bölümden yeniden seçin.'); return; }
-    const ayetler = b.ayetler.slice(ar[0], ar[1] + 1);
-    const c = CALISMALAR[tur];
     if (!yonetici()) depoYaz('aye_son_' + S.oturum.kullanici, { anahtar: b.anahtar, aralik: aralik, tur: tur });
     secimYaz(b, { bas: ar[0], son: ar[1] });
-
     icerik.appendChild(h('a', { class: 'ezb-geri', href: '#/' + yol('bolum', b.anahtar) }, '← ' + bolumAdi(b)));
+    calismaKur(icerik, {
+      b: b, ayetler: b.ayetler.slice(ar[0], ar[1] + 1), tur: tur, aralik: aralik,
+      altBaslik: [h('span', { dir: 'auto' }, bolumAdi(b)), ' · ' + aralikYazisi(b, ar[0], ar[1])]
+    });
+  }
+
+  /** Bir çalışmayı kurar ve başlatır. o: { b, ayetler, tur, altBaslik, aralik?, akis?, ust? } */
+  function calismaKur(icerik, o) {
+    const c = CALISMALAR[o.tur];
     const ilerlemeCubugu = h('span', { style: { width: '0%' } });
     const sayac = h('span', { class: 'aye-sayac' });
     icerik.appendChild(h('div', { class: 'aye-calis-ust' },
       h('div', null,
+        o.ust || null,
         h('h1', { class: 'ezb-baslik' }, c.ikon + ' ' + c.ad),
-        h('p', { class: 'ezb-alt-baslik' }, h('span', { dir: 'auto' }, bolumAdi(b)), ' · ' + aralikYazisi(b, ar[0], ar[1]))),
+        h('p', { class: 'ezb-alt-baslik' }, o.altBaslik)),
       sayac));
     icerik.appendChild(h('div', { class: 'ezb-cubuk aye-calis-cubuk' }, ilerlemeCubugu));
     const govde = h('div', { class: 'aye-calis-govde' });
@@ -841,16 +1221,17 @@
 
     const baslama = Date.now();
     const C = {
-      b: b, ayetler: ayetler, tur: tur, govde: govde,
+      b: o.b, ayetler: o.ayetler, tur: o.tur, govde: govde, akis: o.akis || null,
       ilerle: function (n, t, yazi) {
         ilerlemeCubugu.style.width = (t ? Math.round(n * 100 / t) : 0) + '%';
         sayac.textContent = yazi || (n + ' / ' + t);
       },
-      bitir: function (sonuc) { sonuc.sure = Math.round((Date.now() - baslama) / 1000); sonucEkrani(icerik, C, sonuc, aralik); }
+      bitir: function (sonuc) { sonuc.sure = Math.round((Date.now() - baslama) / 1000); sonucEkrani(icerik, C, sonuc, o.aralik); }
     };
-    if (tur === 'bosluk') boslukCalismasi(C);
-    else if (tur === 'siralama') siralamaCalismasi(C);
+    if (o.tur === 'bosluk') boslukCalismasi(C);
+    else if (o.tur === 'siralama') siralamaCalismasi(C);
     else tamamlamaCalismasi(C);
+    return C;
   }
 
   // ---------- 1) Boşlukları doldurun
@@ -1332,10 +1713,20 @@
     const b = C.b;
     const baslik = yuzde >= esik() ? 'Mükemmel! 🎉' : yuzde >= 70 ? 'Çok iyi! 👏' : yuzde >= 40 ? 'İyi gidiyor 💪' : 'Biraz daha tekrar 🔁';
     const durum = h('div', { class: 'aye-kayit-durumu ezb-kucuk', 'aria-live': 'polite' });
+    const degisimKutusu = h('div', { class: 'aye-degisimler', 'aria-live': 'polite' });
     const renk = yuzde >= esik() ? 'var(--basari)' : yuzde >= 60 ? 'var(--uyari)' : 'var(--hata)';
     C.govde.textContent = '';
     C.ilerle(1, 1, '✓ Bitti');
+    if (C.akis) C.akis.bitti(C, s);
     const digerleri = Object.keys(CALISMALAR).filter(function (k) { return k !== C.tur && (k !== 'siralama' || siraKelimeSayisi(C.ayetler) >= 2); });
+    const dugmeler = C.akis
+      ? [h('button', { class: 'ezb-dugme ana', type: 'button', 'data-akis': 'devam', onclick: function () { C.akis.devam(); } }, 'Devam et →'),
+        C.tur !== 'tamamlama' ? h('button', { class: 'ezb-dugme aye-yildiz-dugme', type: 'button', 'data-akis': 'yildiz', onclick: function () { C.akis.ekstra(C); } }, '✍️ Ezberden yaz, ⭐ kazan') : null]
+      : [h('button', { class: 'ezb-dugme ana', type: 'button', onclick: function () { ciz(); } }, '🔁 Tekrar dene'),
+        digerleri.map(function (k) {
+          return h('a', { class: 'ezb-dugme', href: '#/' + yol('calis', b.anahtar, aralik, k) }, CALISMALAR[k].ikon + ' ' + CALISMALAR[k].ad);
+        }),
+        h('a', { class: 'ezb-dugme', href: '#/' + yol('bolum', b.anahtar) }, '↔ Aralığı değiştir')];
     C.govde.appendChild(h('div', { class: 'ezb-kart aye-sonuc' },
       h('div', { class: 'ezb-halka', style: { '--yuzde': yuzde, '--halka-renk': renk } }, h('b', null, '%' + yuzde)),
       h('h2', { class: 'aye-sonuc-baslik' }, baslik),
@@ -1345,13 +1736,10 @@
         return h('span', { class: 'aye-ayet-sonuc ' + renkSinifi(y) }, h('b', null, x.a), ' %' + y);
       })) : null,
       s.yanlislar && s.yanlislar.length ? h('p', { class: 'aye-zorlanilan', dir: 'auto' }, h('b', null, 'Tekrar bakın: '), s.yanlislar.join(' · ')) : null,
+      degisimKutusu,
       durum,
-      h('div', { class: 'aye-sonuc-dugmeler' },
-        h('button', { class: 'ezb-dugme ana', type: 'button', onclick: function () { ciz(); } }, '🔁 Tekrar dene'),
-        digerleri.map(function (k) {
-          return h('a', { class: 'ezb-dugme', href: '#/' + yol('calis', b.anahtar, aralik, k) }, CALISMALAR[k].ikon + ' ' + CALISMALAR[k].ad);
-        }),
-        h('a', { class: 'ezb-dugme', href: '#/' + yol('bolum', b.anahtar) }, '↔ Aralığı değiştir'))));
+      C.akis && C.tur !== 'tamamlama' ? h('p', { class: 'ezb-soluk ezb-kucuk aye-yildiz-not' }, '✍️ Ezberden yazma isteğe bağlıdır: %' + esik() + ' ve üstü yazdığınız ayet ⭐ alır, düşük sonuç rengi düşürmez.') : null,
+      h('div', { class: 'aye-sonuc-dugmeler' }, dugmeler)));
     if (yuzde >= esik()) konfeti();
     kaydet();
 
@@ -1362,8 +1750,19 @@
         bolum: b.anahtar, ayetler: C.ayetler.map(function (a) { return a.no; }), tur: C.tur,
         dogru: s.dogru, toplam: s.toplam, sure: s.sure, ayetSonuclari: s.ayetSonuclari, ayrinti: s.ayrinti
       }).then(function (j) {
-        if (j.kaydedilmedi) { durum.textContent = '🛡️ Yönetici denemesi kaydedilmez.'; return; }
-        if (S.veri && j.ilerleme) { S.veri.ilerleme = j.ilerleme; veriKaydet(); }
+        if (j.kaydedilmedi) {
+          durum.textContent = S.bakis ? '🛡️ Yönetici denemesi kaydedilmez; renkler değişmez.' : '🛡️ Yönetici denemesi kaydedilmez.';
+          return;
+        }
+        if (S.veri && j.ilerleme) {
+          ['ilerleme', 'seri', 'bugun', 'gunSaniye', 'zaman'].forEach(function (k) { if (j[k] !== undefined) S.veri[k] = j[k]; });
+          S.veri.alindi = Date.now();
+          veriKaydet();
+          // Sunucuya yansıdı: bu ayetler artık "bu oturumda yapılan" listesinde tutulmaz
+          const y = oturumYapilanlari();
+          C.ayetler.forEach(function (a) { delete y[b.anahtar + '|' + sade(a.no)]; });
+        }
+        if (j.degisim) degisimCiz(degisimKutusu, C, j.degisim);
         durum.textContent = '✓ Çalışmalarım\'a kaydedildi.';
         durum.classList.add('tamam');
       }, function (e) {
@@ -1375,24 +1774,64 @@
     }
   }
 
+  /** Sonuçtan sonra her ayetin rengi nasıl değişti: 🔴 → 🟠, ⭐ kazanıldı… */
+  function degisimCiz(kutu, C, degisim) {
+    kutu.textContent = '';
+    const satirlar = C.ayetler.map(function (a) {
+      const d = degisim[a.no];
+      if (!d) return null;
+      const kayit = ayetKaydi(C.b, a.no);
+      let not, sinif;
+      if (!d.once) { not = 'İlk defa çalışıldı · ' + vadeYazisi(kayit); sinif = 'yeni'; }
+      else if (d.sonra > d.once) { not = 'Yükseldi · ' + vadeYazisi(kayit); sinif = 'yukari'; }
+      else if (d.sonra < d.once) { not = 'Daha sık tekrar · ' + vadeYazisi(kayit); sinif = 'asagi'; }
+      else if (d.yuzde >= esik()) { not = (d.sonra === 4 ? 'En üst renkte · ' : 'Tekrar günü gelmeden yükselmez · ') + vadeYazisi(kayit); sinif = 'ayni'; }
+      else if (C.tur === 'tamamlama') { not = 'Ezberden yazma rengi düşürmez'; sinif = 'ayni'; }
+      else { not = vadeYazisi(kayit); sinif = 'asagi'; }
+      const yildiz = d.yildiz && !d.yildizOnce ? h('span', { class: 'aye-yildiz-yeni' }, '⭐ kazandınız!')
+        : !d.yildiz && d.yildizOnce ? h('span', { class: 'ezb-soluk' }, '⭐ silindi') : d.yildiz ? h('span', { title: 'Ezberden yazıldı' }, '⭐') : null;
+      return h('div', { class: 'aye-degisim ' + sinif, 'data-a': a.no },
+        h('span', { class: 'aye-ayet-no' }, a.no),
+        h('span', { class: 'aye-degisim-renk' },
+          d.once !== d.sonra ? [kutuRozeti(d.once, undefined, true), h('span', { class: 'aye-ok-kucuk', 'aria-hidden': 'true' }, '→')] : null,
+          kutuRozeti(d.sonra, undefined, true)),
+        h('small', { class: 'ezb-soluk' }, not),
+        yildiz);
+    }).filter(Boolean);
+    if (satirlar.length) kutu.appendChild(h('div', { class: 'aye-degisim-liste' }, h('b', { class: 'aye-degisim-baslik' }, '🎨 Renkler'), satirlar));
+  }
+
   // ------------------------------------------------------------------ çalışmalarım
   function calismalarimEkrani(icerik) {
-    let ezber = 0, calisilan = 0;
-    const il = (S.veri && S.veri.ilerleme) || {};
-    Object.keys(il).forEach(function (k) { calisilan++; if (il[k][1] >= esik()) ezber++; });
+    const il = ilerleme();
+    const kutular = [0, 0, 0, 0, 0];
+    let yildiz = 0;
+    Object.keys(il).forEach(function (k) {
+      const x = il[k];
+      kutular[x[4] >= 1 && x[4] <= 4 ? x[4] : 1]++;
+      if (x[6]) yildiz++;
+    });
+    const sr = seriAl();
     icerik.appendChild(h('h1', { class: 'ezb-baslik' }, '🕒 Çalışmalarım'));
-    icerik.appendChild(h('p', { class: 'ezb-alt-baslik' }, 'Geçmiş ezber çalışmalarınız. Bir çalışmaya dokunarak aynı aralığı yeniden çalışabilirsiniz.'));
+    icerik.appendChild(h('p', { class: 'ezb-alt-baslik' }, 'Ayetlerinizin renkleri ve geçmiş çalışmalarınız. Bir çalışmaya dokunarak aynı aralığı yeniden çalışabilirsiniz.'));
     icerik.appendChild(h('div', { class: 'aye-ozet-kutulari' },
-      ozetKutusu('📚', calisilan, 'Çalışılan ayet'),
-      ozetKutusu('✅', ezber, 'Ezberlenen ayet (%' + esik() + '+)'),
+      [1, 2, 3, 4].map(function (k) {
+        return ozetKutusu(h('i', { class: 'aye-ozet-renk k' + k }), kutular[k], KUTU[k].ad + ' · ' + kutuSiklik(k).toLowerCase());
+      }),
+      ozetKutusu('⭐', yildiz, 'Ezberden yazdı'),
+      ozetKutusu('🔥', sr.gun, 'Gün seri' + (sr.enUzun > sr.gun ? ' (en uzun ' + sr.enUzun + ')' : '')),
       ozetKutusu('🧩', h('span', { id: 'aye-calisma-sayisi' }, '…'), 'Çalışma')));
     const liste = h('div', { class: 'aye-gecmis' }, yukleniyor('Çalışmalar yükleniyor…'));
     icerik.appendChild(liste);
+    function goster(l) {
+      const sayac = document.getElementById('aye-calisma-sayisi');
+      if (sayac) sayac.textContent = sayi(l.length) + (l.length >= 300 ? '+' : '');
+      gecmisCiz(liste, l, false);
+    }
+    if (S.bakis) { goster(S.bakis.liste || []); return; }
     api('calismalarim').then(function (j) {
       if (!document.body.contains(liste)) return;
-      const sayac = document.getElementById('aye-calisma-sayisi');
-      if (sayac) sayac.textContent = sayi(j.liste.length) + (j.liste.length >= 300 ? '+' : '');
-      gecmisCiz(liste, j.liste, false);
+      goster(j.liste);
     }, function (e) { liste.textContent = ''; liste.appendChild(h('p', { class: 'ezb-uyari-yazi' }, e.message)); });
   }
 
@@ -1743,15 +2182,20 @@
       const Y = S.yonetim;
       icerik.appendChild(h('div', { class: 'aye-bolum-ust aye-yonetim-ust' },
         h('div', null, h('h1', { class: 'ezb-baslik' }, '👥 Katılımcılar'),
-          h('p', { class: 'ezb-alt-baslik' }, 'Katılımcıların ilerlemesi ve son çalışmalar. Hesapları E-Tablodaki "Kullanıcılar" sayfasından yönetirsiniz.')),
+          h('p', { class: 'ezb-alt-baslik' }, 'Bir kişiye dokunun: onun ekranını (Bugünün Tekrarı, renkler, seri, çalışmalar) onun gördüğü gibi açarsınız. Hesapları E-Tablodaki "Kullanıcılar" sayfasından yönetirsiniz.')),
         h('button', { class: 'ezb-dugme', type: 'button', onclick: function () { S.yonetim = null; ciz(); } }, '🔄 Yenile')));
       if (!Y.kisiler.length) icerik.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('p', null, 'Henüz çalışma yapan katılımcı yok.')));
       else {
-        icerik.appendChild(h('div', { class: 'ezb-kart ezb-tablo-sarmal' }, h('table', { class: 'ezb-tablo' },
-          h('thead', null, h('tr', null, ['Katılımcı', 'Çalışma', 'Çalışılan ayet', 'Ezberlenen', 'Son çalışma'].map(function (x) { return h('th', null, x); }))),
+        icerik.appendChild(h('div', { class: 'ezb-kart ezb-tablo-sarmal' }, h('table', { class: 'ezb-tablo aye-kisi-tablosu' },
+          h('thead', null, h('tr', null, ['Katılımcı', 'Renkler', '⭐', 'Çalışma', 'Son çalışma', ''].map(function (x) { return h('th', null, x); }))),
           h('tbody', null, Y.kisiler.map(function (k) {
-            return h('tr', null, h('td', null, h('b', null, k.ad || k.kullanici), h('div', { class: 'ezb-soluk ezb-kucuk' }, k.kullanici)),
-              h('td', null, sayi(k.calisma)), h('td', null, sayi(k.calisilan)), h('td', null, sayi(k.ezber)), h('td', null, k.son));
+            const href = '#/' + yol('bakis', k.kullanici);
+            const kutular = k.kutular || [0, 0, 0, 0];
+            return h('tr', { 'data-kisi': k.kullanici },
+              h('td', null, h('a', { class: 'aye-kisi-ad', href: href }, h('b', null, k.ad || k.kullanici)), h('div', { class: 'ezb-soluk ezb-kucuk' }, k.kullanici)),
+              h('td', null, h('span', { class: 'aye-rozetler' }, [1, 2, 3, 4].map(function (x) { return kutuRozeti(x, kutular[x - 1], true); }))),
+              h('td', null, sayi(k.yildiz || 0)), h('td', null, sayi(k.calisma)), h('td', null, k.son),
+              h('td', null, h('a', { class: 'ezb-dugme kucuk', href: href, title: 'Bu kişinin ekranını onun gördüğü gibi açar' }, '👁️ Gözünden bak')));
           })))));
       }
       icerik.appendChild(h('h2', { class: 'ezb-h2 aye-ara-baslik' }, '🕒 Son çalışmalar'));

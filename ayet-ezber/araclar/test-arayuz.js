@@ -27,11 +27,18 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   const foto = async (ad, tam) => { if (GORUNTU) await s.screenshot({ path: path.join(GORUNTU, ad + '.png'), fullPage: !!tam }); };
   const adim = ad => console.log('  • ' + ad);
 
-  const depo = () => s.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v1')));
+  const depo = () => s.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v2')));
   const sayfaVeri = async ad => (await depo()).sayfalar.find(x => x.ad === ad).veri;
   const sonSatir = async ad => { const v = await sayfaVeri(ad); return v[v.length - 1].map(temiz); };
   const ayetDugme = no => s.locator('.aye-ayet-izgara .aye-ayet-dugme', { hasText: new RegExp('^' + no + '$') });
   const bilgi = () => s.textContent('.aye-secim-bilgi');
+  // ipucu düğmesine sonuç ekranı gelene dek bas (düğme her basışta yeniden çizilir)
+  const ipucuylaBitir = async yazi => {
+    while (!(await s.locator('.aye-sonuc').count())) {
+      await s.evaluate(y => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes(y)); if (b) b.click(); }, yazi);
+      await s.waitForTimeout(40);
+    }
+  };
   const girisYap = async (sayfa, kullanici, sifre, rol) => {
     await sayfa.click(rol === 'yonetici' ? 'button[role=tab]:has-text("Yönetici")' : 'button[role=tab]:has-text("Katılımcı")');
     await sayfa.fill('#ezb-kullanici', kullanici);
@@ -79,7 +86,9 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   adim('ana sayfa: üst başlık E-Tablodan, bölüm kartları, menü (puan/liderlik yok)');
   await s.waitForSelector('.aye-bolum-karti');
   assert.strictEqual((await s.textContent('.aye-ust-baslik')).trim(), 'Ayet Ayet Ezber');
-  assert.deepStrictEqual(await s.locator('.ezb-menu a').allTextContents(), ['📖 Bölümler', '🕒 Çalışmalarım']);
+  assert.deepStrictEqual(await s.locator('.ezb-menu a').allTextContents(), ['📖 Bölümler', '📅 Bugün', '🕒 Çalışmalarım']);
+  assert.ok((await s.textContent('.aye-bugun-karti')).includes('3 ayet sizi bekliyor'), 'yeni katılımcı: bugün 3 yeni ayet');
+  assert.deepStrictEqual((await s.locator('.aye-bugun-karti .aye-kutu-rozet').allTextContents()).map(x => x.trim()), ['İlk defa 3']);
   const kartlar = await s.locator('.aye-bolum-karti .aye-bolum-ad').allTextContents();
   assert.deepStrictEqual(kartlar, ['1. Bölüm', '2. Bölüm']);
   assert.ok((await s.textContent('.aye-bolum-karti >> nth=0')).includes('7 ayet'));
@@ -89,10 +98,10 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
 
   adim('üst başlık E-Tablodaki "Ayarlar" sayfasından değişir');
   await s.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v1'));
+    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v2'));
     const a = d.sayfalar.find(x => x.ad === 'Ayarlar').veri;
     a.find(r => r[0] === 'Üst Başlık')[1] = 'Kur\'an Ezber Halkası';
-    localStorage.setItem('aye_demo_depo_v1', JSON.stringify(d));
+    localStorage.setItem('aye_demo_depo_v2', JSON.stringify(d));
   });
   await s.reload();
   await s.waitForSelector('.aye-ust-baslik:text-is("Kur\'an Ezber Halkası")');
@@ -171,8 +180,10 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
     assert.deepStrictEqual(r.slice(1, 9), ['zeynep', 'Zeynep Kara', '1', '2–3', 'Boşlukları doldurun', 3, 5, 60]);
     assert.strictEqual(r[10], 'Zorlanılan: Hamd, Rabbi');
     const il = (await sayfaVeri('İlerleme')).map(x => x.map(temiz)).find(x => x[0] === 'zeynep');
-    assert.deepStrictEqual(il.slice(0, 5), ['zeynep', 'Zeynep Kara', 1, 2, 1], '3. ayet %100 → ezberlendi');
+    assert.deepStrictEqual(il.slice(0, 9), ['zeynep', 'Zeynep Kara', 1, 2, 2, 0, 0, 0, 0], 'ilk kez çalışılan iki ayet 🔴');
   }
+  await s.waitForSelector('.aye-degisim');
+  assert.strictEqual(await s.locator('.aye-degisim.yeni', { hasText: 'İlk defa çalışıldı · yarın tekrar' }).count(), 2, 'sonuçta renk değişimi: ⚪ → 🔴');
   await foto('05-bosluk-sonuc');
 
   // ---------------------------------------------------------------- 2) kelime sıralaması
@@ -246,7 +257,8 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   assert.strictEqual(await s.locator('.aye-gecmis-oge').count(), 3);
   await s.waitForSelector('#aye-calisma-sayisi:text-is("3")');
   const ozet = (await s.locator('.aye-ozet-kutusu > b').allTextContents()).map(x => x.trim());
-  assert.deepStrictEqual(ozet.slice(0, 3), ['2', '1', '3'], 'çalışılan 2 ayet, ezberlenen 1 (2. ayet son %100), 3 çalışma: ' + ozet);
+  // 🔴 🟠 🟡 🟢 ⭐ 🔥 çalışma: iki ayet 🔴 (aynı gün yükselmez), 2. ayet ezberden %100 → ⭐, seri 1 gün
+  assert.deepStrictEqual(ozet, ['2', '0', '0', '0', '1', '1', '3'], ozet.join(','));
   const ilk = s.locator('.aye-gecmis-oge').first();
   assert.ok((await ilk.textContent()).includes('Cümleyi tamamlayın'), 'en yeni en üstte');
   assert.ok((await ilk.textContent()).includes('2–3. ayetler'));
@@ -259,12 +271,14 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await s.click('.ezb-menu a:has-text("Bölümler")');
   await s.waitForSelector('.aye-devam');
   assert.ok((await s.textContent('.aye-devam')).includes('2–3. ayetler'));
-  assert.ok((await s.textContent('.aye-bolum-karti[data-bolum="1"]')).includes('1 ezberlendi · 2 çalışıldı'));
+  assert.ok((await s.textContent('.aye-bolum-karti[data-bolum="1"]')).includes('7 ayet · 2 çalışıldı'));
   await s.click('.aye-bolum-karti[data-bolum="1"]');
   await s.waitForSelector('.aye-ayet-dugme');
-  assert.ok(await ayetDugme(2).evaluate(e => e.classList.contains('ezber')));
-  assert.ok(await ayetDugme(3).evaluate(e => e.classList.contains('calisildi')));
-  assert.ok(await ayetDugme(4).evaluate(e => e.classList.contains('yeni')));
+  const sinif = no => ayetDugme(no).evaluate(e => [...e.classList].filter(c => /^(k\d|vade|yildiz)$/.test(c)).join(' '));
+  assert.strictEqual(await sinif(2), 'k1 yildiz', '2. ayet 🔴 ve ⭐');
+  assert.strictEqual(await sinif(3), 'k1');
+  assert.strictEqual(await sinif(4), 'k0');
+  assert.ok((await ayetDugme(3).getAttribute('title')).includes('yarın tekrar'));
   assert.strictEqual((await bilgi()).trim(), '2–3. ayetler · 2 ayet seçildi', 'son seçim hatırlanır');
   await foto('09-bolum-durumlar', true);
 
@@ -279,6 +293,44 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await ayetDugme(4).click();
   await ayetDugme(4).click();
   assert.strictEqual(await s.locator('[data-calisma=siralama].kapali').count(), 0);
+
+  // ---------------------------------------------------------------- Bugünün Tekrarı (yeni katılımcı)
+  adim('bugünün tekrarı: yeni ayet → oku (3 kez sesli) → boşluk → ⚪→🔴 → isteğe bağlı ezberden yazma → ⭐ → bugünlük tamam');
+  await s.click('.ezb-menu a:has-text("Bölümler")');
+  await s.waitForSelector('.aye-bugun-karti');
+  assert.ok((await s.textContent('.aye-bugun-karti')).includes('1 ayet sizi bekliyor'), 'bugün 2 yeni ayet zaten çalışıldı: 1 yeni kaldı');
+  await s.click('.aye-bugun-karti a:has-text("Başla")');
+  await s.waitForSelector('.aye-oku-metin');
+  assert.deepStrictEqual(await s.$$eval('.aye-oku-metin .aye-ayet', e => e.map(x => x.dataset.a)), ['1'], 'sıradaki yeni ayet: bölümün ilk çalışılmamış ayeti');
+  assert.strictEqual((await s.textContent('[data-akis=sesli]')).trim(), '🔊 Sesli okudum (0/3)');
+  assert.ok(!(await s.locator('[data-akis=oku-devam]').evaluate(e => e.classList.contains('ana'))), '3 kez okumadan devam öne çıkmaz');
+  for (let i = 0; i < 3; i++) await s.click('[data-akis=sesli]');
+  assert.strictEqual((await s.textContent('[data-akis=sesli]')).trim(), '✓ 3 kez sesli okudunuz');
+  assert.ok(await s.locator('[data-akis=oku-devam]').evaluate(e => e.classList.contains('ana')));
+  await foto('09b-bugun-oku');
+  await s.click('[data-akis=oku-devam]');
+  await s.waitForSelector('.aye-bosluk');
+  assert.ok((await s.textContent('.aye-calis-ust')).includes('İlk defa'));
+  for (const k of ['Rahmân', 'Rahîm', 'Allah']) await kelime(k).click();
+  await s.waitForSelector('.aye-degisim[data-a="1"]');
+  assert.ok((await s.textContent('.aye-degisim[data-a="1"]')).includes('İlk defa çalışıldı'));
+  await s.click('[data-akis=yildiz]');
+  await s.waitForSelector('.aye-yazi-kutu');
+  assert.ok((await s.textContent('.aye-calis-ust')).includes('İsteğe bağlı'));
+  await s.fill('.aye-yazi-kutu', "Rahmân ve Rahîm olan Allah'ın adıyla.");
+  await s.click('button:has-text("Kontrol et")');
+  await s.click('button:has-text("Sonucu gör")');
+  await s.waitForSelector('.aye-degisim[data-a="1"] .aye-yildiz-yeni');
+  assert.strictEqual(await s.locator('[data-akis=yildiz]').count(), 0, 'ezberden yazmadan sonra yeniden önerilmez');
+  await foto('09c-bugun-yildiz');
+  await s.click('[data-akis=devam]');
+  await s.waitForSelector('.aye-bitti:has-text("Bugünlük tamam!")');
+  {
+    const il = (await sayfaVeri('İlerleme')).map(x => x.map(temiz)).find(x => x[0] === 'zeynep');
+    assert.deepStrictEqual(il.slice(2, 11), [5, 3, 3, 0, 0, 0, 2, 1, 1], '5 çalışma, 3 ayet 🔴, 2 ⭐, seri 1');
+  }
+  await s.click('.aye-bitti a:has-text("Bölümler")');
+  await s.waitForSelector('.aye-bugun-karti.bitti');
   await cikis(s);
 
   // ---------------------------------------------------------------- yönetici
@@ -343,23 +395,54 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await s.waitForFunction(() => { const t = document.querySelector('.ezb-ozet-cubugu').textContent; return t.includes('2 boşluk seçildi') && !t.includes('kaydedilmedi'); });
 
   adim('yönetici denemesi: yeni boşluklar çalışmada görünür, sonuç kaydedilmez');
+  const calismaSatiri = (await sayfaVeri('Çalışmalar')).length;
   await s.goto(SAYFA + '#/calis/1/5/bosluk');
   await s.waitForSelector('.aye-bosluk');
   assert.strictEqual(await s.locator('.aye-bosluk').count(), 2);
   await kelime('ibadet').click();
   await kelime('diler').click();
   await s.waitForSelector('.aye-kayit-durumu:has-text("Yönetici denemesi kaydedilmez")');
-  assert.strictEqual((await sayfaVeri('Çalışmalar')).length, 6, 'demo 2 + zeynep 3 + başlık = 6 satır');
+  assert.strictEqual((await sayfaVeri('Çalışmalar')).length, calismaSatiri, 'yönetici denemesi Çalışmalar\'a yazılmaz');
 
-  adim('yönetici: katılımcılar ve son çalışmalar');
+  adim('yönetici: katılımcılar (renkler, ⭐) ve son çalışmalar');
   await s.click('.ezb-menu a:has-text("Katılımcılar")');
   await s.waitForSelector('.ezb-tablo');
   const zSatir = s.locator('.ezb-tablo tr', { hasText: 'Zeynep Kara' });
-  assert.deepStrictEqual((await zSatir.locator('td').allTextContents()).slice(1, 4), ['3', '2', '1']);
+  assert.deepStrictEqual((await zSatir.locator('.aye-kutu-rozet').allTextContents()).map(x => x.trim()), ['3', '0', '0', '0']);
+  assert.deepStrictEqual((await zSatir.locator('td').allTextContents()).slice(2, 4), ['2', '5']);
   await s.waitForSelector('.aye-gecmis-oge');
   assert.ok(await s.locator('.aye-gecmis-oge', { hasText: 'Zeynep Kara' }).count() >= 3);
   assert.ok(await s.locator('.aye-gecmis-oge', { hasText: 'Ayşe Yılmaz' }).count() >= 1);
   await foto('12-yonetici-katilimcilar', true);
+
+  adim('yönetici: katılımcının gözüyle — onun Bugünün Tekrarı, renkleri; denemeler kaydedilmez; Çık');
+  await s.locator('.ezb-tablo tr', { hasText: 'Ayşe Yılmaz' }).locator('a:has-text("Gözünden bak")').click();
+  await s.waitForSelector('.aye-bakis-serit');
+  assert.ok((await s.textContent('.aye-bakis-serit')).includes('Ayşe Yılmaz'));
+  assert.deepStrictEqual(await s.locator('.ezb-menu a').allTextContents(), ['📖 Bölümler', '📅 Bugün', '🕒 Çalışmalarım'], 'menü katılımcınınki gibi');
+  assert.ok((await s.textContent('.aye-bugun-karti')).includes('4 ayet sizi bekliyor'));
+  assert.deepStrictEqual((await s.locator('.aye-bugun-karti .aye-kutu-rozet').allTextContents()).map(x => x.trim()), ['İlk defa 3', 'Kırmızı 1']);
+  await foto('12b-yonetici-gozuyle', true);
+  await s.click('.aye-bolum-karti[data-bolum="1"]');
+  await s.waitForSelector('.aye-ayet-dugme');
+  assert.strictEqual(await sinif(1), 'k2 yildiz', 'Ayşe\'nin renkleri görünür');
+  assert.strictEqual(await sinif(4), 'k1 vade');
+  await s.click('.ezb-menu a:has-text("Bugün")');
+  await s.waitForSelector('.aye-bugun-grup');
+  await s.click('[data-bugun=basla]');
+  await s.waitForSelector('[data-akis=oku-devam]');
+  await s.click('[data-akis=oku-devam]');
+  await s.waitForSelector('.aye-bosluk');
+  await ipucuylaBitir('💡 Göster');
+  await s.waitForSelector('.aye-kayit-durumu:has-text("renkler değişmez")');
+  await s.click('[data-akis=devam]');
+  await s.waitForSelector('.aye-oku-metin');
+  assert.ok((await s.textContent('.aye-adim-ust')).includes('Kırmızı'), 'denenen adım geçilir, sıradaki 🔴 gelir');
+  assert.deepStrictEqual(await s.$$eval('.aye-oku-metin .aye-ayet', e => e.map(x => x.dataset.a)), ['4']);
+  await s.click('.aye-bakis-serit a:has-text("Çık")');
+  await s.waitForSelector('.ezb-tablo');
+  assert.strictEqual(await s.locator('.aye-bakis-serit').count(), 0);
+  assert.strictEqual((await sayfaVeri('Çalışmalar')).length, calismaSatiri, 'gözünden bakarken yapılan deneme kaydedilmez');
 
   adim('gece modu');
   await s.click('.ezb-menu a:has-text("Bölümler")');
@@ -380,8 +463,60 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   assert.strictEqual(await s.locator('.ezb-isaret-alani .aye-satir-basi:visible').count(), 0, 'satır başındaki boşluk gizli');
   await cikis(s);
 
-  adim('"/" alt satıra geçer: önizleme, boşluk, kelime sıralaması, tamamlama');
+  // ---------------------------------------------------------------- Bugünün Tekrarı (geçmişi olan katılımcı)
+  adim('bugünün tekrarı: önce ilk defa, sonra 🔴 🟠 🟡; 🟠 kelime sıralamasıyla 🟡 olur, 🟡 başarısızsa 🔴; seri');
   await girisYap(s, 'ogrenci', '1234');
+  await s.waitForSelector('.aye-bugun-karti');
+  assert.ok((await s.textContent('.aye-seri')).includes('5 gün'));
+  await s.goto(SAYFA + '#/bolum/1');
+  await s.waitForSelector('.aye-ayet-dugme');
+  assert.deepStrictEqual([await sinif(1), await sinif(2), await sinif(3), await sinif(5)], ['k4 yildiz', 'k3 vade', 'k1 vade', 'k0']);
+  await s.click('.ezb-menu a:has-text("Bugün")');
+  await s.waitForSelector('.aye-bugun-grup');
+  assert.deepStrictEqual(await s.$$eval('.aye-bugun-grup', e => e.map(x => x.dataset.grup)), ['0', '1', '2', '3'], 'ilk defa → kırmızı → turuncu → sarı');
+  assert.deepStrictEqual(await s.$$eval('.aye-bugun-grup', e => e.map(x => [...x.querySelectorAll('.aye-kapsul')].map(k => k.textContent).sort().join(','))),
+    ['5,6,7', '3,3,4,4', '1,2', '2']);
+  await foto('09d-bugun-listesi', true);
+  {
+    const veri = await s.evaluate(() => JSON.parse(localStorage.getItem('aye_veri_ogrenci')));
+    const metin = (b, no) => veri.icerik.find(x => x.anahtar === b).ayetler.find(a => a.no === no).metin;
+    await s.click('[data-bugun=basla]');
+    const gorulen = [];
+    for (let n = 0; n < 8; n++) {
+      await s.waitForSelector('[data-akis=oku-devam], .aye-bitti');
+      if (await s.locator('.aye-bitti').count()) break;
+      const grup = await s.$eval('.aye-adim-ust .aye-kutu-rozet', e => e.className.match(/k(\d)/)[1]);
+      gorulen.push(grup);
+      if (await s.locator('[data-akis=sesli]').count()) for (let i = 0; i < 3; i++) await s.click('[data-akis=sesli]');
+      await s.click('[data-akis=oku-devam]');
+      await s.waitForSelector('.aye-havuz .aye-kelime');
+      const siralama = (await s.textContent('h1')).includes('Kelime Sıralaması');
+      assert.strictEqual(siralama, grup >= '2', 'yeni ve 🔴: boşluk · 🟠 🟡 🟢: kelime sıralaması');
+      const bolum = (await s.textContent('.aye-calis-ust .ezb-alt-baslik')).startsWith('2.') ? '2' : '1';
+      while (!(await s.locator('.aye-sonuc').count())) {
+        if (!siralama) { await ipucuylaBitir('💡 Göster'); break; }
+        if (grup !== '2') { await ipucuylaBitir('Sıradakini göster'); break; }
+        // 🟠: doğru sırayla diz
+        const a = await s.getAttribute('.aye-dizilen-metin .aye-ayet.etkin', 'data-a');
+        const ws = metin(bolum, a).split(/[\s\/]+/).filter(Boolean);
+        const k = await s.locator('.aye-dizilen-metin .aye-ayet.etkin .aye-dizilen-kelime').count();
+        await kelimeTam(ws[k]).click();
+        if (k + 1 === ws.length) await s.waitForFunction(a => !document.querySelector('.aye-dizilen-metin .aye-ayet.etkin[data-a="' + a + '"]') || document.querySelector('.aye-sonuc'), a);
+      }
+      await s.waitForSelector('.aye-degisim');
+      if (grup === '2') {
+        assert.strictEqual(await s.locator('.aye-degisim.yukari', { hasText: 'Yükseldi · 7 gün sonra tekrar' }).count(), 2, '🟠 → 🟡');
+        await foto('09e-bugun-yukseldi');
+      }
+      if (grup === '3') assert.strictEqual(await s.locator('.aye-degisim.asagi', { hasText: 'Kırmızı' }).count(), 1, '🟡 başarısız → 🔴');
+      await s.click('[data-akis=devam]');
+    }
+    assert.deepStrictEqual(gorulen, ['0', '1', '1', '2', '3'], 'adımlar: yeni, 🔴 (iki bölüm), 🟠, 🟡');
+    await s.waitForSelector('.aye-bitti:has-text("Bugünlük tamam!")');
+    assert.ok((await s.textContent('.aye-bitti .aye-seri')).includes('6 gün'), 'bugün çalışıldı: seri 6');
+  }
+
+  adim('"/" alt satıra geçer: önizleme, boşluk, kelime sıralaması, tamamlama');
   await s.goto(SAYFA + '#/bolum/2');
   await s.waitForSelector('.aye-ayet-dugme');
   await ayetDugme(3).click();
@@ -422,10 +557,10 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
 
   adim('kelime sıralaması: 18 kelimeden uzun ayet cümle sonundan parçalara bölünür');
   await s.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v1'));
+    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v2'));
     d.sayfalar.find(x => x.ad === 'İçerik').veri.push([3, 1, "O kitap (Kur'an); onda asla şüphe yoktur. O, müttakiler (sakınanlar) için bir yol göstericidir. " +
       'Onlar gayba inanırlar, namazı dosdoğru kılarlar, kendilerine verdiğimiz rızıktan da Allah yolunda harcarlar.', '', '']);
-    localStorage.setItem('aye_demo_depo_v1', JSON.stringify(d));
+    localStorage.setItem('aye_demo_depo_v2', JSON.stringify(d));
   });
   await s.goto(SAYFA + '#/');
   await s.reload();
@@ -448,7 +583,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await girisYap(t, 'ayse', '1234');
   await t.waitForSelector('.aye-bolum-karti');
   assert.ok(await t.isVisible('.ezb-alt-menu'));
-  assert.strictEqual(await t.locator('.ezb-alt-menu a').count(), 2);
+  assert.strictEqual(await t.locator('.ezb-alt-menu a').count(), 3);
   await tfoto('16-telefon-ana');
   await t.locator('.aye-bolum-karti[data-bolum="2"]').tap();
   await t.waitForSelector('.aye-ayet-dugme');
@@ -501,7 +636,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await tfoto('20-telefon-isaretleme');
   await t.locator('button:has-text("💾 Kaydet")').tap();
   await t.waitForSelector('.ezb-bildirim:has-text("2 boşluk")');
-  const satir21 = (await t.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v1')))).sayfalar.find(x => x.ad === 'İçerik').veri
+  const satir21 = (await t.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v2')))).sayfalar.find(x => x.ad === 'İçerik').veri
     .map(x => x.map(temiz)).find(x => String(x[0]) === '2' && String(x[1]) === '1');
   assert.deepStrictEqual(JSON.parse(satir21[4]), [[0, 3], [9, 12]]);
 
