@@ -1171,3 +1171,15 @@ html[data-ezb-tema="koyu"] .aye-yildiz-yeni { color: #facc15; }
   .aye-sinav-sayac { width: 100%; text-align: center; font-size: .88rem; }
   .aye-sinav-sekmeler a { flex: 1 1 45%; text-align: center; }
 }
+
+/* formdan algılama */
+.aye-algila-ozet .aye-rozetler { margin: 8px 0 12px; }
+.aye-algila-ozet p { margin: 0 0 6px; }
+.aye-algila-soru.kontrol { border-color: color-mix(in srgb, var(--uyari) 45%, var(--cizgi)); }
+.aye-algila-soru.yok { border-color: color-mix(in srgb, var(--hata) 45%, var(--cizgi)); }
+.aye-algila-soru .aye-sinav-soru-ust > .aye-oneri { flex: none; align-self: flex-start; }
+.aye-algila-cevap { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--yuzey2); font-size: .95rem; }
+.aye-algila-farklar { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--uyari-acik); font-size: .9rem; }
+.aye-algila-farklar ul { margin: 4px 0 0; padding-left: 20px; }
+.aye-algila-soru .aye-sinav-uyari-listesi { margin-top: 10px; }
+.aye-algila-soru details { margin-top: 10px; }

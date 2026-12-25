@@ -5,14 +5,18 @@
  */
 (function () {
   'use strict';
-  var ANAHTAR = 'aye_demo_depo_v3';
+  var ANAHTAR = 'aye_demo_depo_v4';
 
   // Demodaki Google Form da sahtedir (gerçek bir forma bağlanmaz)
   var FORM_ID = 'DEMO_ornek_form_0000000000000000';
   var FORM_ADRESI = 'https://docs.google.com/forms/d/e/' + FORM_ID + '/viewform';
   var FORM_SAYFASI = SahteGAS.sahteFormHtml(FORM_ID, 'Fatiha sınavı (demo)', [
     { baslik: 'İsim', zorunlu: true }, { baslik: 'Surname', zorunlu: true }, { baslik: 'Bölge', zorunlu: true }, { baslik: 'Takım', zorunlu: true },
-    { baslik: 'Fatiha 2', tur: 1 }, { baslik: 'Fatiha 6', tur: 1 }, { baslik: 'Fatiha 4 (ezberden)', tur: 1 }, { baslik: 'Fatiha kaç ayettir?', tur: 0 }
+    // Boşluklar formda içi boş parantezle: site "🪄 Formdan algıla" ile ayetlerle karşılaştırır (6. soruda kasıtlı bir fark var)
+    { baslik: 'Fatiha 1:2, 6', aciklama: "2 Hamd, (                    ) Rabbi Allah'a (                  ).", tur: 1 },
+    { baslik: "6 Bize (          ) yolu (              ), Allah'ım.", tur: 1 },
+    { baslik: 'Fatiha 1:4', tur: 1 },
+    { baslik: 'Fatiha suresi kaç ayettir?', tur: 0 }
   ]);
 
   var kayitli = null;

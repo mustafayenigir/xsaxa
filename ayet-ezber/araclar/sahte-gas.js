@@ -218,7 +218,7 @@
     var ogeler = sorular.map(function (q) {
       no += 7919;
       var giris = q.tur === 6 || q.tur === 8 ? null : [[no * 3 + 11, q.secenekler ? q.secenekler.map(function (x) { return [x, null, null, null, 0]; }) : null, q.zorunlu ? 1 : 0]];
-      return [no, q.baslik, null, q.tur || 0, giris, null, null, null, null, null, null, [null, q.baslik]];
+      return [no, q.baslik, q.aciklama || null, q.tur || 0, giris, null, null, null, null, null, null, [null, q.baslik]];
     });
     var veri = [null, [null, ogeler, null, null, null, null, null, null, baslik, null, [null, 0]], '/forms', baslik, null, null, null, '', null, 0, 0, null, '', 0, 'e/' + id, 0, '[]', 0, 0, 1];
     return '<!DOCTYPE html><html><head><title>' + baslik + '</title></head><body>' +

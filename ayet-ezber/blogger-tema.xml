@@ -1208,6 +1208,18 @@ html[data-ezb-tema="koyu"] .aye-yildiz-yeni { color: #facc15; }
   .aye-sinav-sayac { width: 100%; text-align: center; font-size: .88rem; }
   .aye-sinav-sekmeler a { flex: 1 1 45%; text-align: center; }
 }
+
+/* formdan algılama */
+.aye-algila-ozet .aye-rozetler { margin: 8px 0 12px; }
+.aye-algila-ozet p { margin: 0 0 6px; }
+.aye-algila-soru.kontrol { border-color: color-mix(in srgb, var(--uyari) 45%, var(--cizgi)); }
+.aye-algila-soru.yok { border-color: color-mix(in srgb, var(--hata) 45%, var(--cizgi)); }
+.aye-algila-soru .aye-sinav-soru-ust > .aye-oneri { flex: none; align-self: flex-start; }
+.aye-algila-cevap { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--yuzey2); font-size: .95rem; }
+.aye-algila-farklar { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--uyari-acik); font-size: .9rem; }
+.aye-algila-farklar ul { margin: 4px 0 0; padding-left: 20px; }
+.aye-algila-soru .aye-sinav-uyari-listesi { margin-top: 10px; }
+.aye-algila-soru details { margin-top: 10px; }
 /*]]>*/</style>
 </head>
 <body>
@@ -1358,7 +1370,22 @@ window.EZBER_AYARLAR = {
   function bolumler() { return (S.veri && S.veri.icerik) || []; }
   function bolumBul(anahtar) { return bolumler().filter(function (b) { return b.anahtar === anahtar; })[0] || null; }
   function bolumAdi(b) { return /^\d+$/.test(b.ad) ? b.ad + '. Bölüm' : b.ad; }
-  function ayetAdi(no) { return /^\d+$/.test(no) ? no + '. ayet' : no; }
+  function ayetAdi(no) {
+    if (/^\d+$/.test(no)) return no + '. ayet';
+    if (/^\d+\s*[-–~]\s*\d+$/.test(no)) return no.replace(/\s*[-–~]\s*/, '–') + '. ayetler';
+    return no;
+  }
+  /** Bölümde tek ayetin ya da "17-18" gibi ardışık ayetlerin metni (aralıkta " / " ile alt alta). */
+  function ayetMetni(b, no) {
+    if (!b || !no) return null;
+    const tek = b.ayetler.filter(function (a) { return a.no === no; })[0];
+    if (tek) return tek.metin;
+    const m = String(no).match(/^\s*([^\s\-–~]+)\s*[-–~]\s*([^\s\-–~]+)\s*$/);
+    if (!m) return null;
+    const sira = b.ayetler.map(function (a) { return a.no; });
+    const i = sira.indexOf(m[1]), j = sira.indexOf(m[2]);
+    return i >= 0 && j > i ? b.ayetler.slice(i, j + 1).map(function (a) { return a.metin; }).join(' / ') : null;
+  }
   /** Seçilen ayetler: "2–5. ayetler", "3. ayet", "Tümü (7 ayet)" */
   function aralikYazisi(b, bas, son) {
     if (bas === son) return ayetAdi(b.ayetler[bas].no);
@@ -3723,6 +3750,7 @@ window.EZBER_AYARLAR = {
     if (!p[0]) { sinavYukle(icerik, undefined, function (j) { sinavlarListesi(icerik, j); }); return; }
     sinavYukle(icerik, p[0], function (D) {
       if (p[1] === 'soru') sinavSoruEditoru(icerik, D, p[2] || 'yeni-bosluk');
+      else if (p[1] === 'algila') sinavAlgila(icerik, D);
       else sinavDetay(icerik, D, p[1]);
     });
   }
@@ -3910,11 +3938,14 @@ window.EZBER_AYARLAR = {
   function sinavSorulari(govde, D) {
     const s = D.sinav;
     govde.appendChild(h('div', { class: 'ezb-satir aye-sinav-ekle' },
-      h('a', { class: 'ezb-dugme ana', href: '#/' + yol('sinavlar', s.ad, 'soru', 'yeni-bosluk') }, '➕ 🧩 Boşluk sorusu'),
+      h('a', { class: 'ezb-dugme ana', href: '#/' + yol('sinavlar', s.ad, 'algila'), title: 'Formdaki soruları okuyup E-Tablodaki ayetlerle karşılaştırır' }, '🪄 Formdan algıla'),
+      h('a', { class: 'ezb-dugme', href: '#/' + yol('sinavlar', s.ad, 'soru', 'yeni-bosluk') }, '➕ 🧩 Boşluk sorusu'),
       h('a', { class: 'ezb-dugme', href: '#/' + yol('sinavlar', s.ad, 'soru', 'yeni-soru') }, '➕ ✍️ Yazılı soru'),
       h('span', { class: 'ezb-soluk ezb-kucuk' }, 'Sıra formdaki sırayla aynı olmalı: 1. soru = formun 5. sorusu.')));
     if (!D.sorular.length) {
-      govde.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('p', null, 'Henüz soru yok. Boşluk sorusunda ayeti seçip boşlukları harf harf işaretlersiniz; yazılı soruda cevabı katılımcı yazar (ör. "Ayeti ezberden yazın").')));
+      govde.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('p', null,
+        'Henüz soru yok. En kolayı: ', h('a', { href: '#/' + yol('sinavlar', s.ad, 'algila') }, '🪄 Formdan algıla'),
+        ' — site formdaki "( )" boşlukları ayetlerle karşılaştırıp soruları kendisi hazırlar. Ya da elle ekleyin: boşluk sorusunda ayeti seçip boşlukları harf harf işaretlersiniz; yazılı soruda cevabı katılımcı yazar.')));
       return;
     }
     function islem(q, ad, veri, d) {
@@ -3961,6 +3992,113 @@ window.EZBER_AYARLAR = {
     });
   }
 
+  /** Formdaki soruları okuyup E-Tablodaki ayetlerle karşılaştırır; önizleme, sonra hepsini birden sınava yazar. */
+  function sinavAlgila(icerik, D) {
+    const s = D.sinav;
+    const geri = '#/' + yol('sinavlar', s.ad, 'sorular');
+    icerik.appendChild(h('a', { class: 'ezb-geri', href: geri }, '← ' + s.ad));
+    icerik.appendChild(h('div', { class: 'aye-bolum-ust' },
+      h('h1', { class: 'ezb-baslik' }, '🪄 Formdaki soruları algıla'),
+      h('p', { class: 'ezb-alt-baslik' }, 'Site formun ' + (SINAV_SABIT.length + 1) + '. sorusundan sonrasını okur: "Fatiha 1:2" gibi başlıktan bölümü, satır başındaki numaradan ayeti, ' +
+        'içi boş "(      )" parantezlerden boşlukları bulur ve E-Tablodaki ayetle kelime kelime karşılaştırır. Boşluğun cevabı ayette o yere düşen kelimedir.')));
+    const govde = h('div', { class: 'aye-algila' });
+    icerik.appendChild(govde);
+    if (!s.baglanti) {
+      govde.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('p', null, 'Önce ', h('a', { href: '#/' + yol('sinavlar', s.ad, 'ayarlar') }, '⚙️ Form ve ayarlar'), '\'da form bağlantısını yazın.')));
+      return;
+    }
+    function yukle() {
+      govde.textContent = '';
+      govde.appendChild(yukleniyor('Form okunuyor, ayetlerle karşılaştırılıyor…'));
+      api('sinavFormAlgila', { sinav: s.ad }).then(goster, function (e) {
+        govde.textContent = '';
+        govde.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('p', { class: 'ezb-uyari-yazi' }, '⚠️ ' + e.message),
+          h('div', { class: 'ezb-satir' }, h('button', { class: 'ezb-dugme', type: 'button', onclick: yukle }, '🔄 Yeniden dene'),
+            h('a', { class: 'ezb-dugme', href: '#/' + yol('sinavlar', s.ad, 'ayarlar') }, '⚙️ Form ve ayarlar'))));
+      });
+    }
+    function goster(r) {
+      govde.textContent = '';
+      const say = { iyi: 0, kontrol: 0, yok: 0 };
+      r.sorular.forEach(function (q) { say[q.durum]++; });
+      let cevaplama = 'secerek';
+      govde.appendChild(h('div', { class: 'ezb-kart aye-algila-ozet' },
+        h('p', null, h('b', null, 'Formda ' + r.form.soruSayisi + ' soru: '), SINAV_SABIT.length + ' kişi bilgisi + ' + r.sorular.length + ' sınav sorusu.'),
+        h('div', { class: 'aye-rozetler' },
+          say.iyi ? h('span', { class: 'aye-oneri tam' }, '✅ ' + say.iyi + ' bulundu') : null,
+          say.kontrol ? h('span', { class: 'aye-oneri benzer' }, '⚠️ ' + say.kontrol + ' kontrol edin') : null,
+          say.yok ? h('span', { class: 'aye-oneri yanlis' }, '❌ ' + say.yok + ' bulunamadı') : null),
+        r.sorular.some(function (q) { return q.tur === 'bosluk'; }) ? h('div', { class: 'aye-soru-cevaplama', role: 'radiogroup', 'aria-label': 'Boşluk soruları nasıl cevaplansın' },
+          [['secerek', '👆 Seçerek', 'cevaplar karışık kelime olarak verilir'], ['yazarak', '⌨️ Yazarak', 'katılımcı boşluğa kendisi yazar']].map(function (x) {
+            const g = h('input', { type: 'radio', name: 'aye-algila-cevaplama', value: x[0], onchange: function () {
+              cevaplama = x[0];
+              govde.querySelectorAll('.aye-algila-ozet .aye-sinav-onay').forEach(function (l) { l.classList.toggle('secili', l.querySelector('input').checked); });
+            } });
+            g.checked = x[0] === cevaplama;
+            return h('label', { class: 'aye-sinav-onay' + (g.checked ? ' secili' : '') }, g, h('span', null, h('b', null, 'Boşluklar ' + x[1]), h('small', { class: 'ezb-soluk' }, ' — ' + x[2])));
+          })) : null,
+        h('p', { class: 'ezb-soluk ezb-kucuk' }, 'Kaydettikten sonra her soruyu ✏️ Düzenle ile değiştirebilirsiniz (boşluğu daraltmak, Seçerek/Yazarak, kabul edilen cevaplar).')));
+
+      r.sorular.forEach(function (q) {
+        const onizleme = h('div', { class: 'aye-metin aye-sinav-onizleme', dir: 'auto' });
+        if (q.tur === 'bosluk') {
+          let bas = 0;
+          q.konumlar.forEach(function (k, bi) {
+            if (k[0] > bas) satirliEkle(onizleme, q.metin.slice(bas, k[0]));
+            onizleme.appendChild(h('mark', { class: 'aye-sinav-isaret' }, h('sup', null, bi + 1), satirsiz(q.metin.slice(k[0], k[1]))));
+            bas = k[1];
+          });
+          if (bas < q.metin.length) satirliEkle(onizleme, q.metin.slice(bas));
+        } else satirliEkle(onizleme, q.onizleme || q.soru || '');
+        const durum = { iyi: ['tam', '✅ Bulundu'], kontrol: ['benzer', '⚠️ Kontrol edin'], yok: ['yanlis', '❌ Bulunamadı'] }[q.durum];
+        govde.appendChild(h('div', { class: 'ezb-kart aye-sinav-soru aye-algila-soru ' + q.durum, 'data-no': q.no },
+          h('div', { class: 'aye-sinav-soru-ust' },
+            h('span', { class: 'aye-sinav-no', title: 'Formdaki sıra' }, q.no),
+            h('div', { class: 'aye-sinav-soru-baslik' },
+              h('b', null, (q.tur === 'bosluk' ? '🧩 Boşluk · ' + q.konumlar.length + ' boşluk' : '✍️ Yazılı soru') + (q.baslik ? ' · ' + q.baslik : '')),
+              h('small', { class: 'ezb-soluk' }, 'Formda ' + q.no + '. soru → sitede ' + (q.no - SINAV_SABIT.length) + '. soru' + (q.oran && q.tur === 'bosluk' ? ' · ayetle eşleşme %' + q.oran : ''))),
+            h('span', { class: 'aye-oneri ' + durum[0] }, durum[1])),
+          onizleme,
+          q.tur === 'bosluk' ? h('div', { class: 'aye-algila-cevap' }, h('b', null, 'Forma yazılır: '), q.cevaplar.map(function (c, i) { return (i + 1) + '. ' + c; }).join(' ')) :
+            h('div', { class: 'aye-sinav-kabul ezb-kucuk' }, h('b', null, 'Kabul edilen: '), q.ayetKabul ? 'ayetin metni' : 'yok — kaydettikten sonra ✏️ Düzenle ile yazın'),
+          q.farklar.length ? h('div', { class: 'aye-algila-farklar' }, h('b', null, '≠ Formdaki metin E-Tablodakinden farklı:'),
+            h('ul', null, q.farklar.map(function (f) {
+              return h('li', null, f.f && f.t ? ['Formda «', h('b', null, f.f), '» · E-Tabloda «', h('b', null, f.t), '»'] :
+                f.f ? ['Formda fazla: «', h('b', null, f.f), '»'] : ['Formda yok: «', h('b', null, f.t), '»']);
+            }))) : null,
+          q.uyarilar.length ? h('ul', { class: 'aye-sinav-uyari-listesi' }, q.uyarilar.map(function (u) { return h('li', null, u); })) : null,
+          h('details', { class: 'aye-cevap-kabul ezb-kucuk' }, h('summary', null, 'Formdaki metin' + (q.kaynak ? ' · ' + q.kaynak : '')),
+            (function () { const d = h('div', { class: 'aye-cevap-metin', dir: 'auto' }); satirliEkle(d, q.formMetin || q.formBaslik || ''); return d; })())));
+      });
+
+      const yazDugme = h('button', { class: 'ezb-dugme basari', type: 'button', onclick: function () {
+        const d = this;
+        const ileri = function () {
+          mesgul(d, true, 'Yazılıyor…');
+          api('sinavSorulariYaz', {
+            sinav: s.ad, degistir: true, sorular: r.sorular.map(function (q) {
+              return {
+                tur: q.tur, bolum: q.bolumAnahtar || '', ayet: q.ayet || '', cevaplama: cevaplama,
+                metinKontrol: q.tur === 'bosluk' ? q.metin : undefined, konumlar: q.konumlar || [],
+                soru: q.soru || '', kabul: q.ayetKabul ? [] : (q.kabul || [])
+              };
+            })
+          }).then(function (x) {
+            sinavYenile();
+            bildir('✅ ' + x.eklenen + ' soru sınava yazıldı.' + (say.kontrol + say.yok ? ' ⚠️ işaretlileri ✏️ Düzenle ile kontrol edin.' : ''), 'basari');
+            location.hash = geri;
+          }, function (e) { mesgul(d, false); bildir(e.message, 'hata'); });
+        };
+        if (!r.mevcut) { ileri(); return; }
+        onayla('Var olan ' + r.mevcut + ' soru silinsin mi?', 'Sınavın şimdiki soruları silinir; yerine formdaki ' + r.sorular.length + ' soru formdaki sırayla yazılır. Gelmiş cevaplar silinmez.', '🪄 Değiştir', true)
+          .then(function (ok) { if (ok) ileri(); });
+      } }, '✓ ' + r.sorular.length + ' soruyu sınava yaz');
+      govde.appendChild(h('div', { class: 'ezb-ozet-cubugu' }, h('a', { class: 'ezb-dugme', href: geri }, 'Vazgeç'),
+        h('span', { class: 'ezb-soluk ezb-kucuk' }, r.mevcut ? '⚠️ Sınavdaki ' + r.mevcut + ' soru bunlarla değişir.' : 'Sorular formdaki sırayla yazılır.'), yazDugme));
+    }
+    yukle();
+  }
+
   function sinavSoruEditoru(icerik, D, param) {
     const s = D.sinav;
     const eski = /^\d+$/.test(param) ? D.sorular.filter(function (q) { return String(q.satir) === param; })[0] : null;
@@ -3983,10 +4121,7 @@ window.EZBER_AYARLAR = {
     const kaydetDugme = h('button', { class: 'ezb-dugme basari', type: 'button', onclick: kaydet }, '💾 Kaydet');
     icerik.appendChild(h('div', { class: 'ezb-ozet-cubugu' }, h('a', { class: 'ezb-dugme', href: geri }, 'Vazgeç'), kaydetDugme));
 
-    function ayetBul() {
-      const b = Q.bolum ? bolumBul(Q.bolum) : null;
-      return b ? b.ayetler.filter(function (a) { return a.no === Q.ayet; })[0] || null : null;
-    }
+    function ayetBul() { const m = Q.bolum ? ayetMetni(bolumBul(Q.bolum), Q.ayet) : null; return m === null ? null : { metin: m }; }
     function metinAl() { const a = ayetBul(); return Q.bolum ? (a ? a.metin : '') : Q.metin; }
 
     function ciz_() {
@@ -4011,7 +4146,9 @@ window.EZBER_AYARLAR = {
         bolumler().map(function (b) { return h('option', { value: b.anahtar }, bolumAdi(b)); }));
       bSec.value = Q.bolum || (Q.tur === 'bosluk' ? '__metin' : '');
       const b = Q.bolum ? bolumBul(Q.bolum) : null;
+      const aralik = b && Q.ayet && !b.ayetler.some(function (a) { return a.no === Q.ayet; }) && ayetMetni(b, Q.ayet) !== null;
       const aSec = b ? h('select', { class: 'ezb-secim', id: 'aye-soru-ayet', onchange: function () { Q.ayet = this.value; Q.konumlar = []; degisti = true; ciz_(); } },
+        aralik ? h('option', { value: Q.ayet }, ayetAdi(Q.ayet) + ' (birlikte)') : null,
         b.ayetler.map(function (a) { return h('option', { value: a.no }, ayetAdi(a.no) + ' — ' + kisalt(satirsiz(a.metin), 50)); })) : null;
       if (aSec) aSec.value = Q.ayet;
       kart.appendChild(h('div', { class: 'aye-soru-ayet' },

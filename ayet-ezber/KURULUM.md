@@ -270,15 +270,31 @@ göndermez. Durum boşsa sınav kapalı sayılır. Aynı anda birden fazla sına
 2. **⚙️ Form ve ayarlar → 🔄 Formu oku:** formun soruları okunur ve **Form ↔ sınav eşleşmesi** tablosu çıkar
    (Form 5. soru ↔ Site 1. soru …). Sayılar tutmazsa kırmızı uyarı çıkar ve cevaplarda form açma düğmesi kapanır.
    Formda soru ekleyip çıkarırsanız **🔄 Formu oku**'ya yeniden basın.
-3. **❓ Sorular → ➕ 🧩 Boşluk sorusu:** bölüm ve ayeti seçin (ya da **✏️ Kendi metnim**), boşlukları işaretleyin
+3. **❓ Sorular → 🪄 Formdan algıla (en kolayı):** site formdaki sınav sorularını okur ve E-Tablodaki ayetlerle
+   karşılaştırır; soruları kendisi hazırlar. Formu şöyle yazdığınızda tanır:
+   - **Kaynak satırı:** `Fatiha 1:2, 6` ya da `Bakara 2:3~5` (sorunun başlığında ya da formdaki bir başlık
+     öğesinde). Sonraki sorular da bu bölümden sayılır. E-Tablodaki bölüm adı `Bakara 2`, `Bakara 2. Bölüm` ya da `2` olabilir.
+   - **Satır başında ayet numarası:** `2 Hamd, (          ) Rabbi Allah'a (          ).`, iki ayet birlikteyse `3-4 …`.
+   - **Boşluk:** içi boş parantez `(        )` (ya da `[   ]`, `_____`). Boşluğun cevabı, ayette o yere düşen kelimelerdir:
+     `âlemlerin`, `mahsustur` → forma `1. âlemlerin 2. mahsustur` yazılır.
+   - Yalnızca kaynak yazan soru (`Fatiha 1:4`) "ayeti ezberden yazın" sorusu olur. Boşluksuz başka bir soru yazılı soru
+     olur (kabul edilen cevapları siz yazarsınız).
+
+   Her soru için **✅ Bulundu**, **⚠️ Kontrol edin** ya da **❌ Bulunamadı** yazar. Formdaki metin E-Tablodakinden
+   farklıysa farkı gösterir (ör. *Formda «Rabbı» · E-Tabloda «Rabbi»*). Yan yana iki boşluk (`( ) ( )`) ya da metnin
+   başındaki boşluk gibi emin olunamayan yerlerde uyarır. Boşlukların **👆 Seçerek** mi **⌨️ Yazarak** mı
+   cevaplanacağını seçip **✓ … soruyu sınava yaz** deyin: sınavın var olan soruları silinir, yerine formdaki sorular
+   **formdaki sırayla** yazılır (eşleşme her zaman tutar). Bulunamayan soru da sıra kaymasın diye yazılı soru olarak
+   eklenir. Sonra ⚠️ olanları **✏️ Düzenle** ile düzeltin.
+4. **➕ 🧩 Boşluk sorusu** (elle): bölüm ve ayeti seçin (ya da **✏️ Kendi metnim**), boşlukları işaretleyin
    (Boşluklar ekranındaki gibi harf harf), **👆 Seçerek** (kelimeler karışık verilir; isterseniz çeldirici yazın)
-   ya da **⌨️ Yazarak**. Forma `1. Gökten 2. belalara` diye yazılır; boş bırakılan boşluk `___` olur.
-4. **➕ ✍️ Yazılı soru:** soruyu ve kabul edilen cevapları yazın (her satıra bir cevap; E-Tabloda ` | ` ile).
+   ya da **⌨️ Yazarak**. Forma `1. âlemlerin 2. mahsustur` diye yazılır; boş bırakılan boşluk `___` olur.
+5. **➕ ✍️ Yazılı soru:** soruyu ve kabul edilen cevapları yazın (her satıra bir cevap; E-Tabloda ` | ` ile).
    **Ayeti ezberden yazdırmak** için bölüm ve ayeti seçip soruyu boş bırakın: soru "X. Bölüm N. ayeti ezberden yazın."
    olur, kabul edilen cevap ayetin metnidir. ↑ ↓ ile sıra, 🗑️ ile silme. Sıra formdaki sırayla aynı olmalı.
-5. **👥 Kişiler:** sınavı görecekleri ☑ işaretleyin (arama, **Görünenlerin hepsi**, **Hiçbiri**). ✏️ ile İsim, Soyad,
+6. **👥 Kişiler:** sınavı görecekleri ☑ işaretleyin (arama, **Görünenlerin hepsi**, **Hiçbiri**). ✏️ ile İsim, Soyad,
    Bölge, Takım düzenlenir; boş olanlar ⚠️ ile gösterilir. E-Tabloda da yapabilirsiniz.
-6. **👁️ Önizle** ile katılımcının göreceği ekranı görün, sonra **🔓 Aç**.
+7. **👁️ Önizle** ile katılımcının göreceği ekranı görün, sonra **🔓 Aç**.
 
 **Katılımcı** ana sayfada ve menüde **📝 Sınav**'ı görür, soruları çözer (yazdıkları cihazda saklanır), **📨 Yöneticiye
 gönder** der. Sınav sırasında doğru/yanlış gösterilmez. Gönderdikten sonra "✅ Yöneticiye gönderildi, onay bekliyor."

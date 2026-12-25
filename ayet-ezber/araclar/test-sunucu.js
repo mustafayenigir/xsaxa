@@ -464,10 +464,10 @@ test('sınav: sorular cevapsız gider (boşluk parçalara bölünür, seçerekte
   assert.strictEqual(o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'bosluk', bolum: '1', ayet: '2', metinKontrol: 'eski', konumlar: [[0, 4]] }).hata, 'degisti');
   assert.strictEqual(o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'soru', soru: 'Boş?' }).hata, 'eksik');
   // Kendi metniyle boşluk sorusu (yazarak)
-  r = o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'bosluk', cevaplama: 'yazarak', metin: 'Gökten gelen / belalara karşı', konumlar: [[0, 6], [15, 23]] });
+  r = o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'bosluk', cevaplama: 'yazarak', metin: 'Yeryüzü geniş / gökyüzü yüksek', konumlar: [[0, 7], [16, 23]] });
   assert.strictEqual(r.ok, true, JSON.stringify(r));
   const g2 = o.istek({ action: 'sinavGetir', token: o.kt, sinav: 'Deneme Sınavı' });
-  assert.deepStrictEqual(j(g2.sinav.sorular[2]), { sira: 3, tur: 'bosluk', baslik: '', soru: '', cevaplama: 'yazarak', parcalar: [null, ' gelen / ', null, ' karşı'], bosluk: 2 });
+  assert.deepStrictEqual(j(g2.sinav.sorular[2]), { sira: 3, tur: 'bosluk', baslik: '', soru: '', cevaplama: 'yazarak', parcalar: [null, ' geniş / ', null, ' yüksek'], bosluk: 2 });
 });
 
 test('sınav: gönderilir, öneri hesaplanır, bir kez gönderilir; geri çevrilince yeniden çözülür', () => {
@@ -530,7 +530,7 @@ test('sınav: önceden doldurulmuş form bağlantısı (ilk 4 soru kişiden, bo�
   sinavHazir(o);
   o.sayfa('Sınav Kişileri').veri[1].splice(1, 4, 'Ayşe Nur', 'Yılmaz', 'Batı', 'Mavi');
   o.istek({ action: 'sinavGonder', token: o.kt, sinav: 'Deneme Sınavı', soruSayisi: 2, cevaplar: [
-    { sira: 1, bosluklar: ['Gökten', ''] }, { sira: 2, yazi: 'Tanrı bir & tanedir' }
+    { sira: 1, bosluklar: ['Hamd', ''] }, { sira: 2, yazi: 'Tanrı bir & tanedir' }
   ] });
   let y = o.istek({ action: 'sinavYonetim', token: o.yt, sinav: 'Deneme Sınavı' });
   const f = y.cevaplar[0].form;
@@ -538,8 +538,8 @@ test('sınav: önceden doldurulmuş form bağlantısı (ilk 4 soru kişiden, bo�
   const e = JSON.parse(o.sayfa('Sınavlar').veri[1][4]).alanlar.map(a => a.e);
   assert.strictEqual(f.url, 'https://docs.google.com/forms/d/e/' + FORM_ID + '/viewform?usp=pp_url' +
     '&entry.' + e[0] + '=Ay%C5%9Fe+Nur&entry.' + e[1] + '=Y%C4%B1lmaz&entry.' + e[2] + '=Bat%C4%B1&entry.' + e[3] + '=Mavi' +
-    '&entry.' + e[4] + '=1.+G%C3%B6kten+2.+___&entry.' + e[5] + '=Tanr%C4%B1+bir+%26+tanedir');
-  assert.deepStrictEqual(j(f.alanlar.map(a => a.d)), ['Ayşe Nur', 'Yılmaz', 'Batı', 'Mavi', '1. Gökten 2. ___', 'Tanrı bir & tanedir']);
+    '&entry.' + e[4] + '=1.+Hamd+2.+___&entry.' + e[5] + '=Tanr%C4%B1+bir+%26+tanedir');
+  assert.deepStrictEqual(j(f.alanlar.map(a => a.d)), ['Ayşe Nur', 'Yılmaz', 'Batı', 'Mavi', '1. Hamd 2. ___', 'Tanrı bir & tanedir']);
   assert.strictEqual(f.uyarilar.length, 1, 'Bölge açılır listede yok');
   assert.ok(/seçeneklerde yok/.test(f.uyarilar[0]), f.uyarilar[0]);
   // Sınava soru eklendi ama formda yok: yeni cevabın bağlantısı açılmaz
@@ -558,6 +558,74 @@ test('sınav: önceden doldurulmuş form bağlantısı (ilk 4 soru kişiden, bo�
   const uzun = o.b.formBaglantisi_({ id: 'x', alanlar: [1, 2, 3, 4, 5].map(n => ({ e: String(n), b: 'S' + n })) },
     [{ s: 1, t: 'soru', c: 'ğ'.repeat(1500) }], { isim: 'A', soyad: 'B', bolge: 'C', takim: 'D' });
   assert.ok(uzun.url && /çok uzun/.test(uzun.uyarilar.join(' ')), JSON.stringify(uzun.uyarilar));
+});
+
+test('sınav: 🪄 formdaki soruları algılar (kaynak satırı, ayet numarası, "( )" boşluklar, ayet aralığı, farklar) ve hepsini birden yazar', () => {
+  const o = hazir();
+  const ID = 'ALGILAFORM_0123456789abcdefghij';
+  const ADRES = 'https://docs.google.com/forms/d/e/' + ID + '/viewform';
+  FORM_SAYFALARI[ADRES] = { kod: 200, metin: SahteGAS.sahteFormHtml(ID, 'Algılama', [
+    { baslik: 'İsim' }, { baslik: 'Surname' }, { baslik: 'Bölge' }, { baslik: 'Takım' },
+    { baslik: 'Fatiha 1:2, 3', aciklama: '2 Hamd, (                  ) Rabbi Allah\u2019a (              ).', tur: 1 },   // 5: başlık + açıklama
+    { baslik: '3 O, (           ) ve Rah\u00eem\'dir.', tur: 1 },                                                     // 6: kaynak önceki sorudan
+    { baslik: 'Fatiha 1:1~2', tur: 6 },                                                                            // girişsiz başlık
+    { baslik: '1-2 Rahmân ve Rahîm olan (      ) (        ). / Hamd, âlemlerin (     ) Allah\'a mahsustur.', tur: 1 }, // 7: iki ayet, yan yana boşluk
+    { baslik: 'Fatiha 1:4', tur: 1 },                                                                              // 8: ezberden yaz
+    { baslik: 'Din gününün (      ) olandır.', tur: 0 },                                                           // 9: kaynaksız, fazla kelime
+    { baslik: 'Hiçbir ayette olmayan ( ) bambaşka bir cümle burada.', tur: 1 },                                    // 10: bulunamaz
+    { baslik: 'Tanrı kaç tanedir?', tur: 0 }                                                                       // 11: serbest soru
+  ]) };
+  sinavHazir(o, { baglanti: ADRES });
+  assert.strictEqual(o.istek({ action: 'sinavFormAlgila', token: o.kt, sinav: 'Deneme Sınavı' }).hata, 'yetki');
+  const r = o.istek({ action: 'sinavFormAlgila', token: o.yt, sinav: 'Deneme Sınavı' });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.strictEqual(r.mevcut, 2);
+  const q = j(r.sorular);
+  assert.deepStrictEqual(q.map(x => x.no + ':' + x.durum + ':' + x.tur + ':' + (x.ayet || '')),
+    ['5:iyi:bosluk:2', '6:iyi:bosluk:3', '7:iyi:bosluk:1-2', '8:iyi:soru:4', '9:kontrol:bosluk:4', '10:yok:soru:', '11:kontrol:soru:'], 'girişsiz başlık öğesi soru sayılmaz');
+  assert.deepStrictEqual(q[0].cevaplar, ['âlemlerin', 'mahsustur']);
+  assert.strictEqual(q[0].baslik, '1. Bölüm · 2. ayet');
+  assert.strictEqual(q[0].kaynak, 'Fatiha 1:2, 3', '"Fatiha" adlı başka bir bölüm olsa da "Fatiha 1" → 1. Bölüm');
+  assert.deepStrictEqual(q[1].cevaplar, ['Rahmân\'dır']);
+  assert.deepStrictEqual(q[2].cevaplar, ['Allah\'ın', 'adıyla', 'Rabbi'], 'yan yana boşluklar: kelime sayısı boşluk sayısı kadar');
+  assert.strictEqual(q[2].baslik, '1. Bölüm · 1–2. ayetler');
+  assert.strictEqual(q[2].metin, FATIHA[0] + ' / ' + FATIHA[1]);
+  assert.strictEqual(q[3].onizleme, '1. Bölüm 4. ayeti ezberden yazın.');
+  assert.deepStrictEqual(q[4].cevaplar, ['sahibidir']);
+  assert.deepStrictEqual(q[4].farklar, [{ f: 'olandır', t: '' }], 'formda fazla kelime gösterilir');
+  assert.ok(/bulunamadı/.test(q[5].uyarilar.join(' ')));
+  assert.strictEqual(q[5].soru, 'Hiçbir ayette olmayan ( ) bambaşka bir cümle burada.');
+  assert.strictEqual(q[6].soru, 'Tanrı kaç tanedir?');
+  assert.ok(!/kabul|tektir/.test(JSON.stringify(o.istek({ action: 'baslangic', token: o.kt }))), 'katılımcıya algılama bilgisi gitmez');
+
+  // Hepsini yaz: eski 2 soru silinir, 7 soru formdaki sırayla
+  const yaz = q.map(x => ({ tur: x.tur, bolum: x.bolumAnahtar || '', ayet: x.ayet || '', cevaplama: 'yazarak', metinKontrol: x.tur === 'bosluk' ? x.metin : undefined,
+    konumlar: x.konumlar || [], soru: x.soru || '', kabul: x.ayetKabul ? [] : (x.kabul || []) }));
+  assert.strictEqual(o.istek({ action: 'sinavSorulariYaz', token: o.kt, sinav: 'Deneme Sınavı', sorular: yaz }).hata, 'yetki');
+  let w = o.istek({ action: 'sinavSorulariYaz', token: o.yt, sinav: 'Deneme Sınavı', degistir: true, sorular: yaz });
+  assert.deepStrictEqual(j(w), { ok: true, eklenen: 7, silinen: 2 });
+  const y = o.istek({ action: 'sinavYonetim', token: o.yt, sinav: 'Deneme Sınavı' });
+  assert.deepStrictEqual(y.sorular.map(x => x.sira + ':' + x.tur + ':' + x.baslik), ['1:bosluk:1. Bölüm · 2. ayet', '2:bosluk:1. Bölüm · 3. ayet',
+    '3:bosluk:1. Bölüm · 1–2. ayetler', '4:soru:1. Bölüm · 4. ayet', '5:bosluk:1. Bölüm · 4. ayet', '6:soru:', '7:soru:']);
+  assert.strictEqual(y.sinav.form.alanlar.length, 4 + 7, 'okunan form E-Tabloya yazılır: eşleşme tablosu uyumlu');
+  const ss = o.sayfa('Sınav Soruları').veri;
+  assert.deepStrictEqual(ss.slice(1).map(x => x[5] + '|' + x[10]), ['2|âlemlerin | mahsustur', '3|Rahmân\'dır', '1-2|Allah\'ın | adıyla | Rabbi', '4|', '4|sahibidir', '|', '|']);
+  // Ayet aralığı: katılımcıya iki ayet alt alta, boşluklar yerinde
+  const g = o.istek({ action: 'sinavGetir', token: o.kt, sinav: 'Deneme Sınavı' });
+  assert.deepStrictEqual(j(g.sinav.sorular[2].parcalar), ['Rahmân ve Rahîm olan ', null, ' ', null, '. / Hamd, âlemlerin ', null, ' Allah\'a mahsustur.']);
+  // Gönderilince forma "1. … 2. …"
+  const c = [{ sira: 1, bosluklar: ['âlemlerin', 'mahsustur'] }, { sira: 2, bosluklar: ['Rahmân\'dır'] }, { sira: 3, bosluklar: ['Allah\'ın', 'adıyla', 'Rabbi'] },
+    { sira: 4, yazi: FATIHA[3] }, { sira: 5, bosluklar: ['sahibidir'] }, { sira: 6, yazi: 'x' }, { sira: 7, yazi: 'bir' }];
+  assert.strictEqual(o.istek({ action: 'sinavGonder', token: o.kt, sinav: 'Deneme Sınavı', soruSayisi: 7, cevaplar: c }).ok, true);
+  const y2 = o.istek({ action: 'sinavYonetim', token: o.yt, sinav: 'Deneme Sınavı' });
+  const f = y2.cevaplar[0].form;
+  assert.ok(f && f.url, JSON.stringify(f));
+  assert.deepStrictEqual(j(f.alanlar.slice(4, 7).map(a => a.d)), ['1. âlemlerin 2. mahsustur', '1. Rahmân\'dır', '1. Allah\'ın 2. adıyla 3. Rabbi']);
+  assert.strictEqual(y2.cevaplar[0].dogru, 8, '4 boşluk sorusu (7 boşluk) + ezberden yazma doğru');
+  // Düzenleyiciden aralıklı soru da kaydedilir
+  w = o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', satir: y.sorular[2].satir, tur: 'bosluk', cevaplama: 'secerek', bolum: '1', ayet: '1-2',
+    metinKontrol: FATIHA[0] + ' / ' + FATIHA[1], konumlar: [[0, 6]] });
+  assert.strictEqual(w.ok, true, JSON.stringify(w));
 });
 
 test('aralık yazısı', () => {

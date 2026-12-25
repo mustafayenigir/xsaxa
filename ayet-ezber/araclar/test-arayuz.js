@@ -27,7 +27,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   const foto = async (ad, tam) => { if (GORUNTU) await s.screenshot({ path: path.join(GORUNTU, ad + '.png'), fullPage: !!tam }); };
   const adim = ad => console.log('  • ' + ad);
 
-  const depo = () => s.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v3')));
+  const depo = () => s.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v4')));
   const sayfaVeri = async ad => (await depo()).sayfalar.find(x => x.ad === ad).veri;
   const sonSatir = async ad => { const v = await sayfaVeri(ad); return v[v.length - 1].map(temiz); };
   const ayetDugme = no => s.locator('.aye-ayet-izgara .aye-ayet-dugme', { hasText: new RegExp('^' + no + '$') });
@@ -98,10 +98,10 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
 
   adim('üst başlık E-Tablodaki "Ayarlar" sayfasından değişir');
   await s.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v3'));
+    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v4'));
     const a = d.sayfalar.find(x => x.ad === 'Ayarlar').veri;
     a.find(r => r[0] === 'Üst Başlık')[1] = 'Kur\'an Ezber Halkası';
-    localStorage.setItem('aye_demo_depo_v3', JSON.stringify(d));
+    localStorage.setItem('aye_demo_depo_v4', JSON.stringify(d));
   });
   await s.reload();
   await s.waitForSelector('.aye-ust-baslik:text-is("Kur\'an Ezber Halkası")');
@@ -557,10 +557,10 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
 
   adim('kelime sıralaması: 18 kelimeden uzun ayet cümle sonundan parçalara bölünür');
   await s.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v3'));
+    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v4'));
     d.sayfalar.find(x => x.ad === 'İçerik').veri.push([3, 1, "O kitap (Kur'an); onda asla şüphe yoktur. O, müttakiler (sakınanlar) için bir yol göstericidir. " +
       'Onlar gayba inanırlar, namazı dosdoğru kılarlar, kendilerine verdiğimiz rızıktan da Allah yolunda harcarlar.', '', '']);
-    localStorage.setItem('aye_demo_depo_v3', JSON.stringify(d));
+    localStorage.setItem('aye_demo_depo_v4', JSON.stringify(d));
   });
   await s.goto(SAYFA + '#/');
   await s.reload();
@@ -700,7 +700,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await s.waitForSelector('.aye-eslesme');
   assert.ok((await s.textContent('.aye-sinav-uyum')).includes('Form ve sınav uyumlu'));
   assert.strictEqual(await s.locator('.aye-eslesme tbody tr').count(), 8);
-  assert.ok((await s.textContent('.aye-eslesme tbody tr >> nth=4')).includes('Fatiha 2'));
+  assert.ok((await s.textContent('.aye-eslesme tbody tr >> nth=4')).includes('Fatiha 1:2, 6'));
   assert.ok((await s.textContent('.aye-eslesme tbody tr >> nth=4')).includes('1. soru · 1. Bölüm · 2. ayet'));
   await foto('28-sinav-eslesme', true);
 
@@ -736,6 +736,36 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await s.waitForSelector('.aye-sinav-soru');
   assert.ok((await s.textContent('.aye-uyarilar')).includes('Önizleme'));
   assert.strictEqual(await s.locator('.aye-sinav-alt button').isDisabled(), true, 'önizlemede gönderilmez');
+
+  adim('sınav yönetimi: 🪄 formdaki soruları algıla ("Fatiha 1:2, 6" başlığı, "( )" boşluklar), farklar, hepsini yaz');
+  await s.goto(SAYFA + '#/' + ['sinavlar', SINAV, 'sorular'].map(encodeURIComponent).join('/'));
+  await s.waitForSelector('.aye-sinav-soru.yonetim');
+  await s.click('a:has-text("🪄 Formdan algıla")');
+  await s.waitForSelector('.aye-algila-soru');
+  const algi = n => s.locator('.aye-algila-soru[data-no="' + n + '"]');
+  assert.strictEqual(await s.locator('.aye-algila-soru').count(), 4);
+  assert.ok((await s.textContent('.aye-algila-ozet')).includes('✅ 2 bulundu'), await s.textContent('.aye-algila-ozet'));
+  assert.ok((await algi(5).textContent()).includes('1. Bölüm · 2. ayet'));
+  assert.strictEqual((await algi(5).locator('.aye-algila-cevap').textContent()), 'Forma yazılır: 1. âlemlerin 2. mahsustur');
+  assert.ok((await algi(5).locator('.aye-oneri').textContent()).includes('Bulundu'));
+  assert.strictEqual((await algi(6).locator('.aye-algila-cevap').textContent()), 'Forma yazılır: 1. doğru 2. göster');
+  assert.ok((await algi(6).locator('.aye-algila-farklar').textContent()).includes("Formda fazla: «Allah'ım»"), 'form ile E-Tablo farkı gösterilir');
+  assert.ok((await algi(6).locator('.aye-oneri').textContent()).includes('Kontrol edin'));
+  assert.ok((await algi(7).textContent()).includes('1. Bölüm 4. ayeti ezberden yazın.'));
+  assert.ok((await algi(8).textContent()).includes('Fatiha suresi kaç ayettir?'));
+  await s.click('input[name=aye-algila-cevaplama][value=yazarak]');
+  await foto('30-sinav-algila', true);
+  await s.click('button:has-text("4 soruyu sınava yaz")');
+  await s.click('.ezb-pencere button:has-text("🪄 Değiştir")');
+  await s.waitForSelector('.aye-sinav-soru.yonetim[data-sira="4"]');
+  {
+    const v = (await sayfaVeri('Sınav Soruları')).slice(1).map(r => r.map(temiz));
+    assert.deepStrictEqual(v.map(r => r.slice(1, 6).concat(r[10]).join(':')),
+      ['1:Boşluk:Yazarak:1:2:âlemlerin | mahsustur', '2:Boşluk:Yazarak:1:6:doğru | göster', '3:Soru::1:4:', '4:Soru::::']);
+  }
+  assert.ok((await s.textContent('.aye-sinav-soru.yonetim[data-sira="4"]')).includes('Kabul edilen cevap yok'));
+  await s.click('.aye-sinav-sekmeler a:has-text("Form ve ayarlar")');
+  await s.waitForSelector('.aye-sinav-uyum.iyi');
   await s.click('.ezb-menu a:has-text("Sınavlar")');
   await s.waitForSelector('.aye-sinav-yonetim-karti');
   await cikis(s);
@@ -809,7 +839,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await tfoto('20-telefon-isaretleme');
   await t.locator('button:has-text("💾 Kaydet")').tap();
   await t.waitForSelector('.ezb-bildirim:has-text("2 boşluk")');
-  const satir21 = (await t.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v3')))).sayfalar.find(x => x.ad === 'İçerik').veri
+  const satir21 = (await t.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v4')))).sayfalar.find(x => x.ad === 'İçerik').veri
     .map(x => x.map(temiz)).find(x => String(x[0]) === '2' && String(x[1]) === '1');
   assert.deepStrictEqual(JSON.parse(satir21[4]), [[0, 3], [9, 12]]);
 
@@ -821,7 +851,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await t.locator('.ezb-alt-menu a:has-text("Sınav")').tap();
   await t.locator('.aye-sinav-karti.yeni').tap();
   await t.waitForSelector('.aye-sinav-soru');
-  await t.locator('.aye-sinav-soru[data-sira="1"] .aye-kelime:text-is("âlemlerin")').tap();
+  await t.locator('.aye-sinav-soru[data-sira="1"] .aye-kelime:text-is("âlemlerin")').tap(); // telefon ayrı oturum: demo baştan
   assert.ok(await t.isVisible('.aye-sinav-alt'));
   await tfoto('21-telefon-sinav');
 
