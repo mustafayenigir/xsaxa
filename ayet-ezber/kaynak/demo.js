@@ -5,12 +5,23 @@
  */
 (function () {
   'use strict';
-  var ANAHTAR = 'aye_demo_depo_v2';
+  var ANAHTAR = 'aye_demo_depo_v3';
+
+  // Demodaki Google Form da sahtedir (gerçek bir forma bağlanmaz)
+  var FORM_ID = 'DEMO_ornek_form_0000000000000000';
+  var FORM_ADRESI = 'https://docs.google.com/forms/d/e/' + FORM_ID + '/viewform';
+  var FORM_SAYFASI = SahteGAS.sahteFormHtml(FORM_ID, 'Fatiha sınavı (demo)', [
+    { baslik: 'İsim', zorunlu: true }, { baslik: 'Surname', zorunlu: true }, { baslik: 'Bölge', zorunlu: true }, { baslik: 'Takım', zorunlu: true },
+    { baslik: 'Fatiha 2', tur: 1 }, { baslik: 'Fatiha 6', tur: 1 }, { baslik: 'Fatiha 4 (ezberden)', tur: 1 }, { baslik: 'Fatiha kaç ayettir?', tur: 0 }
+  ]);
 
   var kayitli = null;
   try { kayitli = localStorage.getItem(ANAHTAR); } catch (e) { /* yoksay */ }
-  var g = SahteGAS.kur({ depo: kayitli ? SahteGAS.depoOku(kayitli) : undefined });
-  ['SpreadsheetApp', 'LockService', 'CacheService', 'PropertiesService', 'ContentService', 'Utilities'].forEach(function (k) {
+  var g = SahteGAS.kur({
+    depo: kayitli ? SahteGAS.depoOku(kayitli) : undefined,
+    urlGetir: function (url) { return url.indexOf(FORM_ID) >= 0 || url.indexOf('forms.gle/') >= 0 ? { kod: 200, metin: FORM_SAYFASI } : null; }
+  });
+  ['SpreadsheetApp', 'LockService', 'CacheService', 'PropertiesService', 'ContentService', 'Utilities', 'UrlFetchApp'].forEach(function (k) {
     window[k] = g[k];
   });
 
@@ -27,7 +38,8 @@
     ayar[2][1] = 'Bölümü seçin, aralığı işaretleyin, ezberleyin.';
     sayfa('Kullanıcılar').veri.push(
       ['ogrenci', '1234', 'Deneme Öğrenci', 'Aktif', ''],
-      ['ayse', '1234', 'Ayşe Yılmaz', 'Aktif', '']);
+      ['ayse', '1234', 'Ayşe Yılmaz', 'Aktif', ''],
+      ['elif', '1234', 'Elif Kaya', 'Aktif', '']);
     sayfa('Yöneticiler').veri.push(['yonetici', '1234', 'Site Yöneticisi']);
     var ic = sayfa('İçerik').veri;
     [
@@ -86,6 +98,22 @@
     var at = istek({ action: 'giris', kullanici: 'ayse', sifre: '1234' }).token;
     gunOnce(3, function () { istek({ action: 'calismaKaydet', token: at, bolum: '1', ayetler: ['1', '2', '3'], tur: 'bosluk', dogru: 7, toplam: 8, sure: 41 }); });
     gunOnce(2, function () { calis(at, '1', ['1', '2', '3', '4'], 'siralama', 100, 33); calis(at, '1', ['1'], 'tamamlama', 100, 25); });
+
+    // Sınav: yalnızca ogrenci ve ayse ☑ (elif işaretsiz: menüsünde sınav hiç yok). Ayşe göndermiş, onay bekliyor.
+    istek({ action: 'sinavKaydet', token: yt, ad: 'Fatiha Sınavı', baglanti: FORM_ADRESI, acik: true, aciklama: 'Fatiha suresinden 4 soru. Acele etmeyin; göndermeden önce cevaplarınızı düzeltebilirsiniz.' });
+    var konum = function (m, parcalar) { var bas = 0; return parcalar.map(function (p) { var i = m.indexOf(p, bas); bas = i + p.length; return [i, i + p.length]; }); };
+    var f2 = ic[2][2], f6 = ic[6][2];
+    istek({ action: 'sinavSoruKaydet', token: yt, sinav: 'Fatiha Sınavı', tur: 'bosluk', cevaplama: 'secerek', bolum: '1', ayet: '2', metinKontrol: f2, konumlar: konum(f2, ['âlemlerin', 'mahsustur']) });
+    istek({ action: 'sinavSoruKaydet', token: yt, sinav: 'Fatiha Sınavı', tur: 'bosluk', cevaplama: 'yazarak', bolum: '1', ayet: '6', metinKontrol: f6, konumlar: konum(f6, ['doğru', 'göster']) });
+    istek({ action: 'sinavSoruKaydet', token: yt, sinav: 'Fatiha Sınavı', tur: 'soru', bolum: '1', ayet: '4' });
+    istek({ action: 'sinavSoruKaydet', token: yt, sinav: 'Fatiha Sınavı', tur: 'soru', soru: 'Fatiha suresi kaç ayettir?', kabul: ['7', 'Yedi', 'Yedi ayet'] });
+    istek({ action: 'sinavKisiAyarla', token: yt, sinav: 'Fatiha Sınavı', kullanicilar: ['ogrenci', 'ayse'], atanmis: true });
+    istek({ action: 'sinavKisiAyarla', token: yt, kullanici: 'ogrenci', bilgi: { isim: 'Deneme', soyad: 'Öğrenci', bolge: 'İstanbul', takim: 'Mavi' } });
+    istek({ action: 'sinavKisiAyarla', token: yt, kullanici: 'ayse', bilgi: { isim: 'Ayşe', soyad: 'Yılmaz', bolge: 'Ankara', takim: 'Yeşil' } });
+    istek({ action: 'sinavGonder', token: at, sinav: 'Fatiha Sınavı', soruSayisi: 4, cevaplar: [
+      { sira: 1, bosluklar: ['âlemlerin', 'Rabbi'] }, { sira: 2, bosluklar: ['doğru', 'göster'] },
+      { sira: 3, yazi: 'Din gününün sahibi.' }, { sira: 4, yazi: 'Yedi' }
+    ] });
     kaydet();
   }
   if (!kayitli) tohumla();
@@ -105,7 +133,7 @@
   window.EZBER_DEMO_SERIT = function () {
     var d = document.createElement('div');
     d.className = 'ezb-demo-serit';
-    d.appendChild(document.createTextNode('🧪 Önizleme — veriler yalnızca bu tarayıcıda. Katılımcı: ogrenci / 1234 · Yönetici: yonetici / 1234'));
+    d.appendChild(document.createTextNode('🧪 Önizleme — veriler yalnızca bu tarayıcıda. Katılımcı: ogrenci / 1234 (sınavı görür) · elif / 1234 (görmez) · Yönetici: yonetici / 1234'));
     var b = document.createElement('button');
     b.type = 'button';
     b.textContent = 'Demoyu sıfırla';

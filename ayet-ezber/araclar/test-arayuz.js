@@ -27,7 +27,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   const foto = async (ad, tam) => { if (GORUNTU) await s.screenshot({ path: path.join(GORUNTU, ad + '.png'), fullPage: !!tam }); };
   const adim = ad => console.log('  • ' + ad);
 
-  const depo = () => s.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v2')));
+  const depo = () => s.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v3')));
   const sayfaVeri = async ad => (await depo()).sayfalar.find(x => x.ad === ad).veri;
   const sonSatir = async ad => { const v = await sayfaVeri(ad); return v[v.length - 1].map(temiz); };
   const ayetDugme = no => s.locator('.aye-ayet-izgara .aye-ayet-dugme', { hasText: new RegExp('^' + no + '$') });
@@ -98,10 +98,10 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
 
   adim('üst başlık E-Tablodaki "Ayarlar" sayfasından değişir');
   await s.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v2'));
+    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v3'));
     const a = d.sayfalar.find(x => x.ad === 'Ayarlar').veri;
     a.find(r => r[0] === 'Üst Başlık')[1] = 'Kur\'an Ezber Halkası';
-    localStorage.setItem('aye_demo_depo_v2', JSON.stringify(d));
+    localStorage.setItem('aye_demo_depo_v3', JSON.stringify(d));
   });
   await s.reload();
   await s.waitForSelector('.aye-ust-baslik:text-is("Kur\'an Ezber Halkası")');
@@ -336,7 +336,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   // ---------------------------------------------------------------- yönetici
   adim('yönetici girişi: menü, boşluk listesi');
   await girisYap(s, 'yonetici', '1234', 'yonetici');
-  assert.deepStrictEqual(await s.locator('.ezb-menu a').allTextContents(), ['📖 Bölümler', '✏️ Boşluklar', '👥 Katılımcılar']);
+  assert.deepStrictEqual(await s.locator('.ezb-menu a').allTextContents(), ['📖 Bölümler', '✏️ Boşluklar', '👥 Katılımcılar', '📝 Sınavlar']);
   await s.click('.ezb-menu a:has-text("Boşluklar")');
   await s.waitForSelector('.aye-yonetim-ayet');
   const ayet1 = s.locator('.aye-yonetim-bolum').first().locator('.aye-yonetim-ayet');
@@ -419,7 +419,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await s.locator('.ezb-tablo tr', { hasText: 'Ayşe Yılmaz' }).locator('a:has-text("Gözünden bak")').click();
   await s.waitForSelector('.aye-bakis-serit');
   assert.ok((await s.textContent('.aye-bakis-serit')).includes('Ayşe Yılmaz'));
-  assert.deepStrictEqual(await s.locator('.ezb-menu a').allTextContents(), ['📖 Bölümler', '📅 Bugün', '🕒 Çalışmalarım'], 'menü katılımcınınki gibi');
+  assert.deepStrictEqual(await s.locator('.ezb-menu a').allTextContents(), ['📖 Bölümler', '📅 Bugün', '🕒 Çalışmalarım', '📝 Sınav'], 'menü katılımcınınki gibi (Ayşe sınava ☑)');
   assert.ok((await s.textContent('.aye-bugun-karti')).includes('4 ayet sizi bekliyor'));
   assert.deepStrictEqual((await s.locator('.aye-bugun-karti .aye-kutu-rozet').allTextContents()).map(x => x.trim()), ['İlk defa 3', 'Kırmızı 1']);
   await foto('12b-yonetici-gozuyle', true);
@@ -557,10 +557,10 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
 
   adim('kelime sıralaması: 18 kelimeden uzun ayet cümle sonundan parçalara bölünür');
   await s.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v2'));
+    const d = JSON.parse(localStorage.getItem('aye_demo_depo_v3'));
     d.sayfalar.find(x => x.ad === 'İçerik').veri.push([3, 1, "O kitap (Kur'an); onda asla şüphe yoktur. O, müttakiler (sakınanlar) için bir yol göstericidir. " +
       'Onlar gayba inanırlar, namazı dosdoğru kılarlar, kendilerine verdiğimiz rızıktan da Allah yolunda harcarlar.', '', '']);
-    localStorage.setItem('aye_demo_depo_v2', JSON.stringify(d));
+    localStorage.setItem('aye_demo_depo_v3', JSON.stringify(d));
   });
   await s.goto(SAYFA + '#/');
   await s.reload();
@@ -570,6 +570,179 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   assert.ok((await s.textContent('.aye-havuz-baslik')).includes('1. ayet (1/2)'));
   assert.strictEqual((await havuzKelimeleri()).length, 14, 'ilk parça ilk cümle sonunda biter');
   assert.ok((await s.textContent('.aye-calis-ust')).includes('0 / 27 kelime'));
+  await cikis(s);
+
+  // ---------------------------------------------------------------- sınav
+  const SINAV = 'Fatiha Sınavı';
+  const soru = n => s.locator('.aye-sinav-soru[data-sira="' + n + '"]');
+  adim('sınav: işaretsiz kişi (elif) hiçbir yerde sınav görmez');
+  await girisYap(s, 'elif', '1234');
+  await s.waitForSelector('.aye-bolum-karti');
+  assert.deepStrictEqual(await s.locator('.ezb-menu a').allTextContents(), ['📖 Bölümler', '📅 Bugün', '🕒 Çalışmalarım']);
+  assert.strictEqual(await s.locator('.aye-sinav-karti').count(), 0);
+  await s.goto(SAYFA + '#/sinav/' + encodeURIComponent(SINAV));
+  await s.waitForSelector('.aye-bolum-karti');
+  assert.strictEqual(await s.locator('.aye-sinav-soru').count(), 0, 'doğrudan adresle de açılmaz');
+  assert.ok(!/sınav/i.test(await s.textContent('.ezb')), 'sayfada sınav sözü yok');
+  assert.ok(!JSON.stringify(await s.evaluate(() => localStorage.getItem('aye_veri_elif'))).includes('sinav'), 'tarayıcıya sınav bilgisi gelmez');
+  await cikis(s);
+
+  adim('sınav: işaretli kişi (ogrenci) ana sayfada ve menüde görür; seçerek, yazarak, yazılı soru; taslak saklanır');
+  await girisYap(s, 'ogrenci', '1234');
+  await s.waitForSelector('.aye-sinav-karti.yeni');
+  assert.ok((await s.textContent('.aye-sinav-karti.yeni')).includes(SINAV));
+  assert.deepStrictEqual(await s.locator('.ezb-menu a').allTextContents(), ['📖 Bölümler', '📅 Bugün', '🕒 Çalışmalarım', '📝 Sınav']);
+  await s.click('.aye-sinav-karti.yeni');
+  await s.waitForSelector('.aye-sinav-soru');
+  assert.strictEqual(await s.locator('.aye-sinav-soru').count(), 4);
+  assert.ok((await soru(1).textContent()).includes('1. Bölüm · 2. ayet'));
+  assert.ok((await soru(3).textContent()).includes('1. Bölüm 4. ayeti ezberden yazın.'));
+  assert.ok((await soru(4).textContent()).includes('Fatiha suresi kaç ayettir?'));
+  const havuz1 = await soru(1).locator('.aye-kelime').allTextContents();
+  assert.ok(havuz1.includes('âlemlerin') && havuz1.includes('mahsustur') && havuz1.length >= 4, 'cevaplar + çeldiriciler: ' + havuz1);
+  assert.ok(!(await s.textContent('.ezb')).includes('Yedi ayet'), 'kabul edilen cevaplar sayfada yok');
+  await soru(1).locator('.aye-kelime:text-is("mahsustur")').click();
+  assert.strictEqual((await soru(1).locator('.aye-bosluk >> nth=0').textContent()).trim(), 'mahsustur');
+  await soru(1).locator('.aye-bosluk >> nth=0').click(); // geri al
+  assert.strictEqual(await soru(1).locator('.aye-kelime:text-is("mahsustur")').count(), 1, 'kelime havuza döner');
+  await soru(1).locator('.aye-kelime:text-is("âlemlerin")').click();
+  await soru(1).locator('.aye-kelime:text-is("mahsustur")').click();
+  await soru(2).locator('.aye-sinav-girdi >> nth=0').fill('doğru');
+  await soru(2).locator('.aye-sinav-girdi >> nth=1').fill('göster');
+  await soru(3).locator('textarea').fill('Din gününün sahibidir.');
+  assert.strictEqual((await s.textContent('.aye-sinav-sayac')).trim(), '3 / 4 soru cevaplandı');
+  await s.reload();
+  await s.waitForSelector('.aye-sinav-soru');
+  assert.strictEqual(await soru(2).locator('.aye-sinav-girdi >> nth=1').inputValue(), 'göster', 'taslak saklanır');
+  assert.strictEqual((await soru(1).locator('.aye-bosluk >> nth=1').textContent()).trim(), 'mahsustur');
+  await foto('22-sinav-coz', true);
+  await s.click('.aye-sinav-alt button:has-text("Yöneticiye gönder")');
+  await s.waitForSelector('.ezb-pencere:has-text("1 soruda boş cevap var")');
+  await s.click('.ezb-pencere button:has-text("Vazgeç")');
+  await soru(4).locator('textarea').fill('yedi');
+  await s.click('.aye-sinav-alt button:has-text("Yöneticiye gönder")');
+  await s.click('.ezb-pencere button:has-text("📨 Gönder")');
+  await s.waitForSelector('.aye-sinav-sonuc:has-text("Yöneticiye gönderildi, onay bekliyor.")');
+  await foto('23-sinav-gonderildi');
+  {
+    const c = await sonSatir('Sınav Cevapları');
+    assert.deepStrictEqual(c.slice(1, 9), [SINAV, 'ogrenci', 'Deneme', 'Öğrenci', 'İstanbul', 'Mavi', '6 / 6', 'Onay Bekliyor']);
+    assert.strictEqual(c[10], '1) 1. âlemlerin 2. mahsustur\n2) 1. doğru 2. göster\n3) Din gününün sahibidir.\n4) yedi');
+  }
+  assert.strictEqual(await s.evaluate(k => localStorage.getItem(k), 'aye_sinav_ogrenci_fatiha sinavi'), null, 'taslak silinir');
+  await s.goto(SAYFA + '#/sinav/' + encodeURIComponent(SINAV));
+  await s.waitForSelector('.aye-sinav-sonuc');
+  assert.strictEqual(await s.locator('.aye-sinav-soru').count(), 0, 'gönderilen sınav bir daha gösterilmez');
+  await s.click('.ezb-menu a:has-text("Sınav")');
+  await s.waitForSelector('.aye-sinav-karti.bekliyor');
+  assert.ok((await s.textContent('.aye-sinav-karti.bekliyor')).includes('Yöneticiye gönderildi, onay bekliyor.'));
+  assert.strictEqual(await s.locator('.aye-sinav-karti.yeni').count(), 0, 'ana sayfa kartı da kalkar');
+  await cikis(s);
+
+  adim('sınav yönetimi: cevaplar (öneri, ✓/✗ kararı), doldurulmuş form, Gönderdim, Geri çevir');
+  await girisYap(s, 'yonetici', '1234', 'yonetici');
+  await s.click('.ezb-menu a:has-text("Sınavlar")');
+  await s.waitForSelector('.aye-sinav-yonetim-karti');
+  assert.ok((await s.textContent('.aye-sinav-yonetim-karti')).includes('⏳ 2 onay bekliyor'));
+  await foto('24-sinavlar');
+  await s.click('.aye-sinav-yonetim-karti');
+  await s.waitForSelector('.aye-cevap-karti');
+  assert.strictEqual(await s.locator('.aye-sinav-sekmeler a.secili').textContent(), '📨 Cevaplar (⏳ 2)', 'bekleyen varsa Cevaplar açılır');
+  const ayseK = s.locator('.aye-cevap-karti', { hasText: 'Ayşe Yılmaz' });
+  assert.strictEqual((await ayseK.locator('.aye-cevap-dogru').textContent()), '4 / 6 doğru');
+  const rabbi = ayseK.locator('.aye-cevap-bosluklar li', { hasText: 'Rabbi' });
+  assert.ok((await rabbi.textContent()).includes('doğrusu: mahsustur'));
+  await rabbi.locator('.aye-karar-dugme.dogru').click();
+  await s.waitForFunction(() => [...document.querySelectorAll('.aye-cevap-dogru')].some(x => x.textContent === '5 / 6 doğru'));
+  assert.ok((await ayseK.locator('.aye-cevap-soru', { hasText: 'ezberden' }).textContent()).includes('farklı'), '"Din gününün sahibi." öneri: farklı');
+  const formLink = await ayseK.locator('a:has-text("Formu doldurulmuş aç")').getAttribute('href');
+  assert.ok(formLink.startsWith('https://docs.google.com/forms/d/e/DEMO_ornek_form_0000000000000000/viewform?usp=pp_url&entry.'), formLink);
+  assert.ok(formLink.includes('=Ay%C5%9Fe&') && formLink.includes('=1.+%C3%A2lemlerin+2.+Rabbi&') && formLink.endsWith('=Yedi'), formLink);
+  assert.strictEqual(await ayseK.locator('a:has-text("Formu doldurulmuş aç")').getAttribute('target'), '_blank');
+  await foto('25-sinav-cevap', true);
+  await ayseK.locator('a:has-text("Formu doldurulmuş aç")').click(); // demoda form yerine pencere
+  await s.waitForSelector('.ezb-pencere:has-text("Doldurulmuş form")');
+  assert.deepStrictEqual(await s.locator('.aye-demo-form li div').allTextContents(),
+    ['Ayşe', 'Yılmaz', 'Ankara', 'Yeşil', '1. âlemlerin 2. Rabbi', '1. doğru 2. göster', 'Din gününün sahibi.', 'Yedi']);
+  await foto('26-sinav-form-demo');
+  await s.click('.ezb-pencere button:has-text("Tamam")');
+  await ayseK.locator('button:has-text("Gönderdim")').click();
+  await s.click('.ezb-pencere button:has-text("Evet, gönderdim")');
+  await s.waitForSelector('.aye-cevap-karti.gonderildi:has-text("Ayşe Yılmaz")');
+  const ogrK = s.locator('.aye-cevap-karti', { hasText: 'Deneme Öğrenci' });
+  await ogrK.locator('button:has-text("Geri çevir")').click();
+  await s.click('.ezb-pencere button:has-text("Geri çevir")');
+  await s.waitForSelector('.aye-cevap-karti.geri:has-text("Deneme Öğrenci")');
+  {
+    const v = await sayfaVeri('Sınav Cevapları');
+    assert.deepStrictEqual(v.slice(1).map(r => r[2] + ':' + r[8] + ':' + r[7]), ['ayse:Forma Gönderildi:5 / 6', 'ogrenci:Geri Çevrildi:6 / 6']);
+  }
+
+  adim('sınav yönetimi: kişiler (☑ ile görünürlük), form eşleşmesi, soru ekle/sil, önizleme');
+  await s.click('.aye-sinav-sekmeler a:has-text("Kişiler")');
+  await s.waitForSelector('.aye-sinav-kisi');
+  const elifS = s.locator('.aye-sinav-kisi[data-kisi="elif"]');
+  assert.strictEqual(await elifS.locator('input[type=checkbox]').isChecked(), false);
+  await elifS.locator('input[type=checkbox]').check();
+  await s.waitForSelector('.aye-sinav-kisi.secili[data-kisi="elif"]');
+  {
+    const v = await sayfaVeri('Sınav Kişileri');
+    assert.deepStrictEqual(v[0].map(temiz), ['Kullanıcı Adı', 'İsim', 'Soyad', 'Bölge', 'Takım', SINAV]);
+    assert.deepStrictEqual(v.find(r => r[0] === 'elif').map(temiz), ['elif', 'Elif', 'Kaya', '', '', true], 'satır açılır, ad soyad ayrılır');
+  }
+  assert.ok((await elifS.textContent()).includes('Bölge, Takım boş'));
+  await foto('27-sinav-kisiler', true);
+  await elifS.locator('input[type=checkbox]').uncheck();
+  await s.waitForSelector('.aye-sinav-kisi:not(.secili)[data-kisi="elif"]');
+  assert.strictEqual((await sayfaVeri('Sınav Kişileri')).find(r => r[0] === 'elif')[5], false);
+
+  await s.click('.aye-sinav-sekmeler a:has-text("Form ve ayarlar")');
+  await s.waitForSelector('.aye-eslesme');
+  assert.ok((await s.textContent('.aye-sinav-uyum')).includes('Form ve sınav uyumlu'));
+  assert.strictEqual(await s.locator('.aye-eslesme tbody tr').count(), 8);
+  assert.ok((await s.textContent('.aye-eslesme tbody tr >> nth=4')).includes('Fatiha 2'));
+  assert.ok((await s.textContent('.aye-eslesme tbody tr >> nth=4')).includes('1. soru · 1. Bölüm · 2. ayet'));
+  await foto('28-sinav-eslesme', true);
+
+  await s.click('.aye-sinav-sekmeler a:has-text("Sorular")');
+  await s.waitForSelector('.aye-sinav-soru.yonetim');
+  assert.strictEqual(await s.locator('.aye-sinav-soru.yonetim').count(), 4);
+  await s.click('a:has-text("Boşluk sorusu")');
+  await s.waitForSelector('#aye-soru-bolum');
+  await s.selectOption('#aye-soru-bolum', '2');
+  await s.waitForSelector('.ezb-isaret-alani');
+  assert.strictEqual(await s.textContent('.ezb-isaret-alani'), 'Elif Lâm Mîm.');
+  await s.click('.ezb-isaret-alani [data-k="6"]');
+  await s.waitForSelector('.ezb-isaret');
+  await s.click('input[name=aye-cevaplama][value=yazarak]');
+  await foto('29-sinav-soru-editoru', true);
+  await s.click('button:has-text("💾 Kaydet")');
+  await s.waitForSelector('.aye-sinav-soru.yonetim[data-sira="5"]');
+  assert.ok((await s.textContent('.aye-sinav-soru.yonetim[data-sira="5"]')).includes('Boşluk · Yazarak · 2. Bölüm · 1. ayet'));
+  assert.deepStrictEqual((await sonSatir('Sınav Soruları')).slice(0, 11), [SINAV, 5, 'Boşluk', 'Yazarak', '2', '1', '', '', '', '', 'Lâm']);
+  await s.click('.aye-sinav-sekmeler a:has-text("Form ve ayarlar")');
+  await s.waitForSelector('.aye-sinav-uyum.kotu');
+  assert.ok((await s.textContent('.aye-sinav-uyum')).includes('Formda 8 soru var; 4 sabit + 5 sınav sorusu = 9 olmalı'));
+  await s.click('.aye-sinav-sekmeler a:has-text("Sorular")');
+  await s.locator('.aye-sinav-soru.yonetim[data-sira="5"] button[aria-label="5. soruyu sil"]').click();
+  await s.click('.ezb-pencere button:has-text("Sil")');
+  await s.waitForFunction(() => document.querySelectorAll('.aye-sinav-soru.yonetim').length === 4);
+  await s.locator('.aye-sinav-soru.yonetim[data-sira="4"] button[aria-label="Yukarı taşı"]').click();
+  await s.waitForFunction(() => (document.querySelector('.aye-sinav-soru.yonetim[data-sira="3"]') || { textContent: '' }).textContent.includes('kaç ayettir'));
+  await s.locator('.aye-sinav-soru.yonetim[data-sira="4"] button[aria-label="Yukarı taşı"]').click();
+  await s.waitForFunction(() => (document.querySelector('.aye-sinav-soru.yonetim[data-sira="4"]') || { textContent: '' }).textContent.includes('kaç ayettir'));
+
+  await s.click('a:has-text("👁️ Önizle")');
+  await s.waitForSelector('.aye-sinav-soru');
+  assert.ok((await s.textContent('.aye-uyarilar')).includes('Önizleme'));
+  assert.strictEqual(await s.locator('.aye-sinav-alt button').isDisabled(), true, 'önizlemede gönderilmez');
+  await s.click('.ezb-menu a:has-text("Sınavlar")');
+  await s.waitForSelector('.aye-sinav-yonetim-karti');
+  await cikis(s);
+
+  adim('sınav: geri çevrilen kişi yeniden çözebilir');
+  await girisYap(s, 'ogrenci', '1234');
+  await s.waitForSelector('.aye-sinav-karti.yeni:has-text("Sınav yeniden açıldı")');
   await cikis(s);
 
   // ---------------------------------------------------------------- telefon
@@ -583,7 +756,7 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await girisYap(t, 'ayse', '1234');
   await t.waitForSelector('.aye-bolum-karti');
   assert.ok(await t.isVisible('.ezb-alt-menu'));
-  assert.strictEqual(await t.locator('.ezb-alt-menu a').count(), 3);
+  assert.strictEqual(await t.locator('.ezb-alt-menu a').count(), 4, 'Ayşe sınava işaretli: Sınav da var');
   await tfoto('16-telefon-ana');
   await t.locator('.aye-bolum-karti[data-bolum="2"]').tap();
   await t.waitForSelector('.aye-ayet-dugme');
@@ -636,9 +809,21 @@ const temiz = x => (typeof x === 'string' ? x.replace(/^'/, '') : x);
   await tfoto('20-telefon-isaretleme');
   await t.locator('button:has-text("💾 Kaydet")').tap();
   await t.waitForSelector('.ezb-bildirim:has-text("2 boşluk")');
-  const satir21 = (await t.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v2')))).sayfalar.find(x => x.ad === 'İçerik').veri
+  const satir21 = (await t.evaluate(() => JSON.parse(localStorage.getItem('aye_demo_depo_v3')))).sayfalar.find(x => x.ad === 'İçerik').veri
     .map(x => x.map(temiz)).find(x => String(x[0]) === '2' && String(x[1]) === '1');
   assert.deepStrictEqual(JSON.parse(satir21[4]), [[0, 3], [9, 12]]);
+
+  adim('telefon: sınav ekranı');
+  await t.click('button[title="Çıkış yap"]');
+  await t.click('.ezb-pencere button:has-text("Çıkış yap")');
+  await t.waitForSelector('.ezb-giris');
+  await girisYap(t, 'ogrenci', '1234');
+  await t.locator('.ezb-alt-menu a:has-text("Sınav")').tap();
+  await t.locator('.aye-sinav-karti.yeni').tap();
+  await t.waitForSelector('.aye-sinav-soru');
+  await t.locator('.aye-sinav-soru[data-sira="1"] .aye-kelime:text-is("âlemlerin")').tap();
+  assert.ok(await t.isVisible('.aye-sinav-alt'));
+  await tfoto('21-telefon-sinav');
 
   await tarayici.close();
   if (hatalar.length) { console.error('Tarayıcı hataları:\n' + hatalar.join('\n')); process.exit(1); }

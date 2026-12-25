@@ -1069,6 +1069,134 @@ html[data-ezb-tema="koyu"] .aye-yildiz-yeni { color: #facc15; }
   .aye-kisi-tablosu td:nth-child(4)::after { content: ' çalışma'; }
   .aye-kisi-tablosu td:nth-child(5)::before { content: '🕒 '; }
 }
+
+/* ===================== sınav ===================== */
+.aye-sinav-liste { display: grid; gap: 12px; margin-bottom: 18px; }
+.aye-sinav-karti { margin-bottom: 14px; }
+.aye-sinav-liste .aye-sinav-karti { margin-bottom: 0; }
+.aye-sinav-karti.yeni { border-color: color-mix(in srgb, var(--ana) 45%, var(--cizgi)); }
+.aye-sinav-karti.bekliyor, .aye-sinav-karti.gonderildi { cursor: default; }
+.aye-sinav-karti.bekliyor:hover, .aye-sinav-karti.gonderildi:hover { transform: none; box-shadow: var(--golge); }
+.aye-sinav-durum-yazi { font-weight: 800; color: var(--metin) !important; }
+.aye-sinav-karti.yeni .aye-sinav-durum-yazi { color: var(--ana) !important; }
+.aye-sinav-sonuc h2 { color: var(--metin); margin: 4px 0 6px; }
+.aye-sinav-sonuc .aye-sinav-durum-yazi { font-size: 1.1rem; }
+
+.aye-sinav-soru { margin-bottom: 14px; scroll-margin-top: 80px; }
+.aye-sinav-soru-ust { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.aye-sinav-soru-baslik { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.aye-sinav-soru-metni { font-size: calc(1.08rem * var(--ezb-okuma-olcek)); font-weight: 700; line-height: 1.6; }
+.aye-sinav-soru-baslik .aye-yonerge { margin: 0; font-size: .92rem; }
+.aye-sinav-no {
+  flex: none; min-width: 34px; height: 34px; padding: 0 8px; border-radius: 11px; display: grid; place-items: center;
+  font-weight: 800; background: var(--ana); color: var(--ana-yazi);
+}
+.aye-sinav-no.kucuk { min-width: 26px; height: 26px; border-radius: 8px; font-size: .85rem; }
+.aye-sinav-metin { max-width: none; }
+.aye-sinav-bosluk-sarmal { white-space: nowrap; }
+.aye-sinav-bosluk-no { font-size: .68em; font-weight: 800; color: var(--ana); margin-right: 1px; vertical-align: super; line-height: 0; }
+.aye-sinav-girdi {
+  font: inherit; line-height: 1.5; min-height: 1.6em; padding: 0 8px; margin: 0 2px; min-width: 5ch; max-width: 100%;
+  border: 0; border-bottom: 2.5px dashed color-mix(in srgb, var(--ana) 55%, var(--cizgi)); border-radius: 8px 8px 4px 4px;
+  background: var(--yuzey2); color: var(--metin); outline: none; transition: background .2s, border-color .2s, box-shadow .2s;
+}
+.aye-sinav-girdi:focus { background: var(--ana-acik); border-bottom-style: solid; border-bottom-color: var(--ana); box-shadow: 0 0 0 3px var(--ana-acik); }
+.aye-bosluk.secildi { background: var(--ana-acik); border-bottom: 2.5px solid var(--ana); color: var(--ana); font-weight: 800; }
+.aye-sinav-havuz { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--cizgi); }
+.aye-sinav-yazi { min-height: 90px; resize: vertical; }
+.aye-sinav-alt {
+  position: sticky; bottom: 12px; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  background: color-mix(in srgb, var(--yuzey) 94%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: var(--golge-buyuk);
+}
+.aye-sinav-sayac { font-weight: 800; color: var(--soluk); }
+
+/* yönetici */
+.aye-sinav-cip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 800; background: var(--yuzey2); color: var(--soluk); white-space: nowrap; }
+.aye-sinav-cip.acik, .aye-sinav-cip.gonderildi { background: var(--basari-acik); color: var(--basari); }
+.aye-sinav-cip.bekliyor { background: var(--uyari-acik); color: var(--uyari); }
+.aye-sinav-cip.geri { background: var(--hata-acik); color: var(--hata); }
+.aye-sinav-sekmeler { display: flex; flex-wrap: wrap; margin-bottom: 16px; }
+.aye-sinav-sekmeler a { padding: 7px 12px; border-radius: 10px; font-weight: 800; color: var(--soluk); text-decoration: none; font-size: .9rem; }
+.aye-sinav-sekmeler a.secili { background: var(--yuzey); color: var(--ana); box-shadow: var(--golge); }
+.aye-sinav-form { margin-bottom: 16px; }
+.aye-sinav-onay { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--cizgi); border-radius: 12px; margin-bottom: 14px; cursor: pointer; }
+.aye-sinav-onay.secili { border-color: var(--ana); background: var(--ana-acik); }
+.aye-sinav-onay input { margin-top: 4px; width: 18px; height: 18px; accent-color: var(--ana); flex: none; }
+.aye-sinav-uyum { font-weight: 800; margin: 0 0 10px; }
+.aye-sinav-uyum.iyi { color: var(--basari); }
+.aye-sinav-uyum.kotu { color: var(--hata); }
+.aye-sinav-uyari-listesi { color: var(--hata); font-size: .88rem; margin: 0 0 10px; padding-left: 20px; }
+.aye-eslesme tr.hata td { background: var(--hata-acik); }
+.aye-eslesme td:nth-child(4) { color: var(--soluk); text-align: center; }
+.aye-sinav-ekle { margin-bottom: 14px; }
+.aye-sinav-soru.yonetim .aye-sinav-soru-ust { flex-wrap: wrap; }
+.aye-sinav-soru-eylem { gap: 6px; }
+.aye-sinav-onizleme { font-size: 1rem; line-height: 1.9; }
+.aye-sinav-isaret { background: var(--isaret); color: var(--isaret-yazi); border-radius: 6px; padding: 0 4px; font-weight: 800; }
+.aye-sinav-isaret sup { font-size: .65em; margin-right: 2px; color: var(--ana); }
+.aye-sinav-kabul { margin-top: 8px; color: var(--soluk); }
+.aye-soru-editor .ezb-sekmeler { margin-bottom: 16px; }
+.aye-soru-ayet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0 12px; }
+.aye-soru-cevaplama { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.aye-soru-cevaplama .aye-sinav-onay span { display: flex; flex-direction: column; }
+.aye-soru-editor .ezb-isaret-alani { margin-top: 10px; }
+.aye-sinav-kisiler { display: grid; gap: 8px; margin-top: 12px; }
+.aye-sinav-kisi { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 12px 16px; }
+.aye-sinav-kisi.secili { border-color: color-mix(in srgb, var(--ana) 45%, var(--cizgi)); background: color-mix(in srgb, var(--ana) 5%, var(--yuzey)); }
+.aye-sinav-kisi-sec { display: flex; align-items: center; gap: 10px; flex: 1 1 220px; min-width: 0; cursor: pointer; }
+.aye-sinav-kisi-sec input { width: 20px; height: 20px; accent-color: var(--ana); flex: none; }
+.aye-sinav-kisi-bilgi { flex: 1 1 200px; color: var(--soluk); }
+.aye-sinav-kisi-form { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+.aye-sinav-kisi-form .ezb-girdi { flex: 1 1 120px; padding: 8px 10px; }
+.aye-sinav-kisiler + * { margin-top: 12px; }
+.ezb-kart .ezb-satir .ezb-girdi[type="search"] { flex: 1 1 220px; width: auto; }
+
+.aye-cevap-karti { margin-bottom: 12px; }
+.aye-cevap-karti > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; cursor: pointer; list-style: none; }
+.aye-cevap-karti > summary::-webkit-details-marker { display: none; }
+.aye-cevap-karti > summary::before { content: '▸'; color: var(--soluk); margin-right: 2px; transition: transform .2s; }
+.aye-cevap-karti[open] > summary::before { transform: rotate(90deg); }
+.aye-cevap-kim { flex: 1; min-width: 0; }
+.aye-cevap-karti .aye-rozetler { margin: 0; align-items: center; }
+.aye-cevap-dogru { font-weight: 800; color: var(--soluk); font-size: .88rem; }
+.aye-cevap-kisi { color: var(--soluk); margin: 10px 0 4px; }
+.aye-cevap-sorular { display: grid; gap: 10px; margin-top: 10px; }
+.aye-cevap-soru { border: 1px solid var(--cizgi); border-radius: 12px; padding: 10px 12px; }
+.aye-cevap-soru-ust { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.aye-cevap-bosluklar { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.aye-cevap-bosluklar li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.aye-cevap-yazi { font-weight: 800; }
+.aye-cevap-metin { white-space: pre-wrap; background: var(--yuzey2); border-radius: 10px; padding: 8px 10px; margin: 6px 0; line-height: 1.6; }
+.aye-cevap-satir { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.aye-cevap-kabul { margin-top: 6px; }
+.aye-cevap-kabul summary { cursor: pointer; color: var(--soluk); font-weight: 700; }
+.aye-cevap-kabul ul, .aye-cevap-kabul ol { margin: 6px 0 0; padding-left: 20px; }
+.aye-oneri { display: inline-flex; padding: 2px 9px; border-radius: 999px; font-size: .8rem; font-weight: 800; }
+.aye-oneri.tam { background: var(--basari-acik); color: var(--basari); }
+.aye-oneri.benzer { background: var(--uyari-acik); color: var(--uyari); }
+.aye-oneri.yanlis, .aye-oneri.bos { background: var(--hata-acik); color: var(--hata); }
+.aye-karar { display: inline-flex; gap: 4px; margin-left: auto; }
+.aye-karar-dugme {
+  font: inherit; font-weight: 800; width: 34px; height: 30px; border-radius: 9px; cursor: pointer;
+  border: 1.5px solid var(--cizgi); background: var(--yuzey); color: var(--soluk);
+}
+.aye-karar-dugme.dogru.secili { background: var(--basari-acik); border-color: var(--basari); color: var(--basari); }
+.aye-karar-dugme.yanlis.secili { background: var(--hata-acik); border-color: var(--hata); color: var(--hata); }
+.aye-karar-dugme.elle { box-shadow: 0 0 0 2px var(--ana-acik); }
+.aye-cevap-form { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--cizgi); }
+.aye-form-eylem { display: grid; gap: 8px; margin-top: 8px; }
+.aye-form-eylem p { margin: 0; }
+.aye-kopya-alani { width: 100%; min-height: 70px; font-size: .8rem; }
+.aye-demo-form { padding-left: 20px; display: grid; gap: 6px; text-align: left; }
+.aye-demo-form div { color: var(--metin); }
+@media (max-width: 720px) { .aye-sinav-alt { bottom: 74px; } }
+@media (max-width: 640px) {
+  .aye-soru-ayet, .aye-soru-cevaplama { grid-template-columns: 1fr; }
+  .aye-sinav-alt { padding: 10px 14px; gap: 8px; }
+  .aye-sinav-alt .ezb-dugme { flex: 1; }
+  .aye-sinav-sayac { width: 100%; text-align: center; font-size: .88rem; }
+  .aye-sinav-sekmeler a { flex: 1 1 45%; text-align: center; }
+}
   </style>
 </head>
 <body>
@@ -1122,6 +1250,12 @@ html[data-ezb-tema="koyu"] .aye-yildiz-yeni { color: #facc15; }
       return this;
     };
     Aralik.prototype.setValue = function (x) { return this.setValues([[x]]); };
+    // Gerçek E-Tablodaki gibi: onay kutusu eklenen hücrelerin değeri FALSE olur
+    Aralik.prototype.insertCheckboxes = function () {
+      var v = [];
+      for (var r = 0; r < this.satirSay; r++) { var x = []; for (var c = 0; c < this.sutunSay; c++) x.push(false); v.push(x); }
+      return this.setValues(v);
+    };
     ['setFontWeight', 'setNumberFormat', 'setBackground', 'setFontColor', 'setWrap'].forEach(function (ad) {
       Aralik.prototype[ad] = function () { return this; };
     });
@@ -1141,6 +1275,13 @@ html[data-ezb-tema="koyu"] .aye-yildiz-yeni { color: #facc15; }
         for (var c = 0; c < s.length; c++) if (s[c] !== '' && s[c] !== undefined && s[c] !== null) return i + 1;
       }
       return 0;
+    };
+    Sayfa.prototype.getLastColumn = function () {
+      var en = 0;
+      this.veri.forEach(function (s) {
+        for (var c = (s || []).length - 1; c >= en; c--) if (s[c] !== '' && s[c] !== undefined && s[c] !== null) { en = c + 1; break; }
+      });
+      return en;
     };
     Sayfa.prototype.getRange = function (a, b, c, d) {
       if (typeof a === 'string') return new Aralik(this, 1, 1, 1, 1); // "A:G" gibi: yalnızca biçim için
@@ -1221,6 +1362,14 @@ html[data-ezb-tema="koyu"] .aye-yildiz-yeni { color: #facc15; }
         return { icerik: s, setMimeType: function () { return this; }, getContent: function () { return this.icerik; } };
       }
     };
+    // Dış adres: secenek.urlGetir(url) → { kod, metin } (Google Form sayfası gibi)
+    g.UrlFetchApp = {
+      fetch: function (url) {
+        var y = secenek.urlGetir ? secenek.urlGetir(url) : null;
+        if (!y) throw new Error('Adrese ulaşılamadı: ' + url);
+        return { getResponseCode: function () { return y.kod || 200; }, getContentText: function () { return y.metin || ''; } };
+      }
+    };
     var sayac = 0;
     g.Utilities = {
       getUuid: function () {
@@ -1269,7 +1418,24 @@ html[data-ezb-tema="koyu"] .aye-yildiz-yeni { color: #facc15; }
     });
   }
 
-  var disa = { kur: sahteKur, depoYazi: depoYazi, depoOku: depoOku };
+  /**
+   * Google Form sayfasının taklidi (gerçek formlardaki FB_PUBLIC_LOAD_DATA_ yapısıyla aynı).
+   * sorular: [{ baslik, tur (0 kısa yanıt, 1 paragraf, 2 çoktan seçmeli, 6 başlık…), secenekler, zorunlu }]
+   */
+  function sahteFormHtml(id, baslik, sorular) {
+    var no = 100000;
+    var ogeler = sorular.map(function (q) {
+      no += 7919;
+      var giris = q.tur === 6 || q.tur === 8 ? null : [[no * 3 + 11, q.secenekler ? q.secenekler.map(function (x) { return [x, null, null, null, 0]; }) : null, q.zorunlu ? 1 : 0]];
+      return [no, q.baslik, null, q.tur || 0, giris, null, null, null, null, null, null, [null, q.baslik]];
+    });
+    var veri = [null, [null, ogeler, null, null, null, null, null, null, baslik, null, [null, 0]], '/forms', baslik, null, null, null, '', null, 0, 0, null, '', 0, 'e/' + id, 0, '[]', 0, 0, 1];
+    return '<!DOCTYPE html><html><head><title>' + baslik + '</title></head><body>' +
+      '<form action="https://docs.google.com/forms/d/e/' + id + '/formResponse" method="POST"></form>' +
+      '<script type="text/javascript" nonce="x">var FB_PUBLIC_LOAD_DATA_ = ' + JSON.stringify(veri) + ';<' + '/script></body></html>'; // derleyici sayfayı bölmesin diye
+  }
+
+  var disa = { kur: sahteKur, depoYazi: depoYazi, depoOku: depoOku, sahteFormHtml: sahteFormHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = disa;
   else kok.SahteGAS = disa;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1312,6 +1478,16 @@ html[data-ezb-tema="koyu"] .aye-yildiz-yeni { color: #facc15; }
  *                   I: ⭐ ezberden yazılan | J: 🔥 seri (gün) | K: en uzun seri | L: Son çalışma
  *                   M ve sonrası: ayet ayet ilerleme (otomatik)
  *
+ * SINAV (isteğe bağlı; yalnızca seçtiğiniz kişiler görür) — ayrıntı: KURULUM.md "Sınav"
+ *  7. "Sınavlar"        A: Sınav adı | B: Google Form bağlantısı (…/viewform ya da forms.gle) | C: Durum (Açık / Kapalı)
+ *                       D: Açıklama | E: Form bilgisi (site yazar) | F: Oluşturma
+ *  8. "Sınav Soruları"  A: Sınav | B: Sıra | C: Tür (Boşluk / Soru) | D: Cevaplama (Seçerek / Yazarak) | E: Bölüm | F: Ayet
+ *                       G: Soru | H: Metin | I: Kabul edilen cevaplar ( | ile) | J: Çeldiriciler | K: Boşluklar | L: Konumlar
+ *  9. "Sınav Kişileri"  A: Kullanıcı adı | B: İsim | C: Soyad | D: Bölge | E: Takım | F ve sonrası: her sınava bir ☑ sütunu
+ * 10. "Sınav Cevapları" site yazar: Tarih | Sınav | Kullanıcı | İsim | Soyad | Bölge | Takım | Doğru | Durum | … | Veri
+ *   - Formun ilk 4 sorusu her zaman İsim, Soyad, Bölge, Takım'dır; 5. sorusu sınavın 1. sorusudur.
+ *   - Sınavı yalnızca Durum "Açık" ve kendi satırında ☑ olan kişi görür; diğerlerine sınav bilgisi hiç gitmez.
+ *
  * TEKRAR SİSTEMİ (Leitner kutuları): her katılımcının her ayeti bir kutudadır.
  *   ⚪ yeni · 🔴 1. kutu (her gün) · 🟠 2. kutu (3 günde bir) · 🟡 3. kutu (haftada bir) · 🟢 4. kutu (ayda bir)
  *   - İlk kez çalışılan ayet 🔴 olur. Tekrar günü gelmiş ayet %90+ yapılırsa bir üst kutuya çıkar.
@@ -1323,7 +1499,7 @@ html[data-ezb-tema="koyu"] .aye-yildiz-yeni { color: #facc15; }
  */
 
 // ======================= AYARLAR (isterseniz değiştirin) =======================
-const SURUM = '2.0.0';
+const SURUM = '2.1.0';
 
 // Betik E-Tablonun içinden (Uzantılar ▸ Apps Script) açıldıysa boş bırakın.
 // Ayrı bir betikse E-Tablonun adresindeki /d/ ile /edit arasındaki kimliği yazın.
@@ -1382,9 +1558,30 @@ const TANIMLAR = {
     takma: ['ilerleme', 'ilerlemeler'],
     basliklar: ['Kullanıcı', 'Ad', 'Çalışma Sayısı', 'Çalışılan Ayet', '🔴 Kırmızı', '🟠 Turuncu', '🟡 Sarı', '🟢 Yeşil',
       '⭐ Ezberden Yazdı', '🔥 Seri (gün)', 'En Uzun Seri', 'Son Çalışma', 'İlerleme (otomatik)']
+  },
+  sinav: {
+    ad: 'Sınavlar', metinSutunlari: ['A:B', 'D:E'],
+    takma: ['sinavlar', 'sinav'],
+    basliklar: ['Sınav Adı', 'Form Bağlantısı', 'Durum (Açık / Kapalı)', 'Açıklama (katılımcı görür)', 'Form Bilgisi (otomatik)', 'Oluşturma']
+  },
+  sinavSoru: {
+    ad: 'Sınav Soruları', metinSutunlari: ['G:L'],
+    takma: ['sinav sorulari', 'sinav soru'],
+    basliklar: ['Sınav', 'Sıra', 'Tür (Boşluk / Soru)', 'Cevaplama (Seçerek / Yazarak)', 'Bölüm', 'Ayet', 'Soru (yönerge)',
+      'Metin (boşsa ayetin metni)', 'Kabul Edilen Cevaplar ( | ile)', 'Çeldiriciler ( | ile, isteğe bağlı)', 'Boşluklar (yönetici seçer)', 'Konumlar (otomatik)']
+  },
+  sinavKisi: {
+    ad: 'Sınav Kişileri', metinSutunlari: ['A:E'],
+    takma: ['sinav kisileri', 'sinav kisi', 'sinav katilimcilari'],
+    basliklar: ['Kullanıcı Adı', 'İsim', 'Soyad', 'Bölge', 'Takım']
+  },
+  sinavCevap: {
+    ad: 'Sınav Cevapları',
+    takma: ['sinav cevaplari', 'sinav cevap', 'sinav sonuclari'],
+    basliklar: ['Tarih', 'Sınav', 'Kullanıcı', 'İsim', 'Soyad', 'Bölge', 'Takım', 'Doğru (öneri)', 'Durum', 'Durum Tarihi', 'Cevaplar', 'Veri (otomatik)']
   }
 };
-const SAYFA_SIRASI = ['ayar', 'icerik', 'kullanici', 'yonetici', 'calisma', 'ilerleme'];
+const SAYFA_SIRASI = ['ayar', 'icerik', 'kullanici', 'yonetici', 'calisma', 'ilerleme', 'sinav', 'sinavSoru', 'sinavKisi', 'sinavCevap'];
 
 const AYAR_SATIRLARI = [
   ['Üst Başlık', '', 'Ana sayfada en üstte büyük yazılır. Boşsa görünmez.'],
@@ -1454,7 +1651,7 @@ function kurulum() {
   return adlar;
 }
 
-const SADECE_OKUMA = { giris: 1, baslangic: 1, calismalarim: 1, yonetimVeri: 1, kisiVerisi: 1 };
+const SADECE_OKUMA = { giris: 1, baslangic: 1, calismalarim: 1, yonetimVeri: 1, kisiVerisi: 1, sinavGetir: 1, sinavYonetim: 1 };
 
 function doPost(e) {
   let b;
@@ -1490,6 +1687,16 @@ function yonlendir_(islem, b) {
     case 'yonetimVeri': return yonetimVeri_(b);
     case 'kisiVerisi': return kisiVerisi_(b);
     case 'bosluklariKaydet': return bosluklariKaydet_(b);
+    case 'sinavGetir': return sinavGetir_(b);
+    case 'sinavGonder': return sinavGonder_(b);
+    case 'sinavYonetim': return sinavYonetim_(b);
+    case 'sinavKaydet': return sinavKaydet_(b);
+    case 'sinavFormOku': return sinavFormOku_(b);
+    case 'sinavSoruKaydet': return sinavSoruKaydet_(b);
+    case 'sinavSoruSil': return sinavSoruSil_(b);
+    case 'sinavSoruTasi': return sinavSoruTasi_(b);
+    case 'sinavKisiAyarla': return sinavKisiAyarla_(b);
+    case 'sinavCevapIsle': return sinavCevapIsle_(b);
     default: return hata_('gecersiz', 'Bilinmeyen işlem: ' + islem);
   }
 }
@@ -1778,7 +1985,11 @@ function baslangicVerisi_(o) {
     ilerleme: {},
     seri: seriGoster_(null, tk.bugun)
   };
-  if (o.rol === 'katilimci') Object.assign(v, kisiIlerlemesi_(o.kullanici, ay, tk));
+  if (o.rol === 'katilimci') {
+    Object.assign(v, kisiIlerlemesi_(o.kullanici, ay, tk));
+    const sl = sinavListesi_(o.kullanici); // atanmamış kişiye "sinavlar" alanı hiç gitmez
+    if (sl.length) v.sinavlar = sl;
+  }
   return Object.assign(v, takvimBilgisi_(tk));
 }
 
@@ -1927,8 +2138,11 @@ function kisiVerisi_(b) {
   const ay = ayarlarOku_(), tk = takvim_();
   const kullanici = kisi ? kisi.kullanici : hucre_(t.satirlar[i][0]);
   const ad = kisi ? (kisi.ad || kisi.kullanici) : (hucre_(t.satirlar[i][1]) || kullanici);
-  return Object.assign({ ok: true, kisi: { kullanici: kullanici, ad: ad } }, kisiIlerlemesi_(kullanici, ay, tk),
+  const v = Object.assign({ ok: true, kisi: { kullanici: kullanici, ad: ad } }, kisiIlerlemesi_(kullanici, ay, tk),
     { liste: calismaListesi_(sade_(kullanici)) }, takvimBilgisi_(tk));
+  const sl = sinavListesi_(kullanici); // yönetici, kişinin gördüğü sınavları aynen görür
+  if (sl.length) v.sinavlar = sl;
+  return v;
 }
 
 /** Yönetici bir ayette boşluk olacak yerleri seçer: D'ye boşluklar, E'ye konumlar yazılır. Boş liste = otomatik. */
@@ -1950,6 +2164,840 @@ function bosluklariKaydet_(b) {
     konumlar.length ? yazi_(JSON.stringify(konumlar)) : ''
   ]]);
   return { ok: true, konumlar: konumlar };
+}
+
+// ------------------------------------------------------------------ sınav
+//
+// Görünürlük kuralı: bir katılımcı bir sınavı YALNIZCA şu üçü birden doğruysa görür:
+//   1) "Sınavlar" sayfasında Durum "Açık",  2) "Sınav Kişileri"nde o sınavın sütununda ☑,
+//   3) sınavda en az bir soru var. Biri eksikse sunucu o kişiye sınavla ilgili HİÇBİR bilgi göndermez.
+// Cevaplar sitede toplanır; yönetici onaylayınca Google Form doldurulmuş olarak açılır, Gönder'e yönetici basar.
+
+const SINAV_DURUM = { bekliyor: 'Onay Bekliyor', gonderildi: 'Forma Gönderildi', geri: 'Geri Çevrildi' };
+const SINAV_SABIT = ['İsim', 'Soyad', 'Bölge', 'Takım']; // formun ilk 4 sorusu ("Sınav Kişileri" B–E)
+const SINAV_KISI_SUTUN = 6;          // "Sınav Kişileri": F'den itibaren her sınava bir ☑ sütunu
+const SINAV_EN_COK_SORU = 200;
+const SINAV_CEVAP_EN_UZUN = 3000;    // bir cevap en çok kaç karakter
+const FORM_BAGLANTI_SINIRI = 7000;   // bundan uzun önceden doldurulmuş bağlantıda uyarı
+const FORM_TURLERI = { 0: 'Kısa yanıt', 1: 'Paragraf', 2: 'Çoktan seçmeli', 3: 'Açılır liste', 4: 'Onay kutuları', 5: 'Doğrusal ölçek', 7: 'Tablo', 9: 'Tarih', 10: 'Saat', 13: 'Dosya' };
+
+/** ☑, TRUE, evet, x, 1… işaretli sayılır. */
+function evetMi_(v) {
+  if (v === true) return true;
+  if (v === false || v === null || v === undefined) return false;
+  const s = sade_(hucre_(v));
+  return ['true', 'dogru', 'evet', 'e', 'yes', 'y', 'x', '1', 'var', 'tik', 'tikli', 'secili', '✓', '✔', '☑', '✅'].indexOf(s) >= 0;
+}
+
+/** Durum "Açık" (ya da evet/aktif) değilse kapalıdır: boş hücre = kapalı. */
+function acikMi_(v) {
+  if (v === true) return true;
+  const s = sade_(hucre_(v));
+  return s.indexOf('acik') === 0 || ['evet', 'aktif', 'true', 'yes', 'open', '1'].indexOf(s) >= 0;
+}
+
+function cokSatir_(v) { return String(v === null || v === undefined ? '' : v).replace(/\r\n?/g, '\n').trim(); }
+function satirsiz_(s) { return String(s || '').split(/\s*[\/\n]\s*/).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(); }
+function bolumAdi_(ad) { return /^\d+$/.test(ad) ? ad + '. Bölüm' : ad; }
+function ayetAdi_(no) { return /^\d+$/.test(no) ? no + '. ayet' : no; }
+function liste_(v, enCok) {
+  return (Array.isArray(v) ? v : String(v === null || v === undefined ? '' : v).split('|'))
+    .map(function (x) { return cokSatir_(x).replace(/\|/g, ' '); }).filter(Boolean).slice(0, enCok || 50);
+}
+
+/** "Sınavlar" sayfası: [{ ad, anahtar, baglanti, acik, aciklama, form, olusturma, satir }] */
+function sinavlarOku_() {
+  const sh = sayfaBul_('sinav');
+  if (!sh) return [];
+  const son = sh.getLastRow();
+  if (son < 2) return [];
+  const liste = [], var_ = {};
+  sh.getRange(2, 1, son - 1, 6).getValues().forEach(function (r, i) {
+    const ad = tekSatir_(hucre_(r[0])).slice(0, 80);
+    const k = sade_(ad);
+    if (!ad || var_[k]) return;
+    var_[k] = true;
+    let form = null;
+    try { form = JSON.parse(hucre_(r[4]) || 'null'); } catch (err) { form = null; }
+    liste.push({
+      ad: ad, anahtar: k, baglanti: tekSatir_(hucre_(r[1])), acik: acikMi_(r[2]),
+      aciklama: cokSatir_(hucre_(r[3])).slice(0, 2000), form: form && Array.isArray(form.alanlar) ? form : null,
+      olusturma: hucre_tarihSaat_(r[5]), satir: i + 2
+    });
+  });
+  return liste;
+}
+
+function sinavBul_(ad) {
+  const k = sade_(ad);
+  if (!k) return null;
+  return sinavlarOku_().filter(function (s) { return s.anahtar === k; })[0] || null;
+}
+
+/**
+ * "Sınav Kişileri": { sh, sutunlar: { sınav: sütun }, kisiler: { kullanıcı: { satir, kullanici, isim, soyad, bolge, takim, atama } } }
+ * olustur false ise sayfa yoksa boş döner (okuma isteklerinde sayfa oluşturulmaz).
+ */
+function sinavKisileri_(olustur) {
+  const sh = olustur ? sayfa_('sinavKisi') : sayfaBul_('sinavKisi');
+  const s = { sh: sh, sutunlar: {}, kisiler: {} };
+  if (!sh) return s;
+  const son = sh.getLastRow();
+  if (son < 1) return s;
+  const genis = Math.max(sh.getLastColumn(), 5);
+  const veri = sh.getRange(1, 1, son, genis).getValues();
+  veri[0].forEach(function (b, c) {
+    if (c < SINAV_KISI_SUTUN - 1) return;
+    const k = sade_(tekSatir_(hucre_(b)));
+    if (k && s.sutunlar[k] === undefined) s.sutunlar[k] = c + 1;
+  });
+  for (let i = 1; i < veri.length; i++) {
+    const r = veri[i];
+    const ku = tekSatir_(hucre_(r[0]));
+    const k = sade_(ku);
+    if (!k || s.kisiler[k]) continue;
+    const atama = {};
+    Object.keys(s.sutunlar).forEach(function (sa) { if (evetMi_(r[s.sutunlar[sa] - 1])) atama[sa] = true; });
+    s.kisiler[k] = {
+      satir: i + 1, kullanici: ku, isim: tekSatir_(hucre_(r[1])), soyad: tekSatir_(hucre_(r[2])),
+      bolge: tekSatir_(hucre_(r[3])), takim: tekSatir_(hucre_(r[4])), atama: atama
+    };
+  }
+  return s;
+}
+
+/** Sınavın ☑ sütunu; yoksa açılır (var olan kişilerin satırlarına boş ☐ konur). */
+function sinavSutunu_(sk, sinav) {
+  if (sk.sutunlar[sinav.anahtar] !== undefined) return sk.sutunlar[sinav.anahtar];
+  const sh = sk.sh;
+  let sutun = SINAV_KISI_SUTUN;
+  Object.keys(sk.sutunlar).forEach(function (k) { sutun = Math.max(sutun, sk.sutunlar[k] + 1); });
+  sutun = Math.max(sutun, sh.getLastColumn() + 1);
+  sh.getRange(1, sutun).setValue(yazi_(sinav.ad)).setFontWeight('bold');
+  const son = sh.getLastRow();
+  if (son >= 2) sh.getRange(2, sutun, son - 1, 1).insertCheckboxes();
+  sk.sutunlar[sinav.anahtar] = sutun;
+  return sutun;
+}
+
+function sinavErisim_(kullanici, sinav) {
+  if (!sinav || !sinav.acik) return false;
+  const kisi = sinavKisileri_(false).kisiler[sade_(kullanici)];
+  return !!(kisi && kisi.atama[sinav.anahtar]);
+}
+
+/** Bir sınavın soruları, Sıra'ya göre. sira: 1, 2, 3… (formda 5., 6., 7.… soru) */
+function sinavSorulari_(sinavAnahtari, ic) {
+  const sh = sayfaBul_('sinavSoru');
+  if (!sh) return [];
+  const son = sh.getLastRow();
+  if (son < 2) return [];
+  const liste = [];
+  sh.getRange(2, 1, son - 1, 12).getValues().forEach(function (r, i) {
+    if (sade_(tekSatir_(hucre_(r[0]))) !== sinavAnahtari) return;
+    if (!ic) ic = icerikOku_();
+    liste.push(soruCoz_(r, i + 2, ic));
+  });
+  liste.sort(function (a, b) { return (a.siraHam - b.siraHam) || (a.satir - b.satir); });
+  liste.forEach(function (s, i) { s.sira = i + 1; });
+  return liste;
+}
+
+function soruSayilari_() {
+  const sh = sayfaBul_('sinavSoru');
+  const say = {};
+  if (!sh || sh.getLastRow() < 2) return say;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) {
+    const k = sade_(tekSatir_(hucre_(r[0])));
+    if (k) say[k] = (say[k] || 0) + 1;
+  });
+  return say;
+}
+
+function soruCoz_(r, satir, ic) {
+  const tur = sade_(hucre_(r[2])).indexOf('bos') === 0 ? 'bosluk' : 'soru';
+  const bolumAd = tekSatir_(hucre_(r[4])), ayetNo = tekSatir_(hucre_(r[5]));
+  const bolum = bolumAd ? ic.bolumler.filter(function (b) { return b.anahtar === sade_(bolumAd); })[0] || null : null;
+  const ayet = bolum && ayetNo ? bolum.ayetler.filter(function (a) { return sade_(a.no) === sade_(ayetNo); })[0] || null : null;
+  const siraHam = Number(String(hucre_(r[1])).replace(',', '.'));
+  const s = {
+    satir: satir, siraHam: isFinite(siraHam) && String(hucre_(r[1])).trim() !== '' ? siraHam : 1e9,
+    tur: tur, bolum: bolum ? bolum.ad : bolumAd, bolumAnahtar: bolum ? bolum.anahtar : '', ayet: ayet ? ayet.no : ayetNo,
+    soru: cokSatir_(hucre_(r[6])).slice(0, 2000), uyarilar: []
+  };
+  s.baslik = bolumAd ? bolumAdi_(s.bolum) + (s.ayet ? ' · ' + ayetAdi_(s.ayet) : '') : '';
+  if (bolumAd && !ayet) s.uyarilar.push('Ayet "İçerik" sayfasında bulunamadı: ' + bolumAd + (ayetNo ? ' / ' + ayetNo : '') + '.');
+  if (tur === 'bosluk') {
+    s.cevaplama = sade_(hucre_(r[3])).indexOf('yaz') === 0 ? 'yazarak' : 'secerek';
+    const ozel = cokSatir_(hucre_(r[7]));
+    s.metin = ozel || (ayet ? ayet.metin : '');
+    s.ozelMetin = !!ozel;
+    s.celdirici = liste_(hucre_(r[9]), 30).map(satirsiz_);
+    s.konumlar = [];
+    const parcalar = String(hucre_(r[10])).split('|').map(tekSatir_).filter(Boolean);
+    if (s.metin && parcalar.length) {
+      const bul = konumlariBul_(s.metin, parcalar, hucre_(r[11]));
+      s.konumlar = bul.konumlar;
+      if (bul.bulunamayan.length) s.uyarilar.push('Boşluk metinde bulunamadı: ' + bul.bulunamayan.join(', ') + '.');
+    }
+    if (!s.metin) s.uyarilar.push('Metin yok: bir ayet seçin ya da "Metin" sütununa yazın.');
+    else if (!s.konumlar.length) s.uyarilar.push('Boşluk seçilmedi.');
+  } else {
+    s.kabul = liste_(hucre_(r[8]), 20);
+    s.ayetKabul = !s.kabul.length && !!ayet;
+    if (s.ayetKabul) s.kabul = [ayet.metin];
+    s.ozelSoru = !!s.soru;
+    if (!s.soru && ayet) s.soru = bolumAdi_(bolum.ad) + ' ' + ayetAdi_(ayet.no) + 'i ezberden yazın.';
+    if (!s.soru) s.uyarilar.push('Soru metni yok.');
+    if (!s.kabul.length) s.uyarilar.push('Kabul edilen cevap yok (öneri yapılamaz).');
+  }
+  return s;
+}
+
+/** Katılımcıya gidecek soru: cevaplar YOK. Boşluk metni parçalara bölünür (null = boşluk). */
+function istemciSorusu_(s) {
+  const x = { sira: s.sira, tur: s.tur, baslik: s.baslik, soru: s.soru };
+  if (s.tur === 'bosluk') {
+    x.cevaplama = s.cevaplama;
+    x.parcalar = [];
+    let bas = 0;
+    s.konumlar.forEach(function (k) {
+      if (k[0] > bas) x.parcalar.push(s.metin.slice(bas, k[0]));
+      x.parcalar.push(null);
+      bas = k[1];
+    });
+    if (bas < s.metin.length) x.parcalar.push(s.metin.slice(bas));
+    x.bosluk = s.konumlar.length;
+    if (s.cevaplama === 'secerek') x.havuz = havuzYap_(s);
+  }
+  return x;
+}
+
+/** Seçerek boşluk: cevaplar + çeldiriciler, karışık. Çeldirici yazılmamışsa metnin diğer kelimelerinden. */
+function havuzYap_(s) {
+  const cevaplar = s.konumlar.map(function (k) { return satirsiz_(s.metin.slice(k[0], k[1])); });
+  const yasak = {};
+  cevaplar.forEach(function (c) { yasak[kelimeSade_(c)] = true; });
+  let celdirici = s.celdirici.filter(function (c) { const k = kelimeSade_(c); if (!k || yasak[k]) return false; yasak[k] = true; return true; });
+  if (!celdirici.length) {
+    const adaylar = [];
+    (s.metin.match(/[\p{L}\p{M}\p{N}]+/gu) || []).forEach(function (w) {
+      const k = kelimeSade_(w);
+      if (w.replace(/\p{M}/gu, '').length >= 3 && k && !yasak[k]) { yasak[k] = true; adaylar.push(w); }
+    });
+    celdirici = karistir_(adaylar).slice(0, Math.min(4, Math.max(2, Math.ceil(cevaplar.length / 2))));
+  }
+  return karistir_(cevaplar.concat(celdirici));
+}
+
+function karistir_(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+
+/** Kişinin her sınav için en son cevap satırı: { sınav: { durum: 'bekliyor'|'gonderildi'|'geri', tarih } } */
+function sonCevaplar_(kullanici) {
+  const sh = sayfaBul_('sinavCevap');
+  const s = {};
+  if (!sh || sh.getLastRow() < 2) return s;
+  const aranan = sade_(kullanici);
+  sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().forEach(function (r) {
+    if (sade_(hucre_(r[2])) !== aranan) return;
+    const k = sade_(tekSatir_(hucre_(r[1])));
+    if (k) s[k] = { durum: durumKodu_(r[8]), tarih: hucre_tarihSaat_(r[0]) };
+  });
+  return s;
+}
+
+function durumKodu_(v) {
+  const s = sade_(hucre_(v));
+  if (s.indexOf('forma') === 0 || s.indexOf('gonderildi') === 0 || s.indexOf('tamam') === 0) return 'gonderildi';
+  if (s.indexOf('geri') === 0 || s.indexOf('iade') === 0) return 'geri';
+  return 'bekliyor';
+}
+
+/** Katılımcının göreceği sınavlar (soru yok). Atanmamışsa ya da sınav kapalıysa boş liste. */
+function sinavListesi_(kullanici) {
+  const kisi = sinavKisileri_(false).kisiler[sade_(kullanici)];
+  if (!kisi || !Object.keys(kisi.atama).length) return [];
+  const sinavlar = sinavlarOku_().filter(function (s) { return s.acik && kisi.atama[s.anahtar]; });
+  if (!sinavlar.length) return [];
+  const say = soruSayilari_();
+  const son = sonCevaplar_(kullanici);
+  return sinavlar.filter(function (s) { return say[s.anahtar] > 0; }).map(function (s) {
+    const c = son[s.anahtar];
+    return {
+      ad: s.ad, aciklama: s.aciklama, soruSayisi: say[s.anahtar],
+      durum: c && c.durum !== 'geri' ? c.durum : 'yeni', yeniden: !!(c && c.durum === 'geri'), tarih: c ? c.tarih : ''
+    };
+  });
+}
+
+/** Katılımcı: sınavı çözmek için açar. Yönetici: önizleme (atama gerekmez, gönderemez). */
+function sinavGetir_(b) {
+  const o = oturum_(b);
+  const sinav = sinavBul_(b.sinav);
+  const yok = hata_('yok', 'Bu sınav bulunamadı.');
+  if (!sinav) return yok;
+  if (o.rol !== 'yonetici') {
+    if (!sinavErisim_(o.kullanici, sinav)) return yok;
+    const c = sonCevaplar_(o.kullanici)[sinav.anahtar];
+    if (c && c.durum !== 'geri') return { ok: true, durum: c.durum, tarih: c.tarih, sinav: { ad: sinav.ad, aciklama: sinav.aciklama } };
+  }
+  const sorular = sinavSorulari_(sinav.anahtar);
+  if (!sorular.length && o.rol !== 'yonetici') return yok;
+  return {
+    ok: true, durum: 'yeni', onizleme: o.rol === 'yonetici',
+    sinav: { ad: sinav.ad, aciklama: sinav.aciklama, sorular: sorular.map(istemciSorusu_) }
+  };
+}
+
+/**
+ * Katılımcı cevaplarını gönderir: b.cevaplar = [{ sira, bosluklar: ['..'] } | { sira, yazi: '..' }]
+ * Bir sınav bir kez gönderilir; yönetici "Geri çevir" derse yeniden çözülebilir.
+ */
+function sinavGonder_(b) {
+  const o = oturum_(b);
+  if (o.rol === 'yonetici') return hata_('yetki', 'Önizlemede sınav gönderilmez.');
+  const sinav = sinavBul_(b.sinav);
+  if (!sinav || !sinavErisim_(o.kullanici, sinav)) return hata_('yok', 'Bu sınav bulunamadı.');
+  const once = sonCevaplar_(o.kullanici)[sinav.anahtar];
+  if (once && once.durum !== 'geri') return hata_('gonderildi', 'Bu sınavı zaten gönderdiniz.');
+  const sorular = sinavSorulari_(sinav.anahtar);
+  if (!sorular.length) return hata_('yok', 'Bu sınav bulunamadı.');
+  const gelen = {};
+  (Array.isArray(b.cevaplar) ? b.cevaplar : []).slice(0, 1000).forEach(function (c) { if (c && c.sira) gelen[Number(c.sira)] = c; });
+  // Sınav çözülürken yönetici soruları değiştirdiyse cevaplar karışmasın
+  const degisti = Number(b.soruSayisi) !== sorular.length || sorular.some(function (s) {
+    const c = gelen[s.sira];
+    return s.tur === 'bosluk' && c && Array.isArray(c.bosluklar) && c.bosluklar.length !== s.konumlar.length;
+  });
+  if (degisti) return hata_('degisti', 'Siz çözerken sınav değişti. Sayfayı yenileyin; yazdıklarınız saklı kalır.');
+
+  const q = sorular.map(function (s) { return degerlendir_(s, gelen[s.sira]); });
+  const id = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+  const kisi = sinavKisileri_(false).kisiler[sade_(o.kullanici)] || {};
+  const zaman = Utilities.formatDate(simdi_(), SAAT_DILIMI, 'dd.MM.yyyy HH:mm');
+  const d = dogruSay_(q, {});
+  sayfa_('sinavCevap').appendRow([
+    zaman, yazi_(sinav.ad), yazi_(o.kullanici), yazi_(kisi.isim || ''), yazi_(kisi.soyad || ''), yazi_(kisi.bolge || ''), yazi_(kisi.takim || ''),
+    yazi_(d.dogru + ' / ' + d.toplam), SINAV_DURUM.bekliyor, zaman,
+    yazi_(okunurCevaplar_(q)), yazi_(JSON.stringify({ id: id, q: q, isaret: {} }))
+  ]);
+  return { ok: true, durum: 'bekliyor', tarih: zaman };
+}
+
+/** s: soru, c: gelen cevap → { s: sıra, t: tür, b: başlık, q: soru, c: cevap, d: doğru(lar), o: öneri } */
+function degerlendir_(s, c) {
+  if (s.tur === 'bosluk') {
+    const dogrular = s.konumlar.map(function (k) { return satirsiz_(s.metin.slice(k[0], k[1])); });
+    const yazilan = dogrular.map(function (x, i) {
+      return tekSatir_(c && Array.isArray(c.bosluklar) ? c.bosluklar[i] : '').slice(0, 300);
+    });
+    return {
+      s: s.sira, t: 'bosluk', b: s.baslik, q: s.soru, c: yazilan, d: dogrular,
+      o: yazilan.map(function (y, i) { return y && kelimeSade_(y) === kelimeSade_(dogrular[i]) ? 1 : 0; })
+    };
+  }
+  const yazi = cokSatir_(c && c.yazi).slice(0, SINAV_CEVAP_EN_UZUN);
+  return { s: s.sira, t: 'soru', b: s.baslik, q: s.soru, c: yazi, d: s.kabul, o: soruOnerisi_(yazi, s.kabul) };
+}
+
+/** Serbest soru için yalnızca öneri: tam (✓), benzer (≈ %), yanlış (✗), boş. Kararı yönetici verir. */
+function soruOnerisi_(yazi, kabul) {
+  if (!kelimeSade_(yazi)) return { t: 'bos', y: 0 };
+  let en = 0;
+  for (let i = 0; i < kabul.length; i++) {
+    if (kelimeSade_(yazi) === kelimeSade_(kabul[i])) return { t: 'tam', y: 100 };
+    en = Math.max(en, benzerlik_(yazi, kabul[i]));
+  }
+  return { t: en >= 70 ? 'benzer' : 'yanlis', y: en };
+}
+
+/** Kelime kelime benzerlik (en uzun ortak dizi), yüzde. */
+function benzerlik_(a, b) {
+  const x = kelimeSade_(a).split(' ').filter(Boolean).slice(0, 400);
+  const y = kelimeSade_(b).split(' ').filter(Boolean).slice(0, 400);
+  if (!x.length || !y.length) return 0;
+  let onceki = [];
+  for (let j = 0; j <= y.length; j++) onceki.push(0);
+  for (let i = 1; i <= x.length; i++) {
+    const simdiki = [0];
+    for (let j = 1; j <= y.length; j++) simdiki.push(x[i - 1] === y[j - 1] ? onceki[j - 1] + 1 : Math.max(onceki[j], simdiki[j - 1]));
+    onceki = simdiki;
+  }
+  return Math.round(200 * onceki[y.length] / (x.length + y.length));
+}
+
+/** Yöneticinin işaretleri öneriyi geçersiz kılar. isaret: { '3': 1, '1.2': 0 } (soru / boşluk) */
+function dogruSay_(q, isaret) {
+  let dogru = 0, toplam = 0;
+  q.forEach(function (x) {
+    if (x.t === 'bosluk') {
+      x.o.forEach(function (o, i) {
+        const k = x.s + '.' + (i + 1);
+        toplam++;
+        if (isaret[k] !== undefined ? isaret[k] : o) dogru++;
+      });
+    } else {
+      toplam++;
+      if (isaret[String(x.s)] !== undefined ? isaret[String(x.s)] : x.o.t === 'tam') dogru++;
+    }
+  });
+  return { dogru: dogru, toplam: toplam };
+}
+
+/** Forma yazılacak cevap: boşlukta "1. Gökten 2. belalara" (boş boşluk "___"), soruda yazılanın aynısı. */
+function formCevabi_(x) {
+  if (x.t === 'bosluk') return x.c.map(function (y, i) { return (i + 1) + '. ' + (y || '___'); }).join(' ');
+  return x.c;
+}
+
+function okunurCevaplar_(q) {
+  return q.map(function (x) { return x.s + ') ' + formCevabi_(x); }).join('\n').slice(0, 45000);
+}
+
+// ---------- form
+
+/** Formun soru listesini okur: { id, baslik, alanlar: [{ e: entry, b: başlık, t: tür, s: seçenekler, z: zorunlu }], okundu } */
+function formOku_(baglanti) {
+  const adres = tekSatir_(baglanti);
+  if (!/^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)/i.test(adres)) {
+    dur_('gecersiz', 'Form bağlantısı "https://docs.google.com/forms/…" ya da "https://forms.gle/…" ile başlamalı.');
+  }
+  if (/\/forms\/d\/(?!e\/)[^\/]+\/(edit|prefill)/i.test(adres)) {
+    dur_('gecersiz', 'Bu, formun DÜZENLEME bağlantısı. Formda "Gönder" ▸ 🔗 ile alınan bağlantıyı (…/viewform ya da forms.gle/…) yazın.');
+  }
+  let html = '', kod = 0;
+  try {
+    const y = UrlFetchApp.fetch(adres, { muteHttpExceptions: true, followRedirects: true });
+    kod = y.getResponseCode();
+    html = y.getContentText();
+  } catch (err) {
+    html = '';
+  }
+  const linkId = (adres.match(/\/forms\/d\/e\/([A-Za-z0-9_-]+)/) || [])[1] || '';
+  const okundu = Utilities.formatDate(simdi_(), SAAT_DILIMI, 'dd.MM.yyyy HH:mm');
+  const m = html.match(/FB_PUBLIC_LOAD_DATA_\s*=\s*([\s\S]*?);\s*<\/script>/);
+  if (m) {
+    let d = null;
+    try { d = JSON.parse(m[1]); } catch (err) { d = null; }
+    const id = (html.match(/\/forms\/d\/e\/([A-Za-z0-9_-]{10,})\//) || [])[1] || linkId;
+    if (d && Array.isArray(d[1]) && id) {
+      const alanlar = [];
+      (d[1][1] || []).forEach(function (q) {
+        if (!Array.isArray(q) || !Array.isArray(q[4]) || !q[4].length || !Array.isArray(q[4][0])) return;
+        const g = q[4][0];
+        const ilk = String(q[1] || '').split('\n').map(tekSatir_).filter(Boolean)[0] || '';
+        const a = { e: String(g[0]), b: ilk.slice(0, 120) || '(başlıksız soru)', t: Number(q[3]) };
+        if (Array.isArray(g[1]) && g[1].length) {
+          a.s = g[1].map(function (x) { return Array.isArray(x) ? String(x[0] === null || x[0] === undefined ? '' : x[0]) : ''; }).filter(Boolean).slice(0, 100);
+          if (!a.s.length) delete a.s;
+        }
+        if (g[2]) a.z = 1;
+        if (q[4].length > 1) a.c = q[4].length;
+        alanlar.push(a);
+      });
+      const baslik = tekSatir_(String(d[1][8] || d[3] || '')).slice(0, 150);
+      return { id: id, baslik: baslik, alanlar: alanlar, okundu: okundu, kaynak: 'form' };
+    }
+  }
+  // Yedek yol: "⋮ ▸ Önceden doldurulmuş bağlantı al" ile alınan bağlantıdaki entry.… numaraları (sırasıyla)
+  const onceden = [];
+  (adres.split('?')[1] || '').split('&').forEach(function (p) {
+    const x = p.match(/^entry\.(\d+)=/);
+    if (x && onceden.indexOf(x[1]) < 0) onceden.push(x[1]);
+  });
+  if (onceden.length && linkId) {
+    return {
+      id: linkId, baslik: '', okundu: okundu, kaynak: 'baglanti',
+      alanlar: onceden.map(function (e, i) { return { e: e, b: (i < SINAV_SABIT.length ? SINAV_SABIT[i] : (i - SINAV_SABIT.length + 1) + '. sınav sorusu') + ' (bağlantıdan)', t: -1 }; })
+    };
+  }
+  if (/accounts\.google\.com|ServiceLogin/i.test(html) || kod === 401 || kod === 403) {
+    dur_('form_giris', 'Form açılırken Google hesabıyla giriş istiyor; site formu okuyamadı. Formun Ayarlar ▸ Yanıtlar bölümünde ' +
+      '"Oturum açmayı gerektir / 1 yanıtla sınırla" kapalıysa okunur. Açık kalması gerekiyorsa formda ⋮ ▸ ' +
+      '"Önceden doldurulmuş bağlantı al" ile her soruya bir şey yazıp aldığınız bağlantıyı buraya yapıştırın.');
+  }
+  dur_('form_okunamadi', 'Form okunamadı' + (kod ? ' (' + kod + ')' : '') + '. Bağlantının formun "Gönder" bağlantısı olduğundan ve formun yanıt kabul ettiğinden emin olun.');
+}
+
+/** Önceden doldurulmuş form bağlantısı: ilk 4 soru "Sınav Kişileri"nden, sonra cevaplar sırayla. */
+function formBaglantisi_(form, q, kisi) {
+  if (!form || !form.id || !form.alanlar) return { hata: 'Form henüz okunmadı: sınavın "Ayarlar" bölümünde "🔄 Formu oku"ya basın.' };
+  const gereken = SINAV_SABIT.length + q.length;
+  if (form.alanlar.length !== gereken) {
+    return {
+      hata: 'Formda ' + form.alanlar.length + ' soru var, ' + gereken + ' olmalı (' + SINAV_SABIT.length + ' sabit soru + ' + q.length +
+        ' sınav sorusu). Formu ya da sınav sorularını düzeltip "🔄 Formu oku"ya basın.'
+    };
+  }
+  const degerler = [kisi.isim, kisi.soyad, kisi.bolge, kisi.takim].map(function (x) { return x || ''; }).concat(q.map(formCevabi_));
+  const uyarilar = [];
+  SINAV_SABIT.forEach(function (ad, i) { if (!degerler[i]) uyarilar.push(ad + ' boş: "Sınav Kişileri" sayfasına yazın.'); });
+  form.alanlar.forEach(function (a, i) {
+    if (a.s && degerler[i] && a.s.indexOf(degerler[i]) < 0) {
+      uyarilar.push('Formun ' + (i + 1) + '. sorusu ("' + a.b + '") yalnızca seçeneklerinden birini kabul eder; "' + kisalt_(degerler[i], 40) + '" seçeneklerde yok.');
+    }
+  });
+  const parca = ['usp=pp_url'];
+  form.alanlar.forEach(function (a, i) {
+    if (degerler[i] !== '') parca.push('entry.' + a.e + '=' + encodeURIComponent(degerler[i]).replace(/%20/g, '+'));
+  });
+  const url = 'https://docs.google.com/forms/d/e/' + form.id + '/viewform?' + parca.join('&');
+  if (url.length > FORM_BAGLANTI_SINIRI) {
+    uyarilar.push('Bağlantı çok uzun (' + url.length + ' karakter); Google açamayabilir. Açılmazsa cevapları formda elle yapıştırın.');
+  }
+  return {
+    url: url, uzunluk: url.length, uyarilar: uyarilar,
+    alanlar: form.alanlar.map(function (a, i) { return { b: a.b, d: degerler[i] }; })
+  };
+}
+
+function kisalt_(s, n) { s = tekSatir_(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+// ---------- yönetici: sınav listesi ve ayrıntısı
+
+function cevaplarOku_(sinavAnahtari) {
+  const sh = sayfaBul_('sinavCevap');
+  if (!sh || sh.getLastRow() < 2) return [];
+  const liste = [];
+  sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues().forEach(function (r, i) {
+    const k = sade_(tekSatir_(hucre_(r[1])));
+    if (!k || (sinavAnahtari && k !== sinavAnahtari)) return;
+    liste.push({ satir: i + 2, r: r, sinav: k, durum: durumKodu_(r[8]), kullanici: hucre_(r[2]) });
+  });
+  return liste;
+}
+
+function cevapVerisi_(r) {
+  let v = null;
+  try { v = JSON.parse(hucre_(r[11]) || 'null'); } catch (err) { v = null; }
+  if (!v || !Array.isArray(v.q)) return null;
+  if (!v.isaret || typeof v.isaret !== 'object') v.isaret = {};
+  return v;
+}
+
+/** Yönetici: sınavlar (b.sinav verilirse o sınavın soruları, kişileri ve cevapları da). */
+function sinavYonetim_(b) {
+  oturum_(b, 'yonetici');
+  const sinavlar = sinavlarOku_();
+  const sk = sinavKisileri_(false);
+  const say = soruSayilari_();
+  const cevaplar = cevaplarOku_('');
+  const son = {}; // sınav|kullanıcı → en son satır
+  cevaplar.forEach(function (c) { son[c.sinav + '|' + sade_(c.kullanici)] = c; });
+  const v = {
+    ok: true,
+    sinavlar: sinavlar.map(function (s) {
+      let kisi = 0, bekleyen = 0;
+      Object.keys(sk.kisiler).forEach(function (k) { if (sk.kisiler[k].atama[s.anahtar]) kisi++; });
+      Object.keys(son).forEach(function (k) { if (k.indexOf(s.anahtar + '|') === 0 && son[k].durum === 'bekliyor') bekleyen++; });
+      return {
+        ad: s.ad, baglanti: s.baglanti, acik: s.acik, aciklama: s.aciklama, form: s.form, olusturma: s.olusturma,
+        soruSayisi: say[s.anahtar] || 0, kisiSayisi: kisi, bekleyen: bekleyen, sutun: sk.sutunlar[s.anahtar] !== undefined
+      };
+    })
+  };
+  if (b.sinav === undefined || b.sinav === null || b.sinav === '') return v;
+  const sinav = sinavlar.filter(function (s) { return s.anahtar === sade_(b.sinav); })[0];
+  if (!sinav) return hata_('yok', 'Bu sınav bulunamadı. E-Tablodaki "Sınavlar" sayfasına bakın.');
+  v.sinav = v.sinavlar.filter(function (s) { return sade_(s.ad) === sinav.anahtar; })[0];
+  v.sorular = sinavSorulari_(sinav.anahtar).map(function (s) {
+    const x = Object.assign({}, s);
+    delete x.siraHam;
+    return x;
+  });
+  // Kişiler: "Kullanıcılar"daki hesaplar + "Sınav Kişileri"nde olup hesabı olmayanlar
+  const hesaplar = kisiler_('katilimci');
+  const adlar = {};
+  const kisiler = [];
+  hesaplar.forEach(function (h) {
+    const k = sade_(h.kullanici);
+    adlar[k] = h.ad || h.kullanici;
+    if (h.pasif) return;
+    kisiler.push(kisiSatiri_(sk.kisiler[k], h, sinav, son));
+  });
+  Object.keys(sk.kisiler).forEach(function (k) {
+    if (hesaplar.some(function (h) { return sade_(h.kullanici) === k; })) return;
+    kisiler.push(kisiSatiri_(sk.kisiler[k], null, sinav, son));
+  });
+  v.kisiler = kisiler;
+  v.cevaplar = cevaplar.filter(function (c) { return c.sinav === sinav.anahtar; }).reverse().map(function (c) {
+    const r = c.r, veri = cevapVerisi_(r);
+    const kayitli = sk.kisiler[sade_(c.kullanici)];
+    const kisi = kayitli || { isim: hucre_(r[3]), soyad: hucre_(r[4]), bolge: hucre_(r[5]), takim: hucre_(r[6]) };
+    const x = {
+      id: veri ? veri.id : '', satir: c.satir, tarih: hucre_tarihSaat_(r[0]), kullanici: hucre_(r[2]),
+      ad: adlar[sade_(c.kullanici)] || hucre_(r[2]), isim: kisi.isim, soyad: kisi.soyad, bolge: kisi.bolge, takim: kisi.takim,
+      durum: c.durum, durumTarihi: hucre_tarihSaat_(r[9]), enSon: son[c.sinav + '|' + sade_(c.kullanici)] === c
+    };
+    if (!veri) { x.hata = 'Bu satırın "Veri" sütunu okunamadı.'; return x; }
+    x.sorular = veri.q;
+    x.isaret = veri.isaret;
+    const d = dogruSay_(veri.q, veri.isaret);
+    x.dogru = d.dogru;
+    x.toplam = d.toplam;
+    x.form = formBaglantisi_(sinav.form, veri.q, kisi);
+    return x;
+  });
+  return v;
+}
+
+function kisiSatiri_(sk, hesap, sinav, son) {
+  const k = sade_(hesap ? hesap.kullanici : sk.kullanici);
+  const c = son[sinav.anahtar + '|' + k];
+  return {
+    kullanici: hesap ? hesap.kullanici : sk.kullanici, ad: hesap ? (hesap.ad || hesap.kullanici) : '',
+    hesap: !!hesap, bekliyor: !!(hesap && hesap.bekliyor), kayit: !!sk,
+    isim: sk ? sk.isim : '', soyad: sk ? sk.soyad : '', bolge: sk ? sk.bolge : '', takim: sk ? sk.takim : '',
+    atanmis: !!(sk && sk.atama[sinav.anahtar]), durum: c ? c.durum : ''
+  };
+}
+
+/** Yönetici: sınav oluşturur ya da değiştirir (ad, form bağlantısı, açık/kapalı, açıklama). */
+function sinavKaydet_(b) {
+  oturum_(b, 'yonetici');
+  const ad = tekSatir_(b.ad).slice(0, 80);
+  if (!ad) return hata_('eksik', 'Sınav adı gerekli.');
+  if (/^[=+\-@]/.test(ad)) return hata_('gecersiz', 'Sınav adı bir harf ya da rakamla başlamalı.');
+  const ayrik = ['kullanici adi', 'isim', 'soyad', 'soyisim', 'bolge', 'takim', 'ad', 'ad soyad'];
+  if (ayrik.indexOf(sade_(ad)) >= 0) return hata_('gecersiz', 'Bu ad "Sınav Kişileri" sütun adlarıyla karışır; başka bir ad yazın.');
+  const sinavlar = sinavlarOku_();
+  const eski = b.eskiAd ? sinavlar.filter(function (s) { return s.anahtar === sade_(b.eskiAd); })[0] : null;
+  if (b.eskiAd && !eski) return hata_('yok', 'Bu sınav bulunamadı. Sayfayı yenileyin.');
+  if (sinavlar.some(function (s) { return s.anahtar === sade_(ad) && s !== eski; })) return hata_('alinmis', 'Bu adla bir sınav zaten var.');
+  const baglanti = tekSatir_(b.baglanti).slice(0, 2000);
+  const aciklama = cokSatir_(b.aciklama).slice(0, 2000);
+  let form = eski && eski.baglanti === baglanti ? eski.form : null;
+  let formHata = '';
+  if (baglanti && (!form || b.formuOku)) {
+    try { form = formOku_(baglanti); } catch (err) {
+      if (!err || !err.ezber) throw err;
+      formHata = err.ezber.mesaj;
+      form = null;
+    }
+  }
+  const sh = sayfa_('sinav');
+  const satir = eski ? eski.satir : Math.max(sh.getLastRow(), 1) + 1;
+  sh.getRange(satir, 1, 1, 5).setValues([[yazi_(ad), yazi_(baglanti), b.acik ? 'Açık' : 'Kapalı', yazi_(aciklama), form ? yazi_(JSON.stringify(form)) : '']]);
+  if (!eski) sh.getRange(satir, 6).setValue(Utilities.formatDate(simdi_(), SAAT_DILIMI, 'dd.MM.yyyy HH:mm'));
+  // Ad değiştiyse diğer sayfalardaki adı da değişir
+  if (eski && eski.ad !== ad) {
+    [['sinavSoru', 1], ['sinavCevap', 2]].forEach(function (x) {
+      const s2 = sayfaBul_(x[0]);
+      if (!s2 || s2.getLastRow() < 2) return;
+      const r = s2.getRange(2, x[1], s2.getLastRow() - 1, 1);
+      const v = r.getValues();
+      let degisti = false;
+      v.forEach(function (h) { if (sade_(tekSatir_(hucre_(h[0]))) === eski.anahtar) { h[0] = yazi_(ad); degisti = true; } });
+      if (degisti) r.setValues(v);
+    });
+  }
+  const sk = sinavKisileri_(true);
+  const yeni = { ad: ad, anahtar: sade_(ad) };
+  if (eski && sk.sutunlar[eski.anahtar] !== undefined) {
+    const sutun = sk.sutunlar[eski.anahtar];
+    if (eski.ad !== ad) sk.sh.getRange(1, sutun).setValue(yazi_(ad));
+  } else sinavSutunu_(sk, yeni);
+  return { ok: true, ad: ad, form: form, formHata: formHata };
+}
+
+/** Yönetici: formu yeniden okur (soru eklendi, sıra değişti…). */
+function sinavFormOku_(b) {
+  oturum_(b, 'yonetici');
+  const sinav = sinavBul_(b.sinav);
+  if (!sinav) return hata_('yok', 'Bu sınav bulunamadı.');
+  if (!sinav.baglanti) return hata_('eksik', 'Önce form bağlantısını yazıp kaydedin.');
+  const form = formOku_(sinav.baglanti);
+  sayfa_('sinav').getRange(sinav.satir, 5).setValue(yazi_(JSON.stringify(form)));
+  return { ok: true, form: form };
+}
+
+/**
+ * Yönetici: soru ekler/değiştirir. b: { sinav, satir (değiştirmede), tur, cevaplama, bolum, ayet,
+ *   soru, metin, metinKontrol, kabul: [], celdirici: [], konumlar: [[s,e]] }
+ */
+function sinavSoruKaydet_(b) {
+  oturum_(b, 'yonetici');
+  const sinav = sinavBul_(b.sinav);
+  if (!sinav) return hata_('yok', 'Bu sınav bulunamadı.');
+  const ic = icerikOku_();
+  const sorular = sinavSorulari_(sinav.anahtar, ic);
+  let eski = null;
+  if (b.satir) {
+    eski = sorular.filter(function (s) { return s.satir === Number(b.satir); })[0];
+    if (!eski) return hata_('degisti', 'Bu soru E-Tabloda bulunamadı (satırlar değişmiş olabilir). Sayfayı yenileyin.');
+  } else if (sorular.length >= SINAV_EN_COK_SORU) return hata_('cok', 'Bir sınavda en çok ' + SINAV_EN_COK_SORU + ' soru olabilir.');
+  const tur = b.tur === 'bosluk' ? 'bosluk' : 'soru';
+  let bolum = null, ayet = null;
+  if (tekSatir_(b.bolum)) {
+    bolum = ic.bolumler.filter(function (x) { return x.anahtar === sade_(b.bolum); })[0];
+    ayet = bolum && bolum.ayetler.filter(function (a) { return sade_(a.no) === sade_(b.ayet); })[0];
+    if (!ayet) return hata_('yok', 'Seçilen ayet "İçerik" sayfasında bulunamadı. Sayfayı yenileyin.');
+  }
+  const soru = cokSatir_(b.soru).slice(0, 2000);
+  let metin = '', konumlar = [], kabul = [], celdirici = [];
+  const cevaplama = tur === 'bosluk' ? (b.cevaplama === 'yazarak' ? 'yazarak' : 'secerek') : '';
+  if (tur === 'bosluk') {
+    metin = ayet ? ayet.metin : cokSatir_(b.metin).slice(0, 5000);
+    if (!metin) return hata_('eksik', 'Bir ayet seçin ya da metni yazın.');
+    if (b.metinKontrol !== undefined && cokSatir_(b.metinKontrol) !== metin) {
+      return hata_('degisti', 'Ayetin metni E-Tabloda değişmiş. Sayfayı yenileyip boşlukları yeniden işaretleyin.');
+    }
+    konumlar = konumDuzelt_(b.konumlar, metin);
+    if (!konumlar.length) return hata_('eksik', 'En az bir boşluk işaretleyin.');
+    if (cevaplama === 'secerek') celdirici = liste_(b.celdirici, 20).map(satirsiz_);
+  } else {
+    kabul = liste_(b.kabul, 20).map(function (x) { return x.slice(0, SINAV_CEVAP_EN_UZUN); });
+    if (!soru && !ayet) return hata_('eksik', 'Soru metnini yazın.');
+    if (!kabul.length && !ayet) return hata_('eksik', 'En az bir kabul edilen cevap yazın (ya da bir ayet seçin: cevap ayetin metni olur).');
+  }
+  const sh = sayfa_('sinavSoru');
+  siralariYaz_(sorular); // Sıra 1, 2, 3… olur; yeni soru sona eklenir
+  const satir = eski ? eski.satir : Math.max(sh.getLastRow(), 1) + 1;
+  sh.getRange(satir, 1, 1, 12).setValues([[
+    yazi_(sinav.ad), eski ? eski.sira : sorular.length + 1,
+    tur === 'bosluk' ? 'Boşluk' : 'Soru', tur === 'bosluk' ? (cevaplama === 'yazarak' ? 'Yazarak' : 'Seçerek') : '',
+    bolum ? yazi_(bolum.ad) : '', ayet ? yazi_(ayet.no) : '', yazi_(soru),
+    tur === 'bosluk' && !ayet ? yazi_(metin) : '', yazi_(kabul.join(' | ')), yazi_(celdirici.join(' | ')),
+    yazi_(konumlar.map(function (k) { return tekSatir_(metin.slice(k[0], k[1])); }).join(' | ')),
+    konumlar.length ? yazi_(JSON.stringify(konumlar)) : ''
+  ]]);
+  return { ok: true, satir: satir };
+}
+
+function soruBul_(b) {
+  const sinav = sinavBul_(b.sinav);
+  if (!sinav) dur_('yok', 'Bu sınav bulunamadı.');
+  const sorular = sinavSorulari_(sinav.anahtar);
+  const i = sorular.map(function (s) { return s.satir; }).indexOf(Number(b.satir));
+  if (i < 0) dur_('degisti', 'Bu soru E-Tabloda bulunamadı (satırlar değişmiş olabilir). Sayfayı yenileyin.');
+  return { sinav: sinav, sorular: sorular, i: i };
+}
+
+/** Sıra sütununu 1, 2, 3… diye yeniden yazar. */
+function siralariYaz_(sorular) {
+  const sh = sayfa_('sinavSoru');
+  sorular.forEach(function (s, i) { if (s.siraHam !== i + 1) sh.getRange(s.satir, 2).setValue(i + 1); });
+}
+
+function sinavSoruSil_(b) {
+  oturum_(b, 'yonetici');
+  const x = soruBul_(b);
+  const silinen = x.sorular[x.i];
+  sayfa_('sinavSoru').deleteRow(silinen.satir);
+  const kalan = x.sorular.filter(function (s) { return s !== silinen; }).map(function (s) {
+    return Object.assign({}, s, { satir: s.satir > silinen.satir ? s.satir - 1 : s.satir });
+  });
+  siralariYaz_(kalan);
+  return { ok: true };
+}
+
+function sinavSoruTasi_(b) {
+  oturum_(b, 'yonetici');
+  const x = soruBul_(b);
+  const j = x.i + (Number(b.yon) < 0 ? -1 : 1);
+  if (j < 0 || j >= x.sorular.length) return { ok: true };
+  const l = x.sorular.slice();
+  const t = l[x.i]; l[x.i] = l[j]; l[j] = t;
+  siralariYaz_(l); // siraHam hücredeki değerdir: yalnızca değişen satırlar yazılır
+  return { ok: true };
+}
+
+/**
+ * Yönetici: kişiyi sınava ekler/çıkarır (☑) ve/veya İsim, Soyad, Bölge, Takım bilgisini yazar.
+ * b: { sinav, kullanici | kullanicilar: [], atanmis: true/false, bilgi: { isim, soyad, bolge, takim } }
+ */
+function sinavKisiAyarla_(b) {
+  oturum_(b, 'yonetici');
+  const sinav = b.sinav ? sinavBul_(b.sinav) : null;
+  if (b.sinav && !sinav) return hata_('yok', 'Bu sınav bulunamadı.');
+  const adlar = (Array.isArray(b.kullanicilar) ? b.kullanicilar : [b.kullanici]).map(tekSatir_).filter(Boolean).slice(0, 2000);
+  if (!adlar.length) return hata_('eksik', 'Kişi seçilmedi.');
+  const sk = sinavKisileri_(true);
+  const sh = sk.sh;
+  const sutun = sinav && b.atanmis !== undefined ? sinavSutunu_(sk, sinav) : 0;
+  const sonuc = [];
+  adlar.forEach(function (ad) {
+    let kisi = sk.kisiler[sade_(ad)];
+    const hesap = kisiBul_('katilimci', ad);
+    if (!kisi && !hesap) return;
+    if (!kisi) {
+      const p = tekSatir_(hesap.ad).split(' ').filter(Boolean);
+      const soyad = p.length > 1 ? p.pop() : '';
+      kisi = { satir: Math.max(sh.getLastRow(), 1) + 1, kullanici: hesap.kullanici, isim: p.join(' '), soyad: soyad, bolge: '', takim: '', atama: {} };
+      sh.getRange(kisi.satir, 1, 1, 5).setValues([[yazi_(kisi.kullanici), yazi_(kisi.isim), yazi_(kisi.soyad), '', '']]);
+      let enSag = 0;
+      Object.keys(sk.sutunlar).forEach(function (k) { enSag = Math.max(enSag, sk.sutunlar[k]); });
+      if (enSag >= SINAV_KISI_SUTUN) sh.getRange(kisi.satir, SINAV_KISI_SUTUN, 1, enSag - SINAV_KISI_SUTUN + 1).insertCheckboxes();
+      sk.kisiler[sade_(kisi.kullanici)] = kisi;
+    }
+    if (b.bilgi && typeof b.bilgi === 'object' && adlar.length === 1) {
+      ['isim', 'soyad', 'bolge', 'takim'].forEach(function (k) { kisi[k] = tekSatir_(b.bilgi[k]).slice(0, 100); });
+      sh.getRange(kisi.satir, 2, 1, 4).setValues([[yazi_(kisi.isim), yazi_(kisi.soyad), yazi_(kisi.bolge), yazi_(kisi.takim)]]);
+    }
+    if (sutun) {
+      const h = sh.getRange(kisi.satir, sutun);
+      h.insertCheckboxes();
+      h.setValue(!!b.atanmis);
+      if (b.atanmis) kisi.atama[sinav.anahtar] = true; else delete kisi.atama[sinav.anahtar];
+    }
+    sonuc.push({ kullanici: kisi.kullanici, isim: kisi.isim, soyad: kisi.soyad, bolge: kisi.bolge, takim: kisi.takim, atanmis: !!(sinav && kisi.atama[sinav.anahtar]) });
+  });
+  if (!sonuc.length) return hata_('yok', 'Bu kullanıcı bulunamadı.');
+  return { ok: true, kisiler: sonuc };
+}
+
+/** Yönetici: cevap satırı işlemleri. islem: gonderildi (✓ Gönderdim) | geri (↩️ Geri çevir) | bekliyor | isaret */
+function sinavCevapIsle_(b) {
+  oturum_(b, 'yonetici');
+  const id = String(b.id || '');
+  const sh = sayfaBul_('sinavCevap');
+  const yok = hata_('yok', 'Bu cevap bulunamadı. Sayfayı yenileyin.');
+  if (!sh || !id || sh.getLastRow() < 2) return yok;
+  const r = sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues();
+  let i = -1, veri = null;
+  for (let k = 0; k < r.length; k++) {
+    if (String(r[k][11]).indexOf(id) < 0) continue;
+    const v = cevapVerisi_(r[k]);
+    if (v && v.id === id) { i = k; veri = v; break; }
+  }
+  if (i < 0) return yok;
+  const satir = i + 2;
+  const zaman = Utilities.formatDate(simdi_(), SAAT_DILIMI, 'dd.MM.yyyy HH:mm');
+  if (b.islem === 'isaret') {
+    const isaret = {};
+    const gecerli = {};
+    veri.q.forEach(function (x) {
+      if (x.t === 'bosluk') x.o.forEach(function (o, j) { gecerli[x.s + '.' + (j + 1)] = true; });
+      else gecerli[String(x.s)] = true;
+    });
+    Object.keys(b.isaret && typeof b.isaret === 'object' ? b.isaret : {}).slice(0, 2000).forEach(function (k) {
+      const v = b.isaret[k];
+      if (gecerli[k] && (v === 0 || v === 1)) isaret[k] = v;
+    });
+    veri.isaret = isaret;
+    const d = dogruSay_(veri.q, isaret);
+    sh.getRange(satir, 8).setValue(yazi_(d.dogru + ' / ' + d.toplam));
+    sh.getRange(satir, 12).setValue(yazi_(JSON.stringify(veri)));
+    return { ok: true, dogru: d.dogru, toplam: d.toplam, isaret: isaret };
+  }
+  if (!SINAV_DURUM[b.islem]) return hata_('gecersiz', 'Bilinmeyen işlem.');
+  sh.getRange(satir, 9, 1, 2).setValues([[SINAV_DURUM[b.islem], zaman]]);
+  return { ok: true, durum: b.islem, durumTarihi: zaman };
+}
+
+// Cevap karşılaştırması (sitedeki kelimeSade ile aynı): büyük/küçük harf, noktalama, şapka ve harekeler önemsiz
+const NOKTALAMA_RE_ = /[\u2000-\u206f\u2e00-\u2e7f!-\/:-@\[-`{-~\u00ab\u00bb\u00a1\u00bf\u00b7\u060c\u061b\u061f\u06d4]/g;
+const HAREKE_RE_ = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g;
+function kelimeSade_(s) {
+  return trKucuk_(String(s === null || s === undefined ? '' : s).normalize('NFC'))
+    .replace(/[\/\n]/g, ' ')
+    .replace(HAREKE_RE_, '').replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627').replace(/\u0649/g, '\u064a')
+    .replace(/[âà]/g, 'a').replace(/[îì]/g, 'i').replace(/[ûù]/g, 'u')
+    .replace(NOKTALAMA_RE_, '').replace(/\s+/g, ' ').trim();
 }
 
 // ------------------------------------------------------------------ boşluk konumları
@@ -2199,12 +3247,9 @@ function tablo_() {
 function sayfa_(anahtar) {
   const t = TANIMLAR[anahtar];
   const ss = tablo_();
-  let sh = ss.getSheetByName(t.ad);
+  let sh = sayfaBul_(anahtar);
   if (sh) return sh;
   const hepsi = ss.getSheets();
-  for (let i = 0; i < hepsi.length; i++) {
-    if (t.takma.indexOf(sade_(hepsi[i].getName())) >= 0) return hepsi[i];
-  }
   if (anahtar === 'icerik') {
     for (let i = 0; i < hepsi.length; i++) if (icerikBasligiMi_(hepsi[i])) return hepsi[i];
     // Yeni E-Tablodaki boş "Sayfa1" içerik sayfası olur
@@ -2221,6 +3266,19 @@ function sayfa_(anahtar) {
   basliklariYaz_(sh, t);
   if (anahtar === 'ayar') sh.getRange(2, 1, AYAR_SATIRLARI.length, 3).setValues(AYAR_SATIRLARI);
   return sh;
+}
+
+/** Sayfayı adıyla ya da benzer adıyla bulur; yoksa null (oluşturmaz). */
+function sayfaBul_(anahtar) {
+  const t = TANIMLAR[anahtar];
+  const ss = tablo_();
+  const sh = ss.getSheetByName(t.ad);
+  if (sh) return sh;
+  const hepsi = ss.getSheets();
+  for (let i = 0; i < hepsi.length; i++) {
+    if (t.takma.indexOf(sade_(hepsi[i].getName())) >= 0) return hepsi[i];
+  }
+  return null;
 }
 
 /** A1'de "kademe" ya da "bölüm", B1 ya da C1'de "ayet"/"kademe"/"içerik" geçiyorsa içerik sayfasıdır. */
@@ -2327,12 +3385,23 @@ function harfMi_(c) { return !!c && HARF_RE.test(c); }
  */
 (function () {
   'use strict';
-  var ANAHTAR = 'aye_demo_depo_v2';
+  var ANAHTAR = 'aye_demo_depo_v3';
+
+  // Demodaki Google Form da sahtedir (gerçek bir forma bağlanmaz)
+  var FORM_ID = 'DEMO_ornek_form_0000000000000000';
+  var FORM_ADRESI = 'https://docs.google.com/forms/d/e/' + FORM_ID + '/viewform';
+  var FORM_SAYFASI = SahteGAS.sahteFormHtml(FORM_ID, 'Fatiha sınavı (demo)', [
+    { baslik: 'İsim', zorunlu: true }, { baslik: 'Surname', zorunlu: true }, { baslik: 'Bölge', zorunlu: true }, { baslik: 'Takım', zorunlu: true },
+    { baslik: 'Fatiha 2', tur: 1 }, { baslik: 'Fatiha 6', tur: 1 }, { baslik: 'Fatiha 4 (ezberden)', tur: 1 }, { baslik: 'Fatiha kaç ayettir?', tur: 0 }
+  ]);
 
   var kayitli = null;
   try { kayitli = localStorage.getItem(ANAHTAR); } catch (e) { /* yoksay */ }
-  var g = SahteGAS.kur({ depo: kayitli ? SahteGAS.depoOku(kayitli) : undefined });
-  ['SpreadsheetApp', 'LockService', 'CacheService', 'PropertiesService', 'ContentService', 'Utilities'].forEach(function (k) {
+  var g = SahteGAS.kur({
+    depo: kayitli ? SahteGAS.depoOku(kayitli) : undefined,
+    urlGetir: function (url) { return url.indexOf(FORM_ID) >= 0 || url.indexOf('forms.gle/') >= 0 ? { kod: 200, metin: FORM_SAYFASI } : null; }
+  });
+  ['SpreadsheetApp', 'LockService', 'CacheService', 'PropertiesService', 'ContentService', 'Utilities', 'UrlFetchApp'].forEach(function (k) {
     window[k] = g[k];
   });
 
@@ -2349,7 +3418,8 @@ function harfMi_(c) { return !!c && HARF_RE.test(c); }
     ayar[2][1] = 'Bölümü seçin, aralığı işaretleyin, ezberleyin.';
     sayfa('Kullanıcılar').veri.push(
       ['ogrenci', '1234', 'Deneme Öğrenci', 'Aktif', ''],
-      ['ayse', '1234', 'Ayşe Yılmaz', 'Aktif', '']);
+      ['ayse', '1234', 'Ayşe Yılmaz', 'Aktif', ''],
+      ['elif', '1234', 'Elif Kaya', 'Aktif', '']);
     sayfa('Yöneticiler').veri.push(['yonetici', '1234', 'Site Yöneticisi']);
     var ic = sayfa('İçerik').veri;
     [
@@ -2408,6 +3478,22 @@ function harfMi_(c) { return !!c && HARF_RE.test(c); }
     var at = istek({ action: 'giris', kullanici: 'ayse', sifre: '1234' }).token;
     gunOnce(3, function () { istek({ action: 'calismaKaydet', token: at, bolum: '1', ayetler: ['1', '2', '3'], tur: 'bosluk', dogru: 7, toplam: 8, sure: 41 }); });
     gunOnce(2, function () { calis(at, '1', ['1', '2', '3', '4'], 'siralama', 100, 33); calis(at, '1', ['1'], 'tamamlama', 100, 25); });
+
+    // Sınav: yalnızca ogrenci ve ayse ☑ (elif işaretsiz: menüsünde sınav hiç yok). Ayşe göndermiş, onay bekliyor.
+    istek({ action: 'sinavKaydet', token: yt, ad: 'Fatiha Sınavı', baglanti: FORM_ADRESI, acik: true, aciklama: 'Fatiha suresinden 4 soru. Acele etmeyin; göndermeden önce cevaplarınızı düzeltebilirsiniz.' });
+    var konum = function (m, parcalar) { var bas = 0; return parcalar.map(function (p) { var i = m.indexOf(p, bas); bas = i + p.length; return [i, i + p.length]; }); };
+    var f2 = ic[2][2], f6 = ic[6][2];
+    istek({ action: 'sinavSoruKaydet', token: yt, sinav: 'Fatiha Sınavı', tur: 'bosluk', cevaplama: 'secerek', bolum: '1', ayet: '2', metinKontrol: f2, konumlar: konum(f2, ['âlemlerin', 'mahsustur']) });
+    istek({ action: 'sinavSoruKaydet', token: yt, sinav: 'Fatiha Sınavı', tur: 'bosluk', cevaplama: 'yazarak', bolum: '1', ayet: '6', metinKontrol: f6, konumlar: konum(f6, ['doğru', 'göster']) });
+    istek({ action: 'sinavSoruKaydet', token: yt, sinav: 'Fatiha Sınavı', tur: 'soru', bolum: '1', ayet: '4' });
+    istek({ action: 'sinavSoruKaydet', token: yt, sinav: 'Fatiha Sınavı', tur: 'soru', soru: 'Fatiha suresi kaç ayettir?', kabul: ['7', 'Yedi', 'Yedi ayet'] });
+    istek({ action: 'sinavKisiAyarla', token: yt, sinav: 'Fatiha Sınavı', kullanicilar: ['ogrenci', 'ayse'], atanmis: true });
+    istek({ action: 'sinavKisiAyarla', token: yt, kullanici: 'ogrenci', bilgi: { isim: 'Deneme', soyad: 'Öğrenci', bolge: 'İstanbul', takim: 'Mavi' } });
+    istek({ action: 'sinavKisiAyarla', token: yt, kullanici: 'ayse', bilgi: { isim: 'Ayşe', soyad: 'Yılmaz', bolge: 'Ankara', takim: 'Yeşil' } });
+    istek({ action: 'sinavGonder', token: at, sinav: 'Fatiha Sınavı', soruSayisi: 4, cevaplar: [
+      { sira: 1, bosluklar: ['âlemlerin', 'Rabbi'] }, { sira: 2, bosluklar: ['doğru', 'göster'] },
+      { sira: 3, yazi: 'Din gününün sahibi.' }, { sira: 4, yazi: 'Yedi' }
+    ] });
     kaydet();
   }
   if (!kayitli) tohumla();
@@ -2427,7 +3513,7 @@ function harfMi_(c) { return !!c && HARF_RE.test(c); }
   window.EZBER_DEMO_SERIT = function () {
     var d = document.createElement('div');
     d.className = 'ezb-demo-serit';
-    d.appendChild(document.createTextNode('🧪 Önizleme — veriler yalnızca bu tarayıcıda. Katılımcı: ogrenci / 1234 · Yönetici: yonetici / 1234'));
+    d.appendChild(document.createTextNode('🧪 Önizleme — veriler yalnızca bu tarayıcıda. Katılımcı: ogrenci / 1234 (sınavı görür) · elif / 1234 (görmez) · Yönetici: yonetici / 1234'));
     var b = document.createElement('button');
     b.type = 'button';
     b.textContent = 'Demoyu sıfırla';
@@ -2480,7 +3566,8 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
     yonetim: null,
     secim: {},
     bakis: null,     // yönetici bir katılımcının gözünden bakıyorsa: { kisi, ilerleme, seri, liste, bugun, … }
-    gunYapilan: null // bu oturumda bitirilen ama sunucuya henüz yansımayan ayetler (yönetici denemesi ya da kayıt hatası)
+    gunYapilan: null, // bu oturumda bitirilen ama sunucuya henüz yansımayan ayetler (yönetici denemesi ya da kayıt hatası)
+    sinavY: null      // yönetici: sınav listesi ve ayrıntıları (önbellek; '' = liste, sınav anahtarı = ayrıntı)
   };
   if (S.oturum) {
     S.veri = depoOku('aye_veri_' + S.oturum.kullanici);
@@ -2903,7 +3990,7 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
       const yaziyor = document.activeElement && document.activeElement.closest &&
         document.activeElement.closest('input, textarea, .ezb-isaret-alani');
       // Çalışma ya da işaretleme sürerken ekran yeniden çizilmez
-      if ((bekliyordu || ad === 'bolumler' || ad === 'bolum' || (ad === 'bugun' && !r.p[0]) || ad === 'calismalarim') && !yaziyor && !S.bakis) ciz();
+      if ((bekliyordu || ad === 'bolumler' || ad === 'bolum' || (ad === 'bugun' && !r.p[0]) || ad === 'calismalarim' || (ad === 'sinav' && !r.p[0])) && !yaziyor && !S.bakis) ciz();
       return j;
     }).catch(function (e) {
       if (e.kod !== 'oturum') bildir(e.message, 'hata');
@@ -2912,7 +3999,7 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
 
   function oturumuKapat(mesaj) {
     if (S.oturum) depoYaz('aye_veri_' + S.oturum.kullanici, null);
-    S.oturum = null; S.veri = null; S.yonetim = null; S.secim = {}; S.bakis = null; S.gunYapilan = null;
+    S.oturum = null; S.veri = null; S.yonetim = null; S.secim = {}; S.bakis = null; S.gunYapilan = null; S.sinavY = null;
     depoYaz('aye_oturum', null);
     if (mesaj) S.girisMesaji = mesaj;
     if (location.hash && location.hash !== '#/') location.hash = '#/'; // hashchange yeniden çizer
@@ -3019,8 +4106,8 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
     if (!S.oturum) { girisEkrani(); return; }
 
     const ad = r.ad;
-    if (S.bakis && (ad === 'yonetim' || ad === 'kisiler' || ad === 'bakis')) S.bakis = null; // yönetici ekranlarına dönünce bakış biter
-    const aktif = ad === 'bolum' || ad === 'calis' ? 'bolumler' : ad;
+    if (S.bakis && (ad === 'yonetim' || ad === 'kisiler' || ad === 'bakis' || ad === 'sinavlar')) S.bakis = null; // yönetici ekranlarına dönünce bakış biter
+    const aktif = ad === 'bolum' || ad === 'calis' ? 'bolumler' : ad === 'sinav' && yonetici() && !S.bakis ? 'sinavlar' : ad;
     const icerik = iskelet(aktif);
     if (!S.veri) { icerik.appendChild(yukleniyor('İçerik yükleniyor…')); return; }
     if (ad === 'bolum') bolumEkrani(icerik, r.p[0]);
@@ -3030,12 +4117,17 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
     else if (ad === 'yonetim' && yonetici()) yonetimEkrani(icerik, r.p[0], r.p[1]);
     else if (ad === 'kisiler' && yonetici()) kisilerEkrani(icerik);
     else if (ad === 'bakis' && yonetici()) bakisBaslat(icerik, r.p[0]);
+    // Sınav: yalnızca sunucu bu kişiye sınav gönderdiyse (☑ ve Açık); yönetici önizleyebilir
+    else if (ad === 'sinav' && (sinavListesi().length || (yonetici() && r.p[0]))) { if (r.p[0]) sinavEkrani(icerik, r.p[0]); else sinavListeEkrani(icerik); }
+    else if (ad === 'sinavlar' && yonetici()) sinavYonetimEkrani(icerik, r.p);
     else anaSayfa(icerik);
   }
 
   function menuOgeleri() {
-    if (yonetici() && !S.bakis) return [['bolumler', '📖', 'Bölümler'], ['yonetim', '✏️', 'Boşluklar'], ['kisiler', '👥', 'Katılımcılar']];
-    return [['bolumler', '📖', 'Bölümler'], ['bugun', '📅', 'Bugün'], ['calismalarim', '🕒', 'Çalışmalarım']];
+    if (yonetici() && !S.bakis) return [['bolumler', '📖', 'Bölümler'], ['yonetim', '✏️', 'Boşluklar'], ['kisiler', '👥', 'Katılımcılar'], ['sinavlar', '📝', 'Sınavlar']];
+    const m = [['bolumler', '📖', 'Bölümler'], ['bugun', '📅', 'Bugün'], ['calismalarim', '🕒', 'Çalışmalarım']];
+    if (sinavListesi().length) m.push(['sinav', '📝', 'Sınav']); // atanmamış kişide hiç görünmez
+    return m;
   }
 
   function iskelet(aktif) {
@@ -3250,6 +4342,7 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
   function anaSayfa(icerik) {
     ustBaslik(icerik);
     const liste = bolumler();
+    if (katilimciGibi()) sinavKartlari().forEach(function (k) { icerik.appendChild(k); });
     if (liste.length && katilimciGibi()) icerik.appendChild(bugunKarti());
     if (liste.length && yonetici() && !S.bakis) {
       icerik.appendChild(h('a', { class: 'ezb-kart aye-ipucu-karti', href: '#/kisiler' },
@@ -4391,24 +5484,13 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
     const kart = h('div', { class: 'ezb-kart' });
     icerik.appendChild(kart);
 
-    let secili = -1, harfler = [];
-    const isaretAlani = h('div', { class: 'ezb-isaret-alani aye-isaret', dir: 'auto', 'aria-label': 'İşaretleme alanı: kelimeye dokunun ya da basılı tutup harf harf seçin' });
-    const inceAyar = h('div', { class: 'ezb-ince-ayar', role: 'toolbar', 'aria-label': 'Seçili boşluğu harf harf ayarla', style: { display: 'none' } });
-    const liste = h('div', { class: 'ezb-bosluk-listesi', 'aria-live': 'polite' });
     const ozet = h('div', { class: 'ezb-soluk' });
-    const dokunmatik = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     const kaydetDugme = h('button', { class: 'ezb-dugme basari', type: 'button', onclick: function () { kaydet(false); } }, '💾 Kaydet');
     const sonrakiDugme = sonraki ? h('button', { class: 'ezb-dugme ana', type: 'button', onclick: function () { kaydet(true); } }, 'Kaydet ve sonraki ayet →') : null;
 
-    kart.appendChild(h('div', { class: 'ezb-isaret-ust' },
-      h('div', null, h('b', null, '🖍️ Boşluk olacak yerleri işaretleyin'),
-        h('div', { class: 'ezb-soluk ezb-kucuk' }, dokunmatik
-          ? 'Kelimeye dokunun: tamamı işaretlenir. Kelimenin bir kısmı için harfe basılı tutun, parmağınızı kaydırarak harf harf seçin. İşaretliye dokunursanız harf harf daraltıp genişletebilirsiniz.'
-          : 'Kelimeye tıklayın: tamamı işaretlenir. Kelimenin bir kısmı için fareyle harf harf sürükleyerek seçin. İşaretliye tıklarsanız harf harf daraltıp genişletebilirsiniz.')),
-      h('button', { class: 'ezb-dugme kucuk tehlike', type: 'button', onclick: function () { if (!E.konumlar.length) return; E.konumlar = []; secili = -1; degisti = true; isaretCiz(); } }, '🧽 Temizle')));
-    kart.appendChild(isaretAlani);
-    kart.appendChild(inceAyar);
-    kart.appendChild(liste);
+    const ed = isaretEditoru(E, { degisti: function () { degisti = true; }, guncelle: ozetGuncelle });
+    kart.appendChild(isaretBasligi(ed.temizle));
+    ed.alanlar.forEach(function (x) { kart.appendChild(x); });
     kart.appendChild(h('div', { class: 'ezb-ozet-cubugu' },
       onceki ? h('a', { class: 'ezb-dugme', href: '#/' + yol('yonetim', b.anahtar, onceki.no) }, '← ' + ayetAdi(onceki.no)) : h('span'),
       ozet, kaydetDugme, sonrakiDugme));
@@ -4418,6 +5500,32 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
       ozet.textContent = n ? n + ' boşluk seçildi' + (degisti ? ' · kaydedilmedi' : '') : 'Boşluk seçilmedi → site otomatik seçer' + (degisti ? ' · kaydedilmedi' : '');
     }
 
+    function kaydet(sonrakineGec) {
+      const d = sonrakineGec ? sonrakiDugme : kaydetDugme;
+      mesgul(d, true, 'Kaydediliyor…');
+      api('bosluklariKaydet', { bolum: b.anahtar, ayet: a.no, metin: a.metin, konumlar: E.konumlar }).then(function (j) {
+        a.konumlar = j.konumlar;
+        const vb = S.veri && bolumBul(b.anahtar);
+        const va = vb && vb.ayetler.filter(function (x) { return x.no === a.no; })[0];
+        if (va) { va.konumlar = j.konumlar; veriKaydet(); }
+        degisti = false;
+        bildir(j.konumlar.length ? '✅ ' + j.konumlar.length + ' boşluk E-Tabloya yazıldı.' : '✅ Boşluklar kaldırıldı; site otomatik seçecek.', 'basari');
+        if (sonrakineGec) git(yol('yonetim', b.anahtar, sonraki.no));
+        else { mesgul(d, false); ed.ciz(); }
+      }, function (e) { mesgul(d, false); bildir(e.message, 'hata'); });
+    }
+    ed.ciz();
+  }
+
+  /**
+   * Harf harf boşluk işaretleme alanı (Boşluk Seçimi ve sınav soruları). E: { metin, konumlar }.
+   * o.degisti(): her değişiklikte · o.guncelle(): her çizimden sonra.
+   */
+  function isaretEditoru(E, o) {
+    let secili = -1, harfler = [];
+    const isaretAlani = h('div', { class: 'ezb-isaret-alani aye-isaret', dir: 'auto', 'aria-label': 'İşaretleme alanı: kelimeye dokunun ya da basılı tutup harf harf seçin' });
+    const inceAyar = h('div', { class: 'ezb-ince-ayar', role: 'toolbar', 'aria-label': 'Seçili boşluğu harf harf ayarla', style: { display: 'none' } });
+    const liste = h('div', { class: 'ezb-bosluk-listesi', 'aria-live': 'polite' });
     function isaretCiz() {
       isaretAlani.textContent = '';
       harfler = [];
@@ -4435,10 +5543,10 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
       E.konumlar.forEach(function (k, bi) {
         liste.appendChild(h('span', { class: 'ezb-bosluk-cip' + (bi === secili ? ' secili' : '') },
           h('button', { type: 'button', class: 'ezb-cip-yazi', title: 'Harf harf ayarla', onclick: function () { secili = bi; isaretCiz(); } }, h('small', null, (bi + 1) + '.'), ' ' + kisalt(t.slice(k[0], k[1]), 40)),
-          h('button', { type: 'button', 'aria-label': (bi + 1) + '. boşluğu kaldır', onclick: function () { E.konumlar.splice(bi, 1); secili = -1; degisti = true; isaretCiz(); } }, '✕')));
+          h('button', { type: 'button', 'aria-label': (bi + 1) + '. boşluğu kaldır', onclick: function () { E.konumlar.splice(bi, 1); secili = -1; o.degisti(); isaretCiz(); } }, '✕')));
       });
       inceAyarCiz();
-      ozetGuncelle();
+      if (o.guncelle) o.guncelle();
     }
     /** Her harf ayrı <span data-k="sıra">; satır kırılımı yalnızca boşluklarda olur, kelimeler bölünmez. */
     function harfEkle(ebeveyn, t, s, e) {
@@ -4481,7 +5589,7 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
         dugme('son-sol', '◀', 'Sonu bir harf geriye daralt', function () { kaydir(1, -1); }),
         dugme('son-sag', '▶', 'Sonu bir harf ileriye genişlet', function () { kaydir(1, 1); })));
       inceAyar.appendChild(h('span', { class: 'ezb-bosluk-esnek' }));
-      inceAyar.appendChild(dugme('kaldir', '🗑️ Kaldır', 'Bu boşluğu kaldır', function () { E.konumlar.splice(secili, 1); secili = -1; degisti = true; isaretCiz(); }, 'tehlike'));
+      inceAyar.appendChild(dugme('kaldir', '🗑️ Kaldır', 'Bu boşluğu kaldır', function () { E.konumlar.splice(secili, 1); secili = -1; o.degisti(); isaretCiz(); }, 'tehlike'));
       inceAyar.appendChild(dugme('tamam', '✓ Tamam', 'Ayarı bitir', function () { secili = -1; isaretCiz(); }, 'ana'));
       if (odak) { const x = inceAyar.querySelector('[data-ayar="' + odak + '"]'); if (x) x.focus({ preventScroll: true }); }
     }
@@ -4502,7 +5610,7 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
       }
       if (t.slice(s, e).indexOf('|') >= 0) { bildir('Boşluk "|" işareti içeremez.', 'hata'); return; }
       E.konumlar[secili] = [s, e];
-      degisti = true;
+      o.degisti();
       isaretCiz();
     }
     /** kelime: true ise dokunulan yer kelime sınırlarına genişletilir; false ise harfi harfine. */
@@ -4525,7 +5633,7 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
       E.konumlar.sort(function (x, y) { return x[0] - y[0]; });
       secili = -1;
       E.konumlar.forEach(function (k, i) { if (k[0] === s) secili = i; });
-      degisti = true;
+      o.degisti();
       isaretCiz();
       return true;
     }
@@ -4610,21 +5718,21 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
     isaretAlani.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     S.temizle.push(function () { G = null; hareketBitir(); });
 
-    function kaydet(sonrakineGec) {
-      const d = sonrakineGec ? sonrakiDugme : kaydetDugme;
-      mesgul(d, true, 'Kaydediliyor…');
-      api('bosluklariKaydet', { bolum: b.anahtar, ayet: a.no, metin: a.metin, konumlar: E.konumlar }).then(function (j) {
-        a.konumlar = j.konumlar;
-        const vb = S.veri && bolumBul(b.anahtar);
-        const va = vb && vb.ayetler.filter(function (x) { return x.no === a.no; })[0];
-        if (va) { va.konumlar = j.konumlar; veriKaydet(); }
-        degisti = false;
-        bildir(j.konumlar.length ? '✅ ' + j.konumlar.length + ' boşluk E-Tabloya yazıldı.' : '✅ Boşluklar kaldırıldı; site otomatik seçecek.', 'basari');
-        if (sonrakineGec) git(yol('yonetim', b.anahtar, sonraki.no));
-        else { mesgul(d, false); isaretCiz(); }
-      }, function (e) { mesgul(d, false); bildir(e.message, 'hata'); });
-    }
-    isaretCiz();
+    return {
+      alanlar: [isaretAlani, inceAyar, liste],
+      ciz: isaretCiz,
+      temizle: function () { if (!E.konumlar.length) return; E.konumlar = []; secili = -1; o.degisti(); isaretCiz(); }
+    };
+  }
+
+  function isaretBasligi(temizle, yazi) {
+    const dokunmatik = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    return h('div', { class: 'ezb-isaret-ust' },
+      h('div', null, h('b', null, yazi || '🖍️ Boşluk olacak yerleri işaretleyin'),
+        h('div', { class: 'ezb-soluk ezb-kucuk' }, dokunmatik
+          ? 'Kelimeye dokunun: tamamı işaretlenir. Kelimenin bir kısmı için harfe basılı tutun, parmağınızı kaydırarak harf harf seçin. İşaretliye dokunursanız harf harf daraltıp genişletebilirsiniz.'
+          : 'Kelimeye tıklayın: tamamı işaretlenir. Kelimenin bir kısmı için fareyle harf harf sürükleyerek seçin. İşaretliye tıklarsanız harf harf daraltıp genişletebilirsiniz.')),
+      h('button', { class: 'ezb-dugme kucuk tehlike', type: 'button', onclick: temizle }, '🧽 Temizle'));
   }
 
   // ------------------------------------------------------------------ yönetici: katılımcılar
@@ -4655,6 +5763,858 @@ window.EZBER_AYARLAR = { SITE_ADI: '', SLOGAN: 'Bölüm bölüm, ayet ayet kalı
       api('calismalarim').then(function (j) { gecmisCiz(liste, j.liste.slice(0, 100), true); },
         function (e) { liste.textContent = e.message; });
     });
+  }
+
+  // ------------------------------------------------------------------ sınav (katılımcı)
+  // Sınav menüsü yalnızca sunucu bu kişiye "sinavlar" gönderdiyse görünür (☑ işaretli ve sınav Açık).
+  const SINAV_SABIT = ['İsim', 'Soyad', 'Bölge', 'Takım'];
+  const FORM_TURU = { '-1': 'Bağlantıdan', 0: 'Kısa yanıt', 1: 'Paragraf', 2: 'Çoktan seçmeli', 3: 'Açılır liste', 4: 'Onay kutuları', 5: 'Doğrusal ölçek', 7: 'Tablo', 9: 'Tarih', 10: 'Saat', 13: 'Dosya' };
+
+  function sinavListesi() { return kaynak().sinavlar || []; }
+  function sinavDurumYaz(ad, durum, tarih) {
+    const x = sinavListesi().filter(function (s) { return sade(s.ad) === sade(ad); })[0];
+    if (!x) return;
+    x.durum = durum; x.tarih = tarih || x.tarih; x.yeniden = false;
+    if (!S.bakis) veriKaydet();
+  }
+  function sinavDurumYazisi(d) {
+    return d === 'gonderildi' ? '✅ Tamamlandı. Cevaplarınız forma gönderildi.' : '✅ Yöneticiye gönderildi, onay bekliyor.';
+  }
+
+  /** Ana sayfadaki "Sınavınız var" kartları. */
+  function sinavKartlari() {
+    return sinavListesi().filter(function (s) { return s.durum === 'yeni'; }).map(function (s) {
+      return h('a', { class: 'ezb-kart aye-devam aye-sinav-karti yeni', href: '#/' + yol('sinav', s.ad) },
+        h('span', { class: 'aye-devam-ikon', 'aria-hidden': 'true' }, '📝'),
+        h('span', { class: 'aye-devam-yazi' }, h('small', null, s.yeniden ? 'Sınav yeniden açıldı' : 'Sınavınız var'),
+          h('b', { dir: 'auto' }, s.ad), h('span', null, s.soruSayisi + ' soru · Başlamak için dokunun')),
+        h('span', { class: 'aye-ok', 'aria-hidden': 'true' }, '›'));
+    });
+  }
+
+  function sinavListeEkrani(icerik) {
+    const liste = sinavListesi();
+    icerik.appendChild(h('div', { class: 'aye-bolum-ust' },
+      h('h1', { class: 'ezb-baslik' }, '📝 Sınav'),
+      h('p', { class: 'ezb-alt-baslik' }, 'Yöneticinizin size açtığı sınavlar. Her sınav bir kez gönderilir; göndermeden önce cevaplarınızı istediğiniz kadar düzeltebilirsiniz.')));
+    if (!liste.length) { icerik.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('p', null, 'Şu an açık bir sınavınız yok.'))); return; }
+    icerik.appendChild(h('div', { class: 'aye-sinav-liste' }, liste.map(function (s) {
+      const yeni = s.durum === 'yeni';
+      return h(yeni ? 'a' : 'div', { class: 'ezb-kart aye-devam aye-sinav-karti ' + s.durum, href: yeni ? '#/' + yol('sinav', s.ad) : null, 'data-sinav': s.ad },
+        h('span', { class: 'aye-devam-ikon', 'aria-hidden': 'true' }, yeni ? '📝' : s.durum === 'gonderildi' ? '🏁' : '⏳'),
+        h('span', { class: 'aye-devam-yazi' },
+          h('small', null, s.soruSayisi + ' soru'),
+          h('b', { dir: 'auto' }, s.ad),
+          s.aciklama ? satirliEkle(h('span', { dir: 'auto' }), s.aciklama) : null,
+          h('span', { class: 'aye-sinav-durum-yazi' }, yeni ? (s.yeniden ? '↩️ Yöneticiniz sınavı yeniden açtı. ' : '') + 'Başla →' : sinavDurumYazisi(s.durum))),
+        yeni ? h('span', { class: 'aye-ok', 'aria-hidden': 'true' }, '›') : null);
+    })));
+  }
+
+  function sinavGonderildiKarti(icerik, ad, durum, tarih) {
+    icerik.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum aye-sinav-sonuc ' + durum },
+      h('div', { class: 'ezb-buyuk-ikon', 'aria-hidden': 'true' }, durum === 'gonderildi' ? '🏁' : '✅'),
+      h('h2', { dir: 'auto' }, ad),
+      h('p', { class: 'aye-sinav-durum-yazi' }, sinavDurumYazisi(durum)),
+      tarih ? h('p', { class: 'ezb-soluk ezb-kucuk' }, 'Gönderilme: ' + tarih) : null,
+      h('a', { class: 'ezb-dugme', href: '#/' }, '← Ana sayfa')));
+  }
+
+  function sinavEkrani(icerik, ad) {
+    const onizleme = yonetici();
+    icerik.appendChild(h('a', { class: 'ezb-geri', href: onizleme && !S.bakis ? '#/' + yol('sinavlar', ad, 'sorular') : '#/sinav' }, onizleme && !S.bakis ? '← Sınav ayarları' : '← Sınav'));
+    const y = yukleniyor('Sınav hazırlanıyor…');
+    icerik.appendChild(y);
+    api('sinavGetir', { sinav: ad }).then(function (j) {
+      y.remove();
+      if (j.durum !== 'yeni') { sinavDurumYaz(ad, j.durum, j.tarih); sinavGonderildiKarti(icerik, j.sinav.ad, j.durum, j.tarih); return; }
+      sinavCoz(icerik, j.sinav, onizleme);
+    }, function (e) {
+      y.remove();
+      bulunamadi(icerik, e.message);
+    });
+  }
+
+  function sinavCoz(icerik, sinav, onizleme) {
+    const sorular = sinav.sorular;
+    const anahtar = 'aye_sinav_' + S.oturum.kullanici + '_' + sade(sinav.ad);
+    const imza = sorular.map(function (q) { return q.tur + (q.bosluk || 0); }).join(',');
+    let taslak = onizleme ? null : depoOku(anahtar);
+    if (!taslak || taslak.imza !== imza) taslak = { imza: imza, c: {} };
+    const C = taslak.c;
+    sorular.forEach(function (q) {
+      const c = C[q.sira];
+      if (q.tur === 'bosluk') {
+        const b = c && Array.isArray(c.b) ? c.b : [];
+        C[q.sira] = { b: Array.from({ length: q.bosluk }, function (x, i) { return String(b[i] || ''); }) };
+      } else C[q.sira] = { y: c && typeof c.y === 'string' ? c.y : '' };
+    });
+    function sakla() { if (!onizleme) depoYaz(anahtar, taslak); sayacGuncelle(); }
+    function cevaplandi(q) {
+      const c = C[q.sira];
+      return q.tur === 'bosluk' ? c.b.every(function (x) { return x.trim(); }) : !!c.y.trim();
+    }
+
+    icerik.appendChild(h('div', { class: 'aye-bolum-ust' },
+      h('h1', { class: 'ezb-baslik', dir: 'auto' }, '📝 ' + sinav.ad),
+      sinav.aciklama ? satirliEkle(h('p', { class: 'ezb-alt-baslik', dir: 'auto' }), sinav.aciklama) : null,
+      h('p', { class: 'ezb-soluk ezb-kucuk' }, sorular.length + ' soru · Doğru/yanlış sınav bitince yöneticiniz tarafından değerlendirilir. ' +
+        (onizleme ? '' : 'Yazdıklarınız bu cihazda saklanır; sayfayı kapatsanız da kaybolmaz.'))));
+    if (onizleme) {
+      icerik.appendChild(h('div', { class: 'ezb-kart aye-uyarilar' }, h('b', null, '👁️ Önizleme'),
+        h('div', { class: 'ezb-kucuk' }, 'Katılımcının göreceği sınav budur. Buradan gönderilmez; cevaplarınız saklanmaz.')));
+    }
+    if (!sorular.length) { icerik.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('p', null, 'Bu sınavda henüz soru yok.'))); return; }
+
+    sorular.forEach(function (q) {
+      const govde = h('div', { class: 'aye-sinav-govde' });
+      const yonerge = q.soru || (q.tur === 'bosluk' ? (q.cevaplama === 'secerek' ? 'Boşluklara uygun kelimeleri aşağıdan seçin.' : 'Boşlukları yazarak doldurun.') : '');
+      icerik.appendChild(h('section', { class: 'ezb-kart aye-sinav-soru', 'data-sira': q.sira, 'aria-label': q.sira + '. soru' },
+        h('div', { class: 'aye-sinav-soru-ust' },
+          h('span', { class: 'aye-sinav-no', 'aria-hidden': 'true' }, q.sira),
+          h('div', { class: 'aye-sinav-soru-baslik' },
+            q.baslik ? h('b', { dir: 'auto' }, q.baslik) : null,
+            yonerge ? satirliEkle(h('div', { class: q.tur === 'soru' ? 'aye-sinav-soru-metni' : 'aye-yonerge', dir: 'auto' }), yonerge) : null)),
+        govde));
+      if (q.tur === 'soru') soruCiz(q, govde);
+      else if (q.cevaplama === 'secerek') secerekCiz(q, govde);
+      else yazarakCiz(q, govde);
+    });
+
+    const sayac = h('span', { class: 'aye-sinav-sayac' });
+    const gonderDugme = h('button', { class: 'ezb-dugme ana', type: 'button', disabled: onizleme ? true : null, onclick: gonder }, onizleme ? '👁️ Önizleme · gönderilmez' : '📨 Yöneticiye gönder');
+    icerik.appendChild(h('div', { class: 'ezb-kart aye-sinav-alt' }, sayac, gonderDugme));
+    sayacGuncelle();
+    function sayacGuncelle() {
+      const n = sorular.filter(cevaplandi).length;
+      sayac.textContent = n + ' / ' + sorular.length + ' soru cevaplandı';
+    }
+
+    function soruCiz(q, govde) {
+      const c = C[q.sira];
+      const t = h('textarea', {
+        class: 'ezb-metin-kutu aye-yazi-kutu aye-sinav-yazi', dir: 'auto', rows: '3', placeholder: 'Cevabınızı yazın…', maxlength: '3000',
+        autocomplete: 'off', spellcheck: 'false', 'aria-label': q.sira + '. sorunun cevabı', value: c.y,
+        oninput: function () { c.y = this.value; boyutla(this); sakla(); }
+      });
+      govde.appendChild(t);
+      setTimeout(function () { boyutla(t); }, 0);
+    }
+    function boyutla(t) { t.style.height = 'auto'; t.style.height = Math.min(600, t.scrollHeight + 2) + 'px'; }
+
+    function yazarakCiz(q, govde) {
+      const c = C[q.sira];
+      let bi = 0;
+      const metin = h('div', { class: 'aye-metin aye-sinav-metin', dir: 'auto' });
+      q.parcalar.forEach(function (p) {
+        if (p !== null) { satirliEkle(metin, p); return; }
+        const i = bi++;
+        const girdi = h('input', {
+          class: 'aye-sinav-girdi', type: 'text', value: c.b[i], 'aria-label': (i + 1) + '. boşluk', autocomplete: 'off', autocapitalize: 'off',
+          spellcheck: 'false', maxlength: '300', size: String(Math.max(5, c.b[i].length + 1)),
+          oninput: function () { c.b[i] = this.value; this.size = Math.max(5, this.value.length + 1); sakla(); },
+          onkeydown: function (e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            const hepsi = Array.prototype.slice.call(document.querySelectorAll('.aye-sinav-girdi, .aye-sinav-yazi'));
+            const sonraki = hepsi[hepsi.indexOf(this) + 1];
+            if (sonraki) sonraki.focus();
+          }
+        });
+        metin.appendChild(h('span', { class: 'aye-sinav-bosluk-sarmal' }, h('sup', { class: 'aye-sinav-bosluk-no', 'aria-hidden': 'true' }, i + 1), girdi));
+      });
+      govde.appendChild(metin);
+    }
+
+    function secerekCiz(q, govde) {
+      const c = C[q.sira];
+      let etkin = c.b.indexOf('');
+      function ciz_() {
+        govde.textContent = '';
+        // kullanılan kelimeler havuzdan düşer (aynı kelime iki kez varsa ikisi de ayrı sayılır)
+        const kullanildi = q.havuz.map(function () { return false; });
+        c.b.forEach(function (x) {
+          if (!x) return;
+          for (let k = 0; k < q.havuz.length; k++) if (!kullanildi[k] && q.havuz[k] === x) { kullanildi[k] = true; break; }
+        });
+        let bi = 0;
+        const metin = h('div', { class: 'aye-metin aye-sinav-metin', dir: 'auto' });
+        q.parcalar.forEach(function (p) {
+          if (p !== null) { satirliEkle(metin, p); return; }
+          const i = bi++;
+          metin.appendChild(h('span', { class: 'aye-sinav-bosluk-sarmal' },
+            h('sup', { class: 'aye-sinav-bosluk-no', 'aria-hidden': 'true' }, i + 1),
+            h('button', {
+              type: 'button', class: 'aye-bosluk' + (c.b[i] ? ' secildi' : '') + (i === etkin ? ' etkin' : ''), 'data-i': i,
+              'aria-label': (i + 1) + '. boşluk' + (c.b[i] ? ': ' + c.b[i] + ' (boşaltmak için dokunun)' : ''),
+              onclick: function () { if (c.b[i]) { c.b[i] = ''; sakla(); } etkin = i; ciz_(); }
+            }, c.b[i] || '\u00a0')));
+        });
+        govde.appendChild(metin);
+        govde.appendChild(h('div', { class: 'aye-havuz-ic aye-sinav-havuz', role: 'group', 'aria-label': q.sira + '. soru için kelimeler' },
+          q.havuz.map(function (w, k) {
+            return kullanildi[k] ? null : h('button', {
+              type: 'button', class: 'aye-kelime', dir: 'auto', onclick: function () {
+                if (etkin < 0) etkin = c.b.indexOf('');
+                if (etkin < 0) { bildir('Bütün boşluklar dolu. Değiştirmek istediğiniz boşluğa dokunun.'); return; }
+                c.b[etkin] = w;
+                const sonraki = c.b.indexOf('', etkin + 1);
+                etkin = sonraki >= 0 ? sonraki : c.b.indexOf('');
+                sakla();
+                ciz_();
+              }
+            }, w);
+          })));
+      }
+      ciz_();
+    }
+
+    function gonder() {
+      if (onizleme) return;
+      const bos = sorular.filter(function (q) { return !cevaplandi(q); }).length;
+      onayla('Sınav gönderilsin mi?', h('div', null,
+        bos ? h('p', { class: 'ezb-uyari-yazi' }, '⚠️ ' + bos + ' soruda boş cevap var.') : null,
+        h('p', null, 'Gönderdikten sonra cevaplarınızı değiştiremezsiniz. Cevaplarınız yöneticinize gider.')), '📨 Gönder').then(function (ok) {
+        if (!ok) return;
+        mesgul(gonderDugme, true, 'Gönderiliyor…');
+        api('sinavGonder', {
+          sinav: sinav.ad, soruSayisi: sorular.length,
+          cevaplar: sorular.map(function (q) { return q.tur === 'bosluk' ? { sira: q.sira, bosluklar: C[q.sira].b } : { sira: q.sira, yazi: C[q.sira].y }; })
+        }).then(function (j) {
+          depoYaz(anahtar, null);
+          sinavDurumYaz(sinav.ad, j.durum, j.tarih);
+          icerik.textContent = '';
+          window.scrollTo(0, 0);
+          sinavGonderildiKarti(icerik, sinav.ad, j.durum, j.tarih);
+          bildir('📨 Sınavınız gönderildi.', 'basari');
+        }, function (e) {
+          mesgul(gonderDugme, false);
+          bildir(e.message, 'hata');
+          if (e.kod === 'gonderildi' || e.kod === 'yok') veriYenile();
+        });
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------ sınav (yönetici)
+  function sinavYukle(icerik, ad, sonra) {
+    const k = ad === undefined ? '' : sade(ad);
+    if (S.sinavY && S.sinavY[k]) { sonra(S.sinavY[k]); return; }
+    const y = yukleniyor('E-Tablo okunuyor…');
+    icerik.appendChild(y);
+    api('sinavYonetim', ad === undefined ? {} : { sinav: ad }).then(function (j) {
+      S.sinavY = S.sinavY || {};
+      S.sinavY[k] = j;
+      y.remove();
+      sonra(j);
+    }, function (e) {
+      y.remove();
+      icerik.appendChild(h('p', { class: 'ezb-uyari-yazi' }, e.message));
+      icerik.appendChild(h('a', { class: 'ezb-dugme', href: '#/sinavlar' }, '← Sınavlar'));
+    });
+  }
+  function sinavYenile() { S.sinavY = null; }
+
+  function sinavYonetimEkrani(icerik, p) {
+    if (!p[0]) { sinavYukle(icerik, undefined, function (j) { sinavlarListesi(icerik, j); }); return; }
+    sinavYukle(icerik, p[0], function (D) {
+      if (p[1] === 'soru') sinavSoruEditoru(icerik, D, p[2] || 'yeni-bosluk');
+      else sinavDetay(icerik, D, p[1]);
+    });
+  }
+
+  function durumCipi(acik) {
+    return h('span', { class: 'aye-sinav-cip ' + (acik ? 'acik' : 'kapali') }, acik ? '🔓 Açık' : '🔒 Kapalı');
+  }
+
+  function sinavlarListesi(icerik, j) {
+    icerik.appendChild(h('div', { class: 'aye-bolum-ust aye-yonetim-ust' },
+      h('div', null,
+        h('h1', { class: 'ezb-baslik' }, '📝 Sınavlar'),
+        h('p', { class: 'ezb-alt-baslik' }, 'Sınavı yalnızca sınav "Açık" iken "Kişiler"de ☑ işaretlediğiniz kişiler görür; başkasına sınavla ilgili hiçbir bilgi gitmez. ' +
+          'Cevaplar önce size gelir; onaylayınca Google Form doldurulmuş açılır, Gönder\'e siz basarsınız.')),
+      h('button', { class: 'ezb-dugme', type: 'button', onclick: function () { sinavYenile(); ciz(); } }, '🔄 E-Tablodan yenile')));
+    if (j.sinavlar.length) {
+      icerik.appendChild(h('div', { class: 'aye-sinav-liste' }, j.sinavlar.map(function (s) {
+        return h('a', { class: 'ezb-kart aye-devam aye-sinav-yonetim-karti', href: '#/' + yol('sinavlar', s.ad), 'data-sinav': s.ad },
+          h('span', { class: 'aye-devam-ikon', 'aria-hidden': 'true' }, '📝'),
+          h('span', { class: 'aye-devam-yazi' },
+            h('b', { dir: 'auto' }, s.ad),
+            h('span', null, s.soruSayisi + ' soru · ☑ ' + s.kisiSayisi + ' kişi' + (s.form ? '' : ' · ⚠️ form okunmadı')),
+            h('span', { class: 'aye-rozetler' }, durumCipi(s.acik),
+              s.bekleyen ? h('span', { class: 'aye-sinav-cip bekliyor' }, '⏳ ' + s.bekleyen + ' onay bekliyor') : null)),
+          h('span', { class: 'aye-ok', 'aria-hidden': 'true' }, '›'));
+      })));
+    } else {
+      icerik.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('div', { class: 'ezb-buyuk-ikon', 'aria-hidden': 'true' }, '📝'), h('p', null, 'Henüz sınav yok. Aşağıdan ilk sınavı oluşturun.')));
+    }
+    // yeni sınav
+    const ad = h('input', { class: 'ezb-girdi', id: 'aye-yeni-sinav-ad', maxlength: '80', placeholder: 'Ör. Fatiha sınavı' });
+    const bag = h('input', { class: 'ezb-girdi', id: 'aye-yeni-sinav-form', type: 'url', placeholder: 'https://docs.google.com/forms/d/e/…/viewform', spellcheck: 'false' });
+    const ac = h('textarea', { class: 'ezb-metin-kutu', id: 'aye-yeni-sinav-aciklama', rows: '2', maxlength: '2000', placeholder: 'Katılımcı sınavın üstünde görür (isteğe bağlı)' });
+    const d = h('button', { class: 'ezb-dugme ana', type: 'submit' }, '➕ Sınavı oluştur');
+    icerik.appendChild(h('h2', { class: 'ezb-h2 aye-ara-baslik' }, '➕ Yeni sınav'));
+    icerik.appendChild(h('form', {
+      class: 'ezb-kart aye-sinav-form', onsubmit: function (e) {
+        e.preventDefault();
+        if (!ad.value.trim()) { ad.focus(); bildir('Sınav adını yazın.', 'hata'); return; }
+        mesgul(d, true, bag.value.trim() ? 'Form okunuyor…' : 'Kaydediliyor…');
+        api('sinavKaydet', { ad: ad.value, baglanti: bag.value, aciklama: ac.value, acik: false }).then(function (r) {
+          sinavYenile();
+          bildir('✅ Sınav oluşturuldu. Şimdilik kapalı: soruları ve kişileri ekleyip açın.', 'basari');
+          if (r.formHata) bildir(r.formHata, 'hata');
+          git(yol('sinavlar', r.ad, 'ayarlar'));
+        }, function (e) { mesgul(d, false); bildir(e.message, 'hata'); });
+      }
+    },
+      h('div', { class: 'ezb-alan' }, h('label', { for: 'aye-yeni-sinav-ad' }, 'Sınav adı'), ad),
+      h('div', { class: 'ezb-alan' }, h('label', { for: 'aye-yeni-sinav-form' }, 'Google Form bağlantısı'), bag,
+        h('small', { class: 'ezb-ipucu-yazi' }, 'Formda "Gönder" ▸ 🔗 ile aldığınız bağlantı (…/viewform ya da forms.gle/…). Sonra da yazabilirsiniz.')),
+      h('div', { class: 'ezb-alan' }, h('label', { for: 'aye-yeni-sinav-aciklama' }, 'Açıklama'), ac),
+      h('div', { class: 'ezb-satir' }, d)));
+  }
+
+  function sinavDetay(icerik, D, sekme) {
+    const s = D.sinav;
+    const bekleyen = D.cevaplar.filter(function (c) { return c.durum === 'bekliyor' && c.enSon; }).length;
+    if (!sekme) sekme = bekleyen ? 'cevaplar' : 'sorular';
+    const atanan = D.kisiler.filter(function (k) { return k.atanmis; }).length;
+    icerik.appendChild(h('a', { class: 'ezb-geri', href: '#/sinavlar' }, '← Sınavlar'));
+    const acKapa = h('button', {
+      class: 'ezb-dugme' + (s.acik ? '' : ' ana'), type: 'button', onclick: function () {
+        if (!s.acik && !D.sorular.length) { bildir('Önce soru ekleyin.', 'hata'); return; }
+        mesgul(acKapa, true, 'Kaydediliyor…');
+        api('sinavKaydet', { eskiAd: s.ad, ad: s.ad, baglanti: s.baglanti, aciklama: s.aciklama, acik: !s.acik }).then(function () {
+          sinavYenile();
+          bildir(s.acik ? '🔒 Sınav kapatıldı: kimse göremez.' : '🔓 Sınav açıldı: ☑ işaretli ' + atanan + ' kişi görebilir.', 'basari');
+          ciz();
+        }, function (e) { mesgul(acKapa, false); bildir(e.message, 'hata'); });
+      }
+    }, s.acik ? '🔒 Kapat' : '🔓 Aç');
+    icerik.appendChild(h('div', { class: 'aye-bolum-ust aye-yonetim-ust' },
+      h('div', null,
+        h('h1', { class: 'ezb-baslik', dir: 'auto' }, '📝 ' + s.ad),
+        h('p', { class: 'ezb-alt-baslik' }, durumCipi(s.acik), ' ',
+          s.acik ? (atanan ? '☑ işaretli ' + atanan + ' kişi bu sınavı görüyor.' : 'Açık ama henüz kimse ☑ işaretli değil: kimse görmüyor.') : 'Kapalı: hiçbir katılımcı görmez.')),
+      h('div', { class: 'ezb-satir' },
+        h('a', { class: 'ezb-dugme', href: '#/' + yol('sinav', s.ad), title: 'Katılımcının göreceği sınavı açar' }, '👁️ Önizle'),
+        acKapa,
+        h('button', { class: 'ezb-dugme', type: 'button', title: 'E-Tablodan yeniden oku', onclick: function () { sinavYenile(); ciz(); } }, '🔄'))));
+    const sekmeler = [['sorular', '❓ Sorular (' + D.sorular.length + ')'], ['kisiler', '👥 Kişiler (' + atanan + ')'],
+      ['cevaplar', '📨 Cevaplar' + (bekleyen ? ' (⏳ ' + bekleyen + ')' : '')], ['ayarlar', '⚙️ Form ve ayarlar']];
+    icerik.appendChild(h('nav', { class: 'ezb-sekmeler kucuk aye-sinav-sekmeler', 'aria-label': 'Sınav bölümleri' }, sekmeler.map(function (x) {
+      return h('a', { href: '#/' + yol('sinavlar', s.ad, x[0]), class: x[0] === sekme ? 'secili' : '', 'aria-current': x[0] === sekme ? 'page' : null }, x[1]);
+    })));
+    const govde = h('div', { class: 'aye-sinav-sekme' });
+    icerik.appendChild(govde);
+    if (sekme === 'ayarlar') sinavAyarlari(govde, D);
+    else if (sekme === 'kisiler') sinavKisileri(govde, D);
+    else if (sekme === 'cevaplar') sinavCevaplari(govde, D);
+    else sinavSorulari(govde, D);
+  }
+
+  /** Formdaki sorular ↔ sitedeki karşılıkları. Döner: { el, uyumlu } */
+  function eslesmeTablosu(D) {
+    const f = D.sinav.form;
+    if (!f) {
+      return { uyumlu: false, el: h('div', { class: 'ezb-kart aye-uyarilar' }, h('b', null, '⚠️ Form henüz okunmadı'),
+        h('div', { class: 'ezb-kucuk' }, D.sinav.baglanti ? 'Aşağıdaki "🔄 Formu oku" düğmesine basın.' : 'Önce form bağlantısını yazıp kaydedin.')) };
+    }
+    const gereken = SINAV_SABIT.length + D.sorular.length;
+    const n = Math.max(f.alanlar.length, gereken);
+    const uyarilar = [];
+    const satirlar_ = [];
+    for (let i = 0; i < n; i++) {
+      const a = f.alanlar[i];
+      const q = i >= SINAV_SABIT.length ? D.sorular[i - SINAV_SABIT.length] : null;
+      const site = i < SINAV_SABIT.length ? SINAV_SABIT[i] + ' (Sınav Kişileri)' : q ? q.sira + '. soru' + (q.baslik ? ' · ' + q.baslik : ' · ' + kisalt(q.soru || q.metin || '', 40)) : null;
+      let hata = !a || !site;
+      if (a && q && [2, 3, 4, 5, 7, 9, 10, 13].indexOf(a.t) >= 0) {
+        hata = true;
+        uyarilar.push('Formun ' + (i + 1) + '. sorusu "' + (FORM_TURU[a.t] || a.t) + '": cevap metin olarak yazılır. Bu soruyu formda "Kısa yanıt" ya da "Paragraf" yapın.');
+      }
+      satirlar_.push(h('tr', { class: hata ? 'hata' : '' },
+        h('td', null, a ? (i + 1) + '.' : '—'),
+        h('td', { class: 'kaydir', dir: 'auto' }, a ? a.b : h('i', { class: 'ezb-soluk' }, 'formda yok')),
+        h('td', null, a ? FORM_TURU[a.t] || String(a.t) : ''),
+        h('td', { 'aria-hidden': 'true' }, hata ? '⚠️' : '↔'),
+        h('td', { class: 'kaydir', dir: 'auto' }, site || h('i', { class: 'ezb-soluk' }, 'sitede karşılığı yok'))));
+    }
+    const uyumlu = f.alanlar.length === gereken && !uyarilar.length;
+    return {
+      uyumlu: uyumlu,
+      el: h('div', null,
+        h('p', { class: uyumlu ? 'aye-sinav-uyum iyi' : 'aye-sinav-uyum kotu' }, uyumlu
+          ? '✅ Form ve sınav uyumlu: formun ilk 4 sorusu kişi bilgisi, sonraki ' + D.sorular.length + ' soru sınav soruları.'
+          : '⚠️ ' + (f.alanlar.length !== gereken ? 'Formda ' + f.alanlar.length + ' soru var; ' + SINAV_SABIT.length + ' sabit + ' + D.sorular.length + ' sınav sorusu = ' + gereken + ' olmalı. ' : '') +
+            'Uyum sağlanana kadar "Formu doldurulmuş aç" çalışmaz.'),
+        uyarilar.length ? h('ul', { class: 'aye-sinav-uyari-listesi' }, uyarilar.map(function (u) { return h('li', null, u); })) : null,
+        h('div', { class: 'ezb-tablo-sarmal' }, h('table', { class: 'ezb-tablo aye-eslesme' },
+          h('thead', null, h('tr', null, ['Form', 'Formdaki soru', 'Tür', '', 'Sitedeki karşılığı'].map(function (x) { return h('th', null, x); }))),
+          h('tbody', null, satirlar_))),
+        h('p', { class: 'ezb-soluk ezb-kucuk' }, (f.baslik ? 'Form: ' + f.baslik + ' · ' : '') + 'okundu: ' + f.okundu +
+          (f.kaynak === 'baglanti' ? ' · soru adları okunamadı, sıra önceden doldurulmuş bağlantıdan alındı' : '')))
+    };
+  }
+
+  function sinavAyarlari(govde, D) {
+    const s = D.sinav;
+    const ad = h('input', { class: 'ezb-girdi', id: 'aye-sinav-ad', maxlength: '80', value: s.ad });
+    const bag = h('input', { class: 'ezb-girdi', id: 'aye-sinav-form', type: 'url', value: s.baglanti, spellcheck: 'false', placeholder: 'https://docs.google.com/forms/d/e/…/viewform' });
+    const ac = h('textarea', { class: 'ezb-metin-kutu', id: 'aye-sinav-aciklama', rows: '3', maxlength: '2000', value: s.aciklama });
+    const acik = h('input', { type: 'checkbox', id: 'aye-sinav-acik' });
+    acik.checked = !!s.acik;
+    const kaydet = h('button', { class: 'ezb-dugme basari', type: 'submit' }, '💾 Kaydet');
+    govde.appendChild(h('form', {
+      class: 'ezb-kart aye-sinav-form', onsubmit: function (e) {
+        e.preventDefault();
+        mesgul(kaydet, true, bag.value.trim() !== s.baglanti ? 'Form okunuyor…' : 'Kaydediliyor…');
+        api('sinavKaydet', { eskiAd: s.ad, ad: ad.value, baglanti: bag.value, aciklama: ac.value, acik: acik.checked }).then(function (r) {
+          sinavYenile();
+          bildir('✅ Kaydedildi.', 'basari');
+          if (r.formHata) bildir(r.formHata, 'hata');
+          if (sade(r.ad) !== sade(s.ad) || r.ad !== s.ad) git(yol('sinavlar', r.ad, 'ayarlar')); else ciz();
+        }, function (e) { mesgul(kaydet, false); bildir(e.message, 'hata'); });
+      }
+    },
+      h('div', { class: 'ezb-alan' }, h('label', { for: 'aye-sinav-ad' }, 'Sınav adı'), ad,
+        h('small', { class: 'ezb-ipucu-yazi' }, 'Ad değişirse E-Tablodaki sütun ve satırlar da değişir.')),
+      h('div', { class: 'ezb-alan' }, h('label', { for: 'aye-sinav-form' }, 'Google Form bağlantısı'), bag,
+        h('small', { class: 'ezb-ipucu-yazi' }, 'Formda "Gönder" ▸ 🔗 bağlantısı. Form giriş istiyorsa: formda ⋮ ▸ "Önceden doldurulmuş bağlantı al", her soruya bir şey yazın, aldığınız bağlantıyı buraya yapıştırın.')),
+      h('div', { class: 'ezb-alan' }, h('label', { for: 'aye-sinav-aciklama' }, 'Açıklama (katılımcı görür)'), ac),
+      h('label', { class: 'aye-sinav-onay', for: 'aye-sinav-acik' }, acik, h('span', null, h('b', null, 'Açık'), ' — ☑ işaretli kişiler sınavı görür. Kapalıyken kimse göremez.')),
+      h('div', { class: 'ezb-satir' }, kaydet)));
+
+    const oku = h('button', {
+      class: 'ezb-dugme', type: 'button', disabled: s.baglanti ? null : true, onclick: function () {
+        mesgul(oku, true, 'Form okunuyor…');
+        api('sinavFormOku', { sinav: s.ad }).then(function (r) {
+          s.form = r.form;
+          bildir('✅ Form okundu: ' + r.form.alanlar.length + ' soru.', 'basari');
+          sinavYenile();
+          ciz();
+        }, function (e) { mesgul(oku, false); bildir(e.message, 'hata'); });
+      }
+    }, '🔄 Formu oku');
+    const t = eslesmeTablosu(D);
+    govde.appendChild(h('div', { class: 'ezb-kart' },
+      h('div', { class: 'aye-havuz-ust' }, h('b', null, '🔗 Form ↔ sınav eşleşmesi'), oku),
+      h('p', { class: 'ezb-soluk ezb-kucuk' }, 'Formun ilk 4 sorusu her zaman İsim, Soyad, Bölge, Takım olmalı (Sınav Kişileri\'nden yazılır). 5. sorusu sınavın 1. sorusudur, sonrakiler sırayla. Formda soru ekleyip sıralarsanız "Formu oku"ya yeniden basın.'),
+      t.el));
+  }
+
+  function sinavSorulari(govde, D) {
+    const s = D.sinav;
+    govde.appendChild(h('div', { class: 'ezb-satir aye-sinav-ekle' },
+      h('a', { class: 'ezb-dugme ana', href: '#/' + yol('sinavlar', s.ad, 'soru', 'yeni-bosluk') }, '➕ 🧩 Boşluk sorusu'),
+      h('a', { class: 'ezb-dugme', href: '#/' + yol('sinavlar', s.ad, 'soru', 'yeni-soru') }, '➕ ✍️ Yazılı soru'),
+      h('span', { class: 'ezb-soluk ezb-kucuk' }, 'Sıra formdaki sırayla aynı olmalı: 1. soru = formun 5. sorusu.')));
+    if (!D.sorular.length) {
+      govde.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('p', null, 'Henüz soru yok. Boşluk sorusunda ayeti seçip boşlukları harf harf işaretlersiniz; yazılı soruda cevabı katılımcı yazar (ör. "Ayeti ezberden yazın").')));
+      return;
+    }
+    function islem(q, ad, veri, d) {
+      mesgul(d, true, '');
+      api(ad, Object.assign({ sinav: s.ad, satir: q.satir }, veri)).then(function () { sinavYenile(); ciz(); },
+        function (e) { mesgul(d, false); bildir(e.message, 'hata'); });
+    }
+    D.sorular.forEach(function (q, i) {
+      const onizleme = h('div', { class: 'aye-metin aye-sinav-onizleme', dir: 'auto' });
+      if (q.tur === 'bosluk') {
+        let bas = 0;
+        q.konumlar.forEach(function (k, bi) {
+          if (k[0] > bas) satirliEkle(onizleme, q.metin.slice(bas, k[0]));
+          onizleme.appendChild(h('mark', { class: 'aye-sinav-isaret' }, h('sup', null, bi + 1), satirsiz(q.metin.slice(k[0], k[1]))));
+          bas = k[1];
+        });
+        if (bas < q.metin.length) satirliEkle(onizleme, q.metin.slice(bas));
+      } else {
+        satirliEkle(onizleme, q.soru);
+      }
+      const yukari = h('button', { class: 'ezb-dugme kucuk', type: 'button', disabled: i === 0 ? true : null, 'aria-label': 'Yukarı taşı', title: 'Yukarı taşı', onclick: function () { islem(q, 'sinavSoruTasi', { yon: -1 }, this); } }, '↑');
+      const asagi = h('button', { class: 'ezb-dugme kucuk', type: 'button', disabled: i === D.sorular.length - 1 ? true : null, 'aria-label': 'Aşağı taşı', title: 'Aşağı taşı', onclick: function () { islem(q, 'sinavSoruTasi', { yon: 1 }, this); } }, '↓');
+      const sil = h('button', {
+        class: 'ezb-dugme kucuk tehlike', type: 'button', 'aria-label': q.sira + '. soruyu sil', onclick: function () {
+          const d = this;
+          onayla(q.sira + '. soru silinsin mi?', 'E-Tablodaki satırı da silinir; sonraki soruların sırası bir kayar. Formdaki soruyu da silmeyi unutmayın.', '🗑️ Sil', true).then(function (ok) {
+            if (ok) islem(q, 'sinavSoruSil', {}, d);
+          });
+        }
+      }, '🗑️');
+      govde.appendChild(h('div', { class: 'ezb-kart aye-sinav-soru yonetim', 'data-sira': q.sira },
+        h('div', { class: 'aye-sinav-soru-ust' },
+          h('span', { class: 'aye-sinav-no' }, q.sira),
+          h('div', { class: 'aye-sinav-soru-baslik' },
+            h('b', null, (q.tur === 'bosluk' ? '🧩 Boşluk · ' + (q.cevaplama === 'yazarak' ? 'Yazarak' : 'Seçerek') : '✍️ Yazılı soru') + (q.baslik ? ' · ' + q.baslik : '')),
+            h('small', { class: 'ezb-soluk' }, 'Formda ' + (q.sira + SINAV_SABIT.length) + '. soru · E-Tablo satırı ' + q.satir)),
+          h('div', { class: 'ezb-satir aye-sinav-soru-eylem' }, yukari, asagi,
+            h('a', { class: 'ezb-dugme kucuk', href: '#/' + yol('sinavlar', s.ad, 'soru', String(q.satir)) }, '✏️ Düzenle'), sil)),
+        onizleme,
+        q.tur === 'soru' ? h('div', { class: 'aye-sinav-kabul ezb-kucuk' }, h('b', null, 'Kabul edilen: '),
+          q.ayetKabul ? 'ayetin metni' : q.kabul.map(function (x) { return '«' + kisalt(satirsiz(x), 80) + '»'; }).join(' · ')) : null,
+        q.tur === 'bosluk' && q.cevaplama === 'secerek' && q.celdirici.length ? h('div', { class: 'aye-sinav-kabul ezb-kucuk' }, h('b', null, 'Çeldiriciler: '), q.celdirici.join(' · ')) : null,
+        q.uyarilar.length ? h('div', { class: 'ezb-uyari-yazi' }, '⚠️ ' + q.uyarilar.join(' ')) : null));
+    });
+  }
+
+  function sinavSoruEditoru(icerik, D, param) {
+    const s = D.sinav;
+    const eski = /^\d+$/.test(param) ? D.sorular.filter(function (q) { return String(q.satir) === param; })[0] : null;
+    if (/^\d+$/.test(param) && !eski) { bulunamadi(icerik, 'Bu soru bulunamadı. "🔄" ile yenileyip tekrar deneyin.'); return; }
+    const Q = eski ? {
+      tur: eski.tur, cevaplama: eski.cevaplama || 'secerek', bolum: eski.bolumAnahtar, ayet: eski.bolumAnahtar ? eski.ayet : '',
+      soru: eski.tur === 'soru' && !eski.ozelSoru ? '' : eski.soru, metin: eski.ozelMetin ? eski.metin : '',
+      kabul: eski.ayetKabul ? [] : (eski.kabul || []).slice(), celdirici: (eski.celdirici || []).slice(),
+      konumlar: (eski.konumlar || []).map(function (k) { return k.slice(); })
+    } : { tur: param === 'yeni-soru' ? 'soru' : 'bosluk', cevaplama: 'secerek', bolum: '', ayet: '', soru: '', metin: '', kabul: [], celdirici: [], konumlar: [] };
+    if (!eski && bolumler().length && Q.tur === 'bosluk') { Q.bolum = bolumler()[0].anahtar; Q.ayet = bolumler()[0].ayetler[0].no; }
+    let degisti = false;
+    const geri = '#/' + yol('sinavlar', s.ad, 'sorular');
+    icerik.appendChild(h('a', { class: 'ezb-geri', href: geri }, '← ' + s.ad));
+    icerik.appendChild(h('div', { class: 'aye-bolum-ust' },
+      h('h1', { class: 'ezb-baslik' }, eski ? '✏️ ' + eski.sira + '. soru' : '➕ Yeni soru'),
+      h('p', { class: 'ezb-alt-baslik' }, eski ? 'Formda ' + (eski.sira + SINAV_SABIT.length) + '. soru · E-Tablo satırı ' + eski.satir : 'Sona eklenir: formda ' + (D.sorular.length + 1 + SINAV_SABIT.length) + '. soru olur.')));
+    const kart = h('div', { class: 'ezb-kart aye-soru-editor' });
+    icerik.appendChild(kart);
+    const kaydetDugme = h('button', { class: 'ezb-dugme basari', type: 'button', onclick: kaydet }, '💾 Kaydet');
+    icerik.appendChild(h('div', { class: 'ezb-ozet-cubugu' }, h('a', { class: 'ezb-dugme', href: geri }, 'Vazgeç'), kaydetDugme));
+
+    function ayetBul() {
+      const b = Q.bolum ? bolumBul(Q.bolum) : null;
+      return b ? b.ayetler.filter(function (a) { return a.no === Q.ayet; })[0] || null : null;
+    }
+    function metinAl() { const a = ayetBul(); return Q.bolum ? (a ? a.metin : '') : Q.metin; }
+
+    function ciz_() {
+      kart.textContent = '';
+      // tür
+      kart.appendChild(h('div', { class: 'ezb-sekmeler kucuk', role: 'tablist', 'aria-label': 'Soru türü' },
+        [['bosluk', '🧩 Boşluk doldurma'], ['soru', '✍️ Yazılı soru']].map(function (x) {
+          return h('button', {
+            type: 'button', role: 'tab', class: Q.tur === x[0] ? 'secili' : '', 'aria-selected': String(Q.tur === x[0]),
+            onclick: function () { if (Q.tur === x[0]) return; Q.tur = x[0]; degisti = true; if (Q.tur === 'bosluk' && !Q.bolum && !Q.metin && bolumler().length) { Q.bolum = bolumler()[0].anahtar; Q.ayet = bolumler()[0].ayetler[0].no; Q.konumlar = []; } ciz_(); }
+          }, x[1]);
+        })));
+      // ayet seçimi
+      const bSec = h('select', { class: 'ezb-secim', id: 'aye-soru-bolum', onchange: function () {
+        Q.bolum = this.value === '__metin' ? '' : this.value;
+        const b = Q.bolum ? bolumBul(Q.bolum) : null;
+        Q.ayet = b ? b.ayetler[0].no : '';
+        if (this.value === '__metin' && !Q.metin) Q.metin = '';
+        Q.konumlar = []; degisti = true; ciz_();
+      } },
+        h('option', { value: Q.tur === 'bosluk' ? '__metin' : '' }, Q.tur === 'bosluk' ? '✏️ Kendi metnim' : '— Ayet yok (serbest soru) —'),
+        bolumler().map(function (b) { return h('option', { value: b.anahtar }, bolumAdi(b)); }));
+      bSec.value = Q.bolum || (Q.tur === 'bosluk' ? '__metin' : '');
+      const b = Q.bolum ? bolumBul(Q.bolum) : null;
+      const aSec = b ? h('select', { class: 'ezb-secim', id: 'aye-soru-ayet', onchange: function () { Q.ayet = this.value; Q.konumlar = []; degisti = true; ciz_(); } },
+        b.ayetler.map(function (a) { return h('option', { value: a.no }, ayetAdi(a.no) + ' — ' + kisalt(satirsiz(a.metin), 50)); })) : null;
+      if (aSec) aSec.value = Q.ayet;
+      kart.appendChild(h('div', { class: 'aye-soru-ayet' },
+        h('div', { class: 'ezb-alan' }, h('label', { for: 'aye-soru-bolum' }, Q.tur === 'bosluk' ? 'Metin' : 'Ayet (isteğe bağlı)'), bSec),
+        aSec ? h('div', { class: 'ezb-alan' }, h('label', { for: 'aye-soru-ayet' }, 'Ayet'), aSec) : null));
+      if (Q.bolum && !ayetBul()) kart.appendChild(h('p', { class: 'ezb-uyari-yazi' }, '⚠️ Bu ayet artık "İçerik" sayfasında yok. Başka bir ayet seçin.'));
+
+      // yönerge / soru metni
+      const soruAlan = h('textarea', { class: 'ezb-metin-kutu', id: 'aye-soru-metni', rows: Q.tur === 'soru' ? '3' : '2', maxlength: '2000', dir: 'auto', value: Q.soru,
+        placeholder: Q.tur === 'soru' ? (Q.bolum ? 'Boş bırakırsanız: "' + bolumAdi(b) + ' ' + ayetAdi(Q.ayet) + 'i ezberden yazın."' : 'Ör. Tanrı kaç tanedir?') : 'İsteğe bağlı. Boşsa: "Boşluklara uygun kelimeleri seçin."',
+        oninput: function () { Q.soru = this.value; degisti = true; } });
+      kart.appendChild(h('div', { class: 'ezb-alan' }, h('label', { for: 'aye-soru-metni' }, Q.tur === 'soru' ? 'Soru' : 'Yönerge (isteğe bağlı)'), soruAlan));
+
+      if (Q.tur === 'bosluk') {
+        if (!Q.bolum) {
+          kart.appendChild(h('div', { class: 'ezb-alan' }, h('label', { for: 'aye-soru-ozel' }, 'Metin ("/" alt satır)'),
+            h('textarea', { class: 'ezb-metin-kutu', id: 'aye-soru-ozel', rows: '3', maxlength: '5000', dir: 'auto', value: Q.metin,
+              onchange: function () { if (this.value.trim() === Q.metin) return; Q.metin = this.value.trim(); Q.konumlar = []; degisti = true; ciz_(); } })));
+        }
+        kart.appendChild(h('div', { class: 'aye-soru-cevaplama', role: 'radiogroup', 'aria-label': 'Cevaplama' },
+          [['secerek', '👆 Seçerek', 'Cevaplar ve çeldiriciler karışık kelime olarak verilir'], ['yazarak', '⌨️ Yazarak', 'Katılımcı boşluğa kendisi yazar']].map(function (x) {
+            const r = h('input', { type: 'radio', name: 'aye-cevaplama', value: x[0], onchange: function () { Q.cevaplama = x[0]; degisti = true; ciz_(); } });
+            r.checked = Q.cevaplama === x[0];
+            return h('label', { class: 'aye-sinav-onay' + (r.checked ? ' secili' : '') }, r, h('span', null, h('b', null, x[1]), h('small', { class: 'ezb-soluk' }, ' — ' + x[2])));
+          })));
+        const metin = metinAl();
+        if (metin) {
+          const E = { metin: metin, konumlar: Q.konumlar };
+          const ozet = h('div', { class: 'ezb-soluk ezb-kucuk' });
+          const ed = isaretEditoru(E, {
+            degisti: function () { degisti = true; },
+            guncelle: function () { Q.konumlar = E.konumlar; ozet.textContent = E.konumlar.length ? E.konumlar.length + ' boşluk · forma "1. … 2. …" diye yazılır' : 'En az bir boşluk işaretleyin.'; }
+          });
+          kart.appendChild(isaretBasligi(ed.temizle, '🖍️ Boşlukları işaretleyin'));
+          ed.alanlar.forEach(function (x) { kart.appendChild(x); });
+          kart.appendChild(ozet);
+          ed.ciz();
+        } else if (!Q.bolum) kart.appendChild(h('p', { class: 'ezb-soluk' }, 'Metni yazıp kutunun dışına dokunun; sonra boşlukları işaretleyin.'));
+        if (Q.cevaplama === 'secerek') {
+          kart.appendChild(h('div', { class: 'ezb-alan aye-ara-baslik' }, h('label', { for: 'aye-soru-celdirici' }, 'Çeldiriciler (isteğe bağlı)'),
+            h('input', { class: 'ezb-girdi', id: 'aye-soru-celdirici', dir: 'auto', value: Q.celdirici.join(' | '), placeholder: 'kelime | kelime',
+              oninput: function () { Q.celdirici = this.value.split('|').map(function (x) { return x.trim(); }).filter(Boolean); degisti = true; } }),
+            h('small', { class: 'ezb-ipucu-yazi' }, '" | " ile ayırın. Boşsa site metnin diğer kelimelerinden seçer.')));
+        }
+      } else {
+        kart.appendChild(h('div', { class: 'ezb-alan' }, h('label', { for: 'aye-soru-kabul' }, 'Kabul edilen cevaplar (her satıra bir cevap)'),
+          h('textarea', { class: 'ezb-metin-kutu', id: 'aye-soru-kabul', rows: '3', dir: 'auto', value: Q.kabul.join('\n'),
+            placeholder: Q.bolum ? 'Boş bırakırsanız cevap ayetin metni olur.' : 'Tanrı bir tanedir\nTanrı evrende tektir',
+            oninput: function () { Q.kabul = this.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); degisti = true; } }),
+          h('small', { class: 'ezb-ipucu-yazi' }, 'Site yalnızca öneri yapar (✓ aynı · ≈ benzer · ✗ farklı); doğru sayıp saymamaya siz karar verirsiniz.')));
+      }
+    }
+
+    function kaydet() {
+      const a = ayetBul();
+      if (Q.bolum && !a) { bildir('Bir ayet seçin.', 'hata'); return; }
+      mesgul(kaydetDugme, true, 'Kaydediliyor…');
+      api('sinavSoruKaydet', {
+        sinav: s.ad, satir: eski ? eski.satir : '', tur: Q.tur, cevaplama: Q.cevaplama, bolum: Q.bolum, ayet: Q.ayet,
+        soru: Q.soru, metin: Q.metin, metinKontrol: Q.tur === 'bosluk' ? metinAl() : undefined, konumlar: Q.konumlar, kabul: Q.kabul, celdirici: Q.celdirici
+      }).then(function () {
+        degisti = false;
+        sinavYenile();
+        bildir('✅ Soru E-Tabloya yazıldı.', 'basari');
+        location.hash = geri;
+      }, function (e) { mesgul(kaydetDugme, false); bildir(e.message, 'hata'); });
+    }
+    S.temizle.push(function () { if (degisti) bildir('Soru kaydedilmedi.'); });
+    ciz_();
+  }
+
+  function sinavKisileri(govde, D) {
+    const s = D.sinav;
+    const ara = h('input', { class: 'ezb-girdi', type: 'search', placeholder: '🔎 Ad, kullanıcı adı, bölge, takım…', 'aria-label': 'Kişi ara', oninput: function () { listeCiz(); } });
+    const liste = h('div', { class: 'aye-sinav-kisiler' });
+    const sayac = h('span', { class: 'ezb-soluk ezb-kucuk' });
+    function gorunen() {
+      const q = sade(ara.value);
+      return D.kisiler.filter(function (k) { return !q || sade([k.ad, k.kullanici, k.isim, k.soyad, k.bolge, k.takim].join(' ')).indexOf(q) >= 0; });
+    }
+    function toplu(atanmis, d) {
+      const l = gorunen().filter(function (k) { return k.hesap && k.atanmis !== atanmis; });
+      if (!l.length) return;
+      mesgul(d, true, '…');
+      api('sinavKisiAyarla', { sinav: s.ad, kullanicilar: l.map(function (k) { return k.kullanici; }), atanmis: atanmis }).then(function (r) {
+        guncelle(r.kisiler);
+        mesgul(d, false);
+        sinavYenileListe();
+        listeCiz();
+      }, function (e) { mesgul(d, false); bildir(e.message, 'hata'); });
+    }
+    function guncelle(gelen) {
+      gelen.forEach(function (g) {
+        const k = D.kisiler.filter(function (x) { return sade(x.kullanici) === sade(g.kullanici); })[0];
+        if (k) Object.assign(k, { isim: g.isim, soyad: g.soyad, bolge: g.bolge, takim: g.takim, atanmis: g.atanmis, kayit: true });
+      });
+    }
+    govde.appendChild(h('div', { class: 'ezb-kart' },
+      h('p', { class: 'ezb-kucuk' }, '☑ işaretli kişiler bu sınavı ', h('b', null, 'yalnızca sınav Açık iken'), ' görür. İşaretsiz kişilerin menüsünde sınav hiç çıkmaz. ',
+        'İsim, Soyad, Bölge ve Takım formun ilk 4 sorusuna yazılır; E-Tablodaki "Sınav Kişileri" sayfasından ya da ✏️ ile buradan düzenlenir.'),
+      h('div', { class: 'ezb-satir' }, ara,
+        h('button', { class: 'ezb-dugme kucuk', type: 'button', onclick: function () { toplu(true, this); } }, '☑ Görünenlerin hepsi'),
+        h('button', { class: 'ezb-dugme kucuk', type: 'button', onclick: function () { toplu(false, this); } }, '☐ Hiçbiri'), sayac)));
+    govde.appendChild(liste);
+    function listeCiz() {
+      liste.textContent = '';
+      const l = gorunen();
+      sayac.textContent = D.kisiler.filter(function (k) { return k.atanmis; }).length + ' kişi işaretli';
+      if (!l.length) { liste.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('p', null, D.kisiler.length ? 'Aramaya uyan kişi yok.' : 'Henüz katılımcı hesabı yok.'))); return; }
+      l.forEach(function (k) {
+        const kutu = h('input', { type: 'checkbox', 'aria-label': (k.ad || k.kullanici) + ' bu sınavı görsün', disabled: k.hesap ? null : true });
+        kutu.checked = k.atanmis;
+        kutu.addEventListener('change', function () {
+          const istenen = kutu.checked;
+          kutu.disabled = true;
+          api('sinavKisiAyarla', { sinav: s.ad, kullanici: k.kullanici, atanmis: istenen }).then(function (r) {
+            guncelle(r.kisiler);
+            sinavYenileListe();
+            listeCiz();
+          }, function (e) { kutu.checked = !istenen; kutu.disabled = false; bildir(e.message, 'hata'); });
+        });
+        const eksik = SINAV_SABIT.filter(function (x, i) { return !k[['isim', 'soyad', 'bolge', 'takim'][i]]; });
+        const bilgi = h('div', { class: 'aye-sinav-kisi-bilgi ezb-kucuk' },
+          k.kayit ? [k.isim, k.soyad].filter(Boolean).join(' ') + (k.bolge || k.takim ? ' · ' + [k.bolge, k.takim].filter(Boolean).join(' · ') : '') : h('span', { class: 'ezb-soluk' }, 'Sınav Kişileri\'nde satırı yok (☑ işaretleyince açılır)'),
+          k.kayit && eksik.length ? h('span', { class: 'ezb-uyari-yazi' }, ' ⚠️ ' + eksik.join(', ') + ' boş') : null);
+        const satir = h('div', { class: 'ezb-kart aye-sinav-kisi' + (k.atanmis ? ' secili' : ''), 'data-kisi': k.kullanici },
+          h('label', { class: 'aye-sinav-kisi-sec' }, kutu,
+            h('span', null, h('b', null, k.ad || k.kullanici), h('small', { class: 'ezb-soluk' }, ' ' + k.kullanici + (k.hesap ? '' : ' · hesabı yok') + (k.bekliyor ? ' · onay bekliyor' : '')))),
+          bilgi,
+          k.durum ? h('span', { class: 'aye-sinav-cip ' + k.durum }, k.durum === 'bekliyor' ? '⏳ Cevap bekliyor' : k.durum === 'gonderildi' ? '✅ Forma gönderildi' : '↩️ Geri çevrildi') : null,
+          h('button', { class: 'ezb-dugme kucuk', type: 'button', 'aria-label': (k.ad || k.kullanici) + ' bilgilerini düzenle', onclick: function () { duzenle(k, satir); } }, '✏️'));
+        liste.appendChild(satir);
+      });
+    }
+    function duzenle(k, satir) {
+      const alanlar = ['isim', 'soyad', 'bolge', 'takim'].map(function (a, i) {
+        return h('input', { class: 'ezb-girdi', value: k[a] || '', maxlength: '100', placeholder: SINAV_SABIT[i], 'aria-label': SINAV_SABIT[i] });
+      });
+      const d = h('button', { class: 'ezb-dugme kucuk basari', type: 'submit' }, '💾 Kaydet');
+      const form = h('form', {
+        class: 'aye-sinav-kisi-form', onsubmit: function (e) {
+          e.preventDefault();
+          mesgul(d, true, '…');
+          api('sinavKisiAyarla', { sinav: s.ad, kullanici: k.kullanici, bilgi: { isim: alanlar[0].value, soyad: alanlar[1].value, bolge: alanlar[2].value, takim: alanlar[3].value } }).then(function (r) {
+            guncelle(r.kisiler);
+            sinavYenileListe();
+            bildir('✅ ' + (k.ad || k.kullanici) + ' bilgileri yazıldı.', 'basari');
+            listeCiz();
+          }, function (e2) { mesgul(d, false); bildir(e2.message, 'hata'); });
+        }
+      }, alanlar, d, h('button', { class: 'ezb-dugme kucuk', type: 'button', onclick: listeCiz }, 'Vazgeç'));
+      satir.appendChild(form);
+      alanlar[0].focus();
+    }
+    listeCiz();
+  }
+  /** Kişi/işaret değişince ayrıntı önbelleği kalır, sınav listesi yenilenir. */
+  function sinavYenileListe() { if (S.sinavY) delete S.sinavY['']; }
+
+  function oneriCipi(x) {
+    const o = x.o;
+    if (o.t === 'tam') return h('span', { class: 'aye-oneri tam', title: 'Kabul edilen cevapla aynı' }, '✓ tam');
+    if (o.t === 'benzer') return h('span', { class: 'aye-oneri benzer', title: 'Kelimelerin %' + o.y + '\'i aynı sırada' }, '≈ %' + o.y + ' benzer');
+    if (o.t === 'bos') return h('span', { class: 'aye-oneri bos' }, '∅ boş');
+    return h('span', { class: 'aye-oneri yanlis', title: o.y ? 'Benzerlik %' + o.y : '' }, '✗ farklı' + (o.y ? ' (%' + o.y + ')' : ''));
+  }
+
+  function sinavCevaplari(govde, D) {
+    const s = D.sinav;
+    const bekleyen = D.cevaplar.filter(function (c) { return c.durum === 'bekliyor'; });
+    if (!D.cevaplar.length) {
+      govde.appendChild(h('div', { class: 'ezb-kart ezb-bos-durum' }, h('div', { class: 'ezb-buyuk-ikon', 'aria-hidden': 'true' }, '📨'), h('p', null, 'Henüz gönderilen cevap yok.')));
+      return;
+    }
+    const es = eslesmeTablosu(D);
+    if (!es.uyumlu) {
+      govde.appendChild(h('a', { class: 'ezb-kart aye-uyarilar aye-ipucu-karti', href: '#/' + yol('sinavlar', s.ad, 'ayarlar') },
+        h('span', { class: 'aye-devam-ikon', 'aria-hidden': 'true' }, '⚠️'),
+        h('span', { class: 'aye-devam-yazi' }, h('b', null, 'Form ile sınav şu an uyumlu değil'), h('span', null, 'Yeni cevaplar forma aktarılamayabilir. "Form ve ayarlar"da eşleşmeye bakın.')),
+        h('span', { class: 'aye-ok', 'aria-hidden': 'true' }, '›')));
+    }
+    govde.appendChild(h('p', { class: 'ezb-soluk ezb-kucuk' }, (bekleyen.length ? '⏳ ' + bekleyen.length + ' cevap onayınızı bekliyor. ' : '') +
+      'Cevabı inceleyin → "📝 Formu doldurulmuş aç" (yeni sekme) → formda Gönder\'e siz basın → buraya dönüp "✓ Gönderdim". Gizli pencere için bağlantıyı kopyalayıp yapıştırın.'));
+    D.cevaplar.forEach(function (c) { govde.appendChild(cevapKarti(c)); });
+
+    function cevapKarti(c) {
+      const dogruEl = h('span', { class: 'aye-cevap-dogru' });
+      function dogruYaz() { dogruEl.textContent = c.toplam ? c.dogru + ' / ' + c.toplam + ' doğru' : ''; }
+      dogruYaz();
+      const cip = h('span', { class: 'aye-sinav-cip ' + c.durum }, c.durum === 'bekliyor' ? '⏳ Onay bekliyor' : c.durum === 'gonderildi' ? '✅ Forma gönderildi' : '↩️ Geri çevrildi');
+      const kart = h('details', { class: 'ezb-kart aye-cevap-karti ' + c.durum, open: c.durum === 'bekliyor' && c.enSon ? true : null, 'data-cevap': c.id },
+        h('summary', null,
+          h('span', { class: 'aye-cevap-kim' }, h('b', null, c.ad || c.kullanici), h('small', { class: 'ezb-soluk' }, ' ' + c.tarih)),
+          h('span', { class: 'aye-rozetler' }, cip, dogruEl)));
+      if (c.hata) { kart.appendChild(h('p', { class: 'ezb-uyari-yazi' }, c.hata)); return kart; }
+      kart.appendChild(h('p', { class: 'ezb-kucuk aye-cevap-kisi' }, '👤 ' + [c.isim, c.soyad].filter(Boolean).join(' ') + ' · ' + (c.bolge || '—') + ' · ' + (c.takim || '—')));
+      function isaretle(k, deger, d) {
+        const yeni = Object.assign({}, c.isaret);
+        if (yeni[k] === deger) delete yeni[k]; else yeni[k] = deger;
+        d.disabled = true;
+        api('sinavCevapIsle', { id: c.id, islem: 'isaret', isaret: yeni }).then(function (r) {
+          c.isaret = r.isaret; c.dogru = r.dogru; c.toplam = r.toplam;
+          sinavYenileListe();
+          dogruYaz();
+          sorularCiz();
+        }, function (e) { d.disabled = false; bildir(e.message, 'hata'); });
+      }
+      function karar(k, oneri) {
+        const v = c.isaret[k];
+        const etkin = v !== undefined ? v : oneri;
+        return h('span', { class: 'aye-karar' },
+          h('button', { type: 'button', class: 'aye-karar-dugme dogru' + (etkin === 1 ? ' secili' : '') + (v === 1 ? ' elle' : ''), 'aria-pressed': String(etkin === 1), title: v === 1 ? 'Siz doğru saydınız (geri almak için dokunun)' : 'Doğru say', onclick: function () { isaretle(k, 1, this); } }, '✓'),
+          h('button', { type: 'button', class: 'aye-karar-dugme yanlis' + (etkin === 0 ? ' secili' : '') + (v === 0 ? ' elle' : ''), 'aria-pressed': String(etkin === 0), title: v === 0 ? 'Siz yanlış saydınız (geri almak için dokunun)' : 'Yanlış say', onclick: function () { isaretle(k, 0, this); } }, '✗'));
+      }
+      const sorularEl = h('div', { class: 'aye-cevap-sorular' });
+      kart.appendChild(sorularEl);
+      function sorularCiz() {
+        sorularEl.textContent = '';
+        c.sorular.forEach(function (x) {
+          const blok = h('div', { class: 'aye-cevap-soru' },
+            h('div', { class: 'aye-cevap-soru-ust' }, h('span', { class: 'aye-sinav-no kucuk' }, x.s),
+              h('b', { dir: 'auto' }, x.b || (x.t === 'bosluk' ? 'Boşluk' : kisalt(satirsiz(x.q), 90)))));
+          if (x.t === 'bosluk') {
+            blok.appendChild(h('ol', { class: 'aye-cevap-bosluklar' }, x.c.map(function (y, i) {
+              const k = x.s + '.' + (i + 1);
+              return h('li', null, h('span', { class: 'aye-cevap-yazi', dir: 'auto' }, y || '___'),
+                x.o[i] ? h('span', { class: 'aye-oneri tam' }, '✓') : h('span', { class: 'ezb-soluk ezb-kucuk', dir: 'auto' }, ' doğrusu: ' + x.d[i]),
+                karar(k, x.o[i]));
+            })));
+          } else {
+            if (x.b) blok.appendChild(satirliEkle(h('div', { class: 'ezb-soluk ezb-kucuk', dir: 'auto' }), x.q));
+            blok.appendChild(h('div', { class: 'aye-cevap-metin', dir: 'auto' }, x.c || h('i', { class: 'ezb-soluk' }, '(boş)')));
+            blok.appendChild(h('div', { class: 'aye-cevap-satir' }, oneriCipi(x), karar(String(x.s), x.o.t === 'tam' ? 1 : 0)));
+            blok.appendChild(h('details', { class: 'aye-cevap-kabul ezb-kucuk' }, h('summary', null, 'Kabul edilen cevaplar'),
+              h('ul', null, x.d.map(function (d) { return satirliEkle(h('li', { dir: 'auto' }), d); }))));
+          }
+          sorularEl.appendChild(blok);
+        });
+      }
+      sorularCiz();
+
+      // form
+      const f = c.form || {};
+      const eylem = h('div', { class: 'aye-form-eylem' });
+      kart.appendChild(h('div', { class: 'aye-cevap-form' }, h('b', null, '📝 Google Form'), eylem));
+      if (f.hata) eylem.appendChild(h('p', { class: 'ezb-uyari-yazi' }, '⚠️ ' + f.hata));
+      (f.uyarilar || []).forEach(function (u) { eylem.appendChild(h('p', { class: 'ezb-uyari-yazi' }, '⚠️ ' + u)); });
+      const ac = f.url ? h('a', {
+        class: 'ezb-dugme ana', href: f.url, target: '_blank', rel: 'noopener noreferrer', onclick: function (e) {
+          if (window.EZBER_DEMO) { e.preventDefault(); demoFormGoster(f); }
+        }
+      }, '📝 Formu doldurulmuş aç') : h('button', { class: 'ezb-dugme ana', type: 'button', disabled: true }, '📝 Formu doldurulmuş aç');
+      const kopya = h('button', {
+        class: 'ezb-dugme', type: 'button', disabled: f.url ? null : true, onclick: function () {
+          const bitti = function () { bildir('📋 Bağlantı kopyalandı. Gizli pencereye yapıştırabilirsiniz.', 'basari'); };
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(f.url).then(bitti, elle);
+          else elle();
+          function elle() {
+            const t = h('textarea', { class: 'aye-kopya-alani', readonly: true, 'aria-label': 'Form bağlantısı' }, f.url);
+            eylem.appendChild(t);
+            t.select();
+            try { if (document.execCommand('copy')) { bitti(); t.remove(); return; } } catch (err) { /* elle kopyalanır */ }
+            bildir('Bağlantıyı seçip kopyalayın.');
+          }
+        }
+      }, '📋 Bağlantıyı kopyala');
+      const gonderdim = h('button', {
+        class: 'ezb-dugme basari', type: 'button', onclick: function () {
+          onayla('Formda Gönder\'e bastınız mı?', 'Bu cevap "Forma Gönderildi" olarak işaretlenir; katılımcı "Tamamlandı" görür.', '✓ Evet, gönderdim').then(function (ok) {
+            if (ok) durum('gonderildi', gonderdim);
+          });
+        }
+      }, '✓ Gönderdim');
+      const geriCevir = h('button', {
+        class: 'ezb-dugme tehlike', type: 'button', onclick: function () {
+          onayla('Geri çevrilsin mi?', (c.ad || c.kullanici) + ' sınavı yeniden çözebilir. Bu cevaplar silinmez, E-Tabloda "Geri Çevrildi" olarak kalır.', '↩️ Geri çevir', true).then(function (ok) {
+            if (ok) durum('geri', geriCevir);
+          });
+        }
+      }, '↩️ Geri çevir');
+      function durum(islem, d) {
+        mesgul(d, true, '…');
+        api('sinavCevapIsle', { id: c.id, islem: islem }).then(function (r) {
+          c.durum = r.durum; c.durumTarihi = r.durumTarihi;
+          sinavYenile();
+          bildir(islem === 'gonderildi' ? '✅ Forma gönderildi olarak işaretlendi.' : '↩️ Geri çevrildi: kişi sınavı yeniden çözebilir.', 'basari');
+          git(yol('sinavlar', s.ad, 'cevaplar'));
+        }, function (e) { mesgul(d, false); bildir(e.message, 'hata'); });
+      }
+      if (c.durum !== 'geri') eylem.appendChild(h('div', { class: 'ezb-satir' }, ac, kopya));
+      if (c.durum === 'bekliyor') eylem.appendChild(h('div', { class: 'ezb-satir' }, gonderdim, geriCevir));
+      else if (c.durum === 'gonderildi') eylem.appendChild(h('div', { class: 'ezb-satir' }, h('span', { class: 'ezb-soluk ezb-kucuk' }, '✅ ' + c.durumTarihi + ' forma gönderildi.'), c.enSon ? geriCevir : null));
+      else eylem.appendChild(h('p', { class: 'ezb-soluk ezb-kucuk' }, '↩️ ' + c.durumTarihi + ' geri çevrildi.' + (c.enSon ? ' Kişi sınavı yeniden çözebilir.' : '')));
+      if (f.alanlar && c.durum !== 'geri') {
+        eylem.appendChild(h('details', { class: 'aye-cevap-kabul ezb-kucuk' }, h('summary', null, 'Forma yazılacaklar'),
+          h('ol', null, f.alanlar.map(function (a) { return h('li', null, h('b', { dir: 'auto' }, a.b + ': '), h('span', { dir: 'auto' }, a.d || '—')); }))));
+      }
+      return kart;
+    }
+  }
+
+  /** Demoda gerçek form yok: açılacak formu pencerede gösterir. */
+  function demoFormGoster(f) {
+    onayla('📝 Doldurulmuş form (demo)', h('div', null,
+      h('p', null, 'Gerçek sitede bu düğme Google Formu yeni sekmede, aşağıdaki cevaplarla doldurulmuş açar. Gönder\'e siz basarsınız.'),
+      h('ol', { class: 'aye-demo-form' }, f.alanlar.map(function (a) { return h('li', null, h('b', null, a.b), h('div', { dir: 'auto' }, a.d || '—')); })),
+      h('p', { class: 'ezb-kucuk', style: { wordBreak: 'break-all' } }, f.url)), 'Tamam');
   }
 
   // ------------------------------------------------------------------ başlat

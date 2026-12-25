@@ -41,6 +41,12 @@
       return this;
     };
     Aralik.prototype.setValue = function (x) { return this.setValues([[x]]); };
+    // Gerçek E-Tablodaki gibi: onay kutusu eklenen hücrelerin değeri FALSE olur
+    Aralik.prototype.insertCheckboxes = function () {
+      var v = [];
+      for (var r = 0; r < this.satirSay; r++) { var x = []; for (var c = 0; c < this.sutunSay; c++) x.push(false); v.push(x); }
+      return this.setValues(v);
+    };
     ['setFontWeight', 'setNumberFormat', 'setBackground', 'setFontColor', 'setWrap'].forEach(function (ad) {
       Aralik.prototype[ad] = function () { return this; };
     });
@@ -60,6 +66,13 @@
         for (var c = 0; c < s.length; c++) if (s[c] !== '' && s[c] !== undefined && s[c] !== null) return i + 1;
       }
       return 0;
+    };
+    Sayfa.prototype.getLastColumn = function () {
+      var en = 0;
+      this.veri.forEach(function (s) {
+        for (var c = (s || []).length - 1; c >= en; c--) if (s[c] !== '' && s[c] !== undefined && s[c] !== null) { en = c + 1; break; }
+      });
+      return en;
     };
     Sayfa.prototype.getRange = function (a, b, c, d) {
       if (typeof a === 'string') return new Aralik(this, 1, 1, 1, 1); // "A:G" gibi: yalnızca biçim için
@@ -140,6 +153,14 @@
         return { icerik: s, setMimeType: function () { return this; }, getContent: function () { return this.icerik; } };
       }
     };
+    // Dış adres: secenek.urlGetir(url) → { kod, metin } (Google Form sayfası gibi)
+    g.UrlFetchApp = {
+      fetch: function (url) {
+        var y = secenek.urlGetir ? secenek.urlGetir(url) : null;
+        if (!y) throw new Error('Adrese ulaşılamadı: ' + url);
+        return { getResponseCode: function () { return y.kod || 200; }, getContentText: function () { return y.metin || ''; } };
+      }
+    };
     var sayac = 0;
     g.Utilities = {
       getUuid: function () {
@@ -188,7 +209,24 @@
     });
   }
 
-  var disa = { kur: sahteKur, depoYazi: depoYazi, depoOku: depoOku };
+  /**
+   * Google Form sayfasının taklidi (gerçek formlardaki FB_PUBLIC_LOAD_DATA_ yapısıyla aynı).
+   * sorular: [{ baslik, tur (0 kısa yanıt, 1 paragraf, 2 çoktan seçmeli, 6 başlık…), secenekler, zorunlu }]
+   */
+  function sahteFormHtml(id, baslik, sorular) {
+    var no = 100000;
+    var ogeler = sorular.map(function (q) {
+      no += 7919;
+      var giris = q.tur === 6 || q.tur === 8 ? null : [[no * 3 + 11, q.secenekler ? q.secenekler.map(function (x) { return [x, null, null, null, 0]; }) : null, q.zorunlu ? 1 : 0]];
+      return [no, q.baslik, null, q.tur || 0, giris, null, null, null, null, null, null, [null, q.baslik]];
+    });
+    var veri = [null, [null, ogeler, null, null, null, null, null, null, baslik, null, [null, 0]], '/forms', baslik, null, null, null, '', null, 0, 0, null, '', 0, 'e/' + id, 0, '[]', 0, 0, 1];
+    return '<!DOCTYPE html><html><head><title>' + baslik + '</title></head><body>' +
+      '<form action="https://docs.google.com/forms/d/e/' + id + '/formResponse" method="POST"></form>' +
+      '<script type="text/javascript" nonce="x">var FB_PUBLIC_LOAD_DATA_ = ' + JSON.stringify(veri) + ';<' + '/script></body></html>'; // derleyici sayfayı bölmesin diye
+  }
+
+  var disa = { kur: sahteKur, depoYazi: depoYazi, depoOku: depoOku, sahteFormHtml: sahteFormHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = disa;
   else kok.SahteGAS = disa;
 })(typeof window !== 'undefined' ? window : globalThis);

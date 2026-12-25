@@ -12,9 +12,11 @@ const SahteGAS = require('./sahte-gas.js');
 
 const KOD = fs.readFileSync(path.join(__dirname, '..', 'apps_script', 'Code.gs'), 'utf8');
 
+const FORM_SAYFALARI = {}; // sahte internet: adres → { kod, metin }
 function ortam(kod) {
   const g = SahteGAS.kur({
-    hmac: (mesaj, anahtar) => Array.from(crypto.createHmac('sha256', anahtar).update(mesaj, 'utf8').digest()).map(b => (b > 127 ? b - 256 : b))
+    hmac: (mesaj, anahtar) => Array.from(crypto.createHmac('sha256', anahtar).update(mesaj, 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
+    urlGetir: url => FORM_SAYFALARI[url] || null
   });
   const baglam = vm.createContext(Object.assign({ console, Date, Math, JSON }, g));
   vm.runInContext(kod || KOD, baglam, { filename: 'Code.gs' });
@@ -58,7 +60,9 @@ test('kurulum: sayfalar başlıklarıyla oluşur, Ayarlar\'a Üst/Alt Başlık s
   const o = ortam();
   const r = JSON.parse(o.b.doGet().getContent());
   assert.strictEqual(r.ok, true);
-  assert.deepStrictEqual(r.sayfalar, ['Ayarlar', 'İçerik', 'Kullanıcılar', 'Yöneticiler', 'Çalışmalar', 'İlerleme']);
+  assert.deepStrictEqual(r.sayfalar, ['Ayarlar', 'İçerik', 'Kullanıcılar', 'Yöneticiler', 'Çalışmalar', 'İlerleme',
+    'Sınavlar', 'Sınav Soruları', 'Sınav Kişileri', 'Sınav Cevapları']);
+  assert.deepStrictEqual(o.sayfa('Sınav Kişileri').veri[0], ['Kullanıcı Adı', 'İsim', 'Soyad', 'Bölge', 'Takım']);
   assert.deepStrictEqual(o.sayfa('İçerik').veri[0], ['Bölüm (1. kademe)', 'Ayet (2. kademe)', 'İçerik', 'Boşluklar (yönetici seçer)', 'Konumlar (otomatik)']);
   assert.deepStrictEqual(o.sayfa('Ayarlar').veri.map(x => x[0]), ['Ayar', 'Üst Başlık', 'Alt Başlık', 'Kutu Aralıkları (gün)', 'Günlük Yeni Ayet', 'Günlük En Çok Tekrar']);
   assert.deepStrictEqual(j(o.sayfa('Ayarlar').veri.slice(3).map(x => x[1])), ['1, 3, 7, 30', 3, 30]);
@@ -327,6 +331,233 @@ test('yönetici: kullanıcının gözüyle (ilerleme, seri, çalışmalar); kat�
   const y2 = o.istek({ action: 'yonetimVeri', token: o.yt });
   assert.deepStrictEqual(j(y2.kisiler[1]), { kullanici: 'yeni', ad: 'Yeni Kişi', calisma: 0, calisilan: 0, kutular: [0, 0, 0, 0], yildiz: 0, son: '' }, 'hiç çalışmamış katılımcı da listelenir');
   assert.strictEqual(o.istek({ action: 'kisiVerisi', token: o.yt, kullanici: 'yeni' }).ok, true);
+});
+
+
+// ------------------------------------------------------------------ sınav
+
+const FORM_ID = 'TESTFORM_abcdefghijklmnopqrstuvwxyz0123';
+const FORM_ADRESI = 'https://docs.google.com/forms/d/e/' + FORM_ID + '/viewform';
+FORM_SAYFALARI[FORM_ADRESI] = { kod: 200, metin: SahteGAS.sahteFormHtml(FORM_ID, 'Deneme sınavı', [
+  { baslik: 'İsim', zorunlu: true }, { baslik: 'Surname', zorunlu: true },
+  { baslik: 'Bölge', tur: 3, secenekler: ['Kuzey', 'Güney'] }, { baslik: 'Takım' },
+  { baslik: 'Açıklama yazısı', tur: 6 },
+  { baslik: 'Fatiha 2\n\nHamd, ( ) Rabbi…', tur: 1 }, { baslik: 'Tanrı kaç tanedir?', tur: 0 }
+]) };
+FORM_SAYFALARI['https://forms.gle/kisaBaglanti'] = FORM_SAYFALARI[FORM_ADRESI]; // kısa bağlantı yönlendirilir
+FORM_SAYFALARI['https://forms.gle/girisIster'] = { kod: 200, metin: '<html><a href="https://accounts.google.com/ServiceLogin">Giriş</a></html>' };
+
+const H = FATIHA[1]; // 'Hamd, âlemlerin Rabbi Allah\'a mahsustur.'
+const k_ = w => [H.indexOf(w), H.indexOf(w) + w.length];
+
+/** Bir sınav: 1) Fatiha 2. ayet boşluk (seçerek), 2) serbest soru. Ayşe atanır, sınav açılır. */
+function sinavHazir(o, ek) {
+  ek = ek || {};
+  let r = o.istek({ action: 'sinavKaydet', token: o.yt, ad: 'Deneme Sınavı', baglanti: ek.baglanti || FORM_ADRESI, acik: ek.acik !== false, aciklama: 'Bol şans' });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  r = o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'bosluk', cevaplama: ek.cevaplama || 'secerek', bolum: '1', ayet: '2', metinKontrol: H, konumlar: [k_('âlemlerin'), k_('mahsustur')] });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  r = o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'soru', soru: 'Tanrı kaç tanedir?', kabul: ['Tanrı bir tanedir', 'Tanrı evrende tektir'] });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  if (ek.atama !== false) {
+    r = o.istek({ action: 'sinavKisiAyarla', token: o.yt, sinav: 'Deneme Sınavı', kullanici: 'ayse', atanmis: true });
+    assert.strictEqual(r.ok, true, JSON.stringify(r));
+  }
+}
+const yeniGiris = o => o.istek({ action: 'giris', kullanici: 'ayse', sifre: '1234' });
+
+test('sınav: formu okur (kısa bağlantı da olur); düzenleme bağlantısı ve giriş isteyen form açıklanır; önceden doldurulmuş bağlantı yedek yol', () => {
+  const o = hazir();
+  sinavHazir(o, { baglanti: 'https://forms.gle/kisaBaglanti' });
+  const s = o.sayfa('Sınavlar').veri[1];
+  assert.deepStrictEqual(s.slice(0, 4), ['Deneme Sınavı', 'https://forms.gle/kisaBaglanti', 'Açık', 'Bol şans']);
+  const f = JSON.parse(s[4]);
+  assert.strictEqual(f.id, FORM_ID);
+  assert.strictEqual(f.baslik, 'Deneme sınavı');
+  assert.deepStrictEqual(f.alanlar.map(a => a.b), ['İsim', 'Surname', 'Bölge', 'Takım', 'Fatiha 2', 'Tanrı kaç tanedir?'], 'başlık yazısı (tür 6) soru sayılmaz');
+  assert.deepStrictEqual(f.alanlar[2].s, ['Kuzey', 'Güney']);
+  assert.strictEqual(f.alanlar[0].z, 1);
+  assert.ok(/^\d+$/.test(f.alanlar[5].e));
+
+  let r = o.istek({ action: 'sinavKaydet', token: o.yt, ad: 'B', baglanti: 'https://docs.google.com/forms/d/1abcDEF/edit', acik: false });
+  assert.strictEqual(r.ok, true, 'kaydedilir ama form okunamaz');
+  assert.ok(/DÜZENLEME/.test(r.formHata), r.formHata);
+  r = o.istek({ action: 'sinavKaydet', token: o.yt, eskiAd: 'B', ad: 'B', baglanti: 'https://forms.gle/girisIster', acik: false });
+  assert.ok(/giriş istiyor/.test(r.formHata), r.formHata);
+  r = o.istek({ action: 'sinavKaydet', token: o.yt, eskiAd: 'B', ad: 'B', acik: false,
+    baglanti: 'https://docs.google.com/forms/d/e/' + FORM_ID + 'X/viewform?usp=pp_url&entry.11=a&entry.22=b&entry.33=c&entry.44=d&entry.55=e' });
+  assert.strictEqual(r.formHata, '');
+  assert.deepStrictEqual(j(r.form.alanlar.map(a => a.e)), ['11', '22', '33', '44', '55']);
+  assert.strictEqual(r.form.id, FORM_ID + 'X');
+  assert.strictEqual(o.istek({ action: 'sinavKaydet', token: o.yt, ad: 'deneme sınavı', baglanti: '' }).hata, 'alinmis');
+  assert.strictEqual(o.istek({ action: 'sinavKaydet', token: o.kt, ad: 'X' }).hata, 'yetki');
+  assert.strictEqual(o.istek({ action: 'sinavFormOku', token: o.yt, sinav: 'Deneme Sınavı' }).ok, true);
+});
+
+test('sınav: yalnızca ☑ işaretli kişi ve Açık sınav görünür; diğerlerine hiçbir sınav bilgisi gitmez', () => {
+  const o = hazir();
+  o.sayfa('Kullanıcılar').veri.push(['zeynep', '5678', 'Zeynep Kaya', '']);
+  sinavHazir(o, { acik: false });
+  const zt = o.istek({ action: 'giris', kullanici: 'zeynep', sifre: '5678' });
+  // Kapalı: atanmış Ayşe de görmez
+  let a = yeniGiris(o);
+  assert.strictEqual(a.veri.sinavlar, undefined);
+  assert.strictEqual(o.istek({ action: 'sinavGetir', token: o.kt, sinav: 'Deneme Sınavı' }).hata, 'yok');
+  o.istek({ action: 'sinavKaydet', token: o.yt, eskiAd: 'Deneme Sınavı', ad: 'Deneme Sınavı', baglanti: FORM_ADRESI, acik: true, aciklama: 'Bol şans' });
+  a = yeniGiris(o);
+  assert.deepStrictEqual(j(a.veri.sinavlar), [{ ad: 'Deneme Sınavı', aciklama: 'Bol şans', soruSayisi: 2, durum: 'yeni', yeniden: false, tarih: '' }]);
+  // Atanmamış Zeynep: ne listede ne de doğrudan istekte
+  assert.strictEqual(zt.veri.sinavlar, undefined);
+  const zb = o.istek({ action: 'baslangic', token: zt.token });
+  assert.ok(!/sinav|Deneme|Bol şans/i.test(JSON.stringify(zb)), 'başlangıç verisinde sınav izi yok');
+  assert.strictEqual(o.istek({ action: 'sinavGetir', token: zt.token, sinav: 'Deneme Sınavı' }).hata, 'yok');
+  assert.strictEqual(o.istek({ action: 'sinavGonder', token: zt.token, sinav: 'Deneme Sınavı', soruSayisi: 2, cevaplar: [] }).hata, 'yok');
+  assert.strictEqual(o.istek({ action: 'sinavYonetim', token: zt.token }).hata, 'yetki');
+  // E-Tabloda elle "evet" / "x" yazmak da işaret sayılır; "hayır" sayılmaz
+  const sk = o.sayfa('Sınav Kişileri').veri;
+  sk.push(['zeynep', 'Zeynep', 'Kaya', 'Kuzey', 'A', 'hayır']);
+  assert.strictEqual(o.istek({ action: 'baslangic', token: zt.token }).sinavlar, undefined);
+  sk[sk.length - 1][5] = 'Evet';
+  assert.strictEqual(o.istek({ action: 'baslangic', token: zt.token }).sinavlar.length, 1);
+  // ☑ kaldırılınca kaybolur
+  o.istek({ action: 'sinavKisiAyarla', token: o.yt, sinav: 'Deneme Sınavı', kullanici: 'ayse', atanmis: false });
+  assert.strictEqual(yeniGiris(o).veri.sinavlar, undefined);
+  // Yönetici "gözünden bak"ta kişinin gördüğünü görür
+  assert.strictEqual(o.istek({ action: 'kisiVerisi', token: o.yt, kullanici: 'ayse' }).sinavlar, undefined);
+  assert.strictEqual(o.istek({ action: 'kisiVerisi', token: o.yt, kullanici: 'zeynep' }).sinavlar.length, 1);
+});
+
+test('sınav: sorular cevapsız gider (boşluk parçalara bölünür, seçerekte havuz); sıralama, taşıma, silme', () => {
+  const o = hazir();
+  sinavHazir(o);
+  const g = o.istek({ action: 'sinavGetir', token: o.kt, sinav: 'deneme sinavi' });
+  assert.strictEqual(g.ok, true, JSON.stringify(g));
+  const [b, s] = g.sinav.sorular;
+  assert.deepStrictEqual(j(b.parcalar), ['Hamd, ', null, ' Rabbi Allah\'a ', null, '.']);
+  assert.strictEqual(b.baslik, '1. Bölüm · 2. ayet');
+  assert.deepStrictEqual(j(b.havuz.filter(x => x === 'âlemlerin' || x === 'mahsustur').sort()), ['mahsustur', 'âlemlerin']);
+  assert.ok(b.havuz.length >= 4 && b.havuz.indexOf('Hamd') >= 0 || b.havuz.indexOf('Rabbi') >= 0 || b.havuz.indexOf('Allah') >= 0, 'çeldiriciler ayetin diğer kelimelerinden');
+  assert.deepStrictEqual(j(s), { sira: 2, tur: 'soru', baslik: '', soru: 'Tanrı kaç tanedir?' });
+  assert.ok(!/tanedir"|tektir|kabul/.test(JSON.stringify(g)), 'kabul edilen cevaplar gitmez');
+  // E-Tablo satırları
+  const ss = o.sayfa('Sınav Soruları').veri;
+  assert.deepStrictEqual(ss[1].slice(0, 11), ['Deneme Sınavı', 1, 'Boşluk', 'Seçerek', '1', '2', '', '', '', '', 'âlemlerin | mahsustur']);
+  assert.deepStrictEqual(ss[2].slice(0, 10), ['Deneme Sınavı', 2, 'Soru', '', '', '', 'Tanrı kaç tanedir?', '', 'Tanrı bir tanedir | Tanrı evrende tektir', '']);
+  // Yönetici: ayeti ezberden yazdırma sorusu (cevap = ayetin metni), yukarı taşı, sil
+  let r = o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'soru', bolum: '1', ayet: '4' });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  let y = o.istek({ action: 'sinavYonetim', token: o.yt, sinav: 'Deneme Sınavı' });
+  assert.strictEqual(y.sorular[2].soru, '1. Bölüm 4. ayeti ezberden yazın.');
+  assert.deepStrictEqual(j(y.sorular[2].kabul), [FATIHA[3]]);
+  assert.strictEqual(y.sorular[2].ayetKabul, true);
+  r = o.istek({ action: 'sinavSoruTasi', token: o.yt, sinav: 'Deneme Sınavı', satir: y.sorular[2].satir, yon: -1 });
+  y = o.istek({ action: 'sinavYonetim', token: o.yt, sinav: 'Deneme Sınavı' });
+  assert.deepStrictEqual(y.sorular.map(x => x.tur + x.sira), ['bosluk1', 'soru2', 'soru3']);
+  assert.strictEqual(y.sorular[1].ayet, '4');
+  r = o.istek({ action: 'sinavSoruSil', token: o.yt, sinav: 'Deneme Sınavı', satir: y.sorular[0].satir });
+  assert.strictEqual(r.ok, true);
+  y = o.istek({ action: 'sinavYonetim', token: o.yt, sinav: 'Deneme Sınavı' });
+  assert.deepStrictEqual(y.sorular.map(x => x.ayet + '/' + x.sira), ['4/1', '/2']);
+  assert.deepStrictEqual(o.sayfa('Sınav Soruları').veri.slice(1).map(x => x[1] + ':' + x[6]), ['2:Tanrı kaç tanedir?', '1:'], 'Sıra yeniden 1, 2 (satır yerleri değişmez)');
+  // Boşluk seçilmeden, metin değişmişken kaydedilmez
+  assert.strictEqual(o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'bosluk', bolum: '1', ayet: '2', konumlar: [] }).hata, 'eksik');
+  assert.strictEqual(o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'bosluk', bolum: '1', ayet: '2', metinKontrol: 'eski', konumlar: [[0, 4]] }).hata, 'degisti');
+  assert.strictEqual(o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'soru', soru: 'Boş?' }).hata, 'eksik');
+  // Kendi metniyle boşluk sorusu (yazarak)
+  r = o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'bosluk', cevaplama: 'yazarak', metin: 'Gökten gelen / belalara karşı', konumlar: [[0, 6], [15, 23]] });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  const g2 = o.istek({ action: 'sinavGetir', token: o.kt, sinav: 'Deneme Sınavı' });
+  assert.deepStrictEqual(j(g2.sinav.sorular[2]), { sira: 3, tur: 'bosluk', baslik: '', soru: '', cevaplama: 'yazarak', parcalar: [null, ' gelen / ', null, ' karşı'], bosluk: 2 });
+});
+
+test('sınav: gönderilir, öneri hesaplanır, bir kez gönderilir; geri çevrilince yeniden çözülür', () => {
+  const o = hazir();
+  sinavHazir(o);
+  o.sayfa('Sınav Kişileri').veri[1].splice(1, 4, 'Ayşe', 'Yılmaz', 'Kuzey', 'Mavi');
+  assert.strictEqual(o.istek({ action: 'sinavGonder', token: o.kt, sinav: 'Deneme Sınavı', soruSayisi: 3, cevaplar: [] }).hata, 'degisti');
+  assert.strictEqual(o.istek({ action: 'sinavGonder', token: o.kt, sinav: 'Deneme Sınavı', soruSayisi: 2, cevaplar: [{ sira: 1, bosluklar: ['x'] }] }).hata, 'degisti', 'boşluk sayısı tutmuyor');
+  assert.strictEqual(o.istek({ action: 'sinavGonder', token: o.yt, sinav: 'Deneme Sınavı', soruSayisi: 2, cevaplar: [] }).hata, 'yetki', 'yönetici önizlemesi gönderemez');
+  const r = o.istek({ action: 'sinavGonder', token: o.kt, sinav: 'Deneme Sınavı', soruSayisi: 2, cevaplar: [
+    { sira: 1, bosluklar: ['ÂLEMLERİN', ''] }, { sira: 2, yazi: 'tanrı bir tanedir!' }
+  ] });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.strictEqual(r.durum, 'bekliyor');
+  const c = o.sayfa('Sınav Cevapları').veri[1];
+  assert.deepStrictEqual(j(c.slice(1, 9)), ['Deneme Sınavı', 'ayse', 'Ayşe', 'Yılmaz', 'Kuzey', 'Mavi', '2 / 3', 'Onay Bekliyor']);
+  assert.strictEqual(c[10], '1) 1. ÂLEMLERİN 2. ___\n2) tanrı bir tanedir!');
+  // Bir daha gösterilmez, gönderilmez
+  assert.strictEqual(o.istek({ action: 'sinavGonder', token: o.kt, sinav: 'Deneme Sınavı', soruSayisi: 2, cevaplar: [] }).hata, 'gonderildi');
+  const g = o.istek({ action: 'sinavGetir', token: o.kt, sinav: 'Deneme Sınavı' });
+  assert.strictEqual(g.durum, 'bekliyor');
+  assert.strictEqual(g.sinav.sorular, undefined, 'sorular yeniden gelmez');
+  assert.strictEqual(yeniGiris(o).veri.sinavlar[0].durum, 'bekliyor');
+  // Yönetici
+  let y = o.istek({ action: 'sinavYonetim', token: o.yt, sinav: 'Deneme Sınavı' });
+  assert.strictEqual(y.sinavlar[0].bekleyen, 1);
+  const cv = y.cevaplar[0];
+  assert.deepStrictEqual([cv.kullanici, cv.ad, cv.durum, cv.dogru, cv.toplam], ['ayse', 'Ayşe Yılmaz', 'bekliyor', 2, 3]);
+  assert.deepStrictEqual(j(cv.sorular[0].o), [1, 0]);
+  assert.deepStrictEqual(j(cv.sorular[1].o), { t: 'tam', y: 100 });
+  // İşaret: yönetici 1.2'yi doğru sayar
+  let i = o.istek({ action: 'sinavCevapIsle', token: o.yt, id: cv.id, islem: 'isaret', isaret: { '1.2': 1, '9': 1 } });
+  assert.deepStrictEqual([i.dogru, i.toplam], [3, 3]);
+  assert.deepStrictEqual(j(i.isaret), { '1.2': 1 });
+  assert.strictEqual(o.sayfa('Sınav Cevapları').veri[1][7], '3 / 3');
+  // Geri çevir → yeniden çözülür
+  i = o.istek({ action: 'sinavCevapIsle', token: o.yt, id: cv.id, islem: 'geri' });
+  assert.strictEqual(i.ok, true);
+  assert.strictEqual(o.sayfa('Sınav Cevapları').veri[1][8], 'Geri Çevrildi');
+  const l = yeniGiris(o).veri.sinavlar[0];
+  assert.deepStrictEqual([l.durum, l.yeniden], ['yeni', true]);
+  assert.strictEqual(o.istek({ action: 'sinavGetir', token: o.kt, sinav: 'Deneme Sınavı' }).sinav.sorular.length, 2);
+  const r2 = o.istek({ action: 'sinavGonder', token: o.kt, sinav: 'Deneme Sınavı', soruSayisi: 2, cevaplar: [
+    { sira: 1, bosluklar: ['âlemlerin', 'mahsustur'] }, { sira: 2, yazi: 'Tanrı tektir' }
+  ] });
+  assert.strictEqual(r2.ok, true);
+  y = o.istek({ action: 'sinavYonetim', token: o.yt, sinav: 'Deneme Sınavı' });
+  assert.deepStrictEqual(y.cevaplar.map(x => x.durum + (x.enSon ? '*' : '')), ['bekliyor*', 'geri']);
+  assert.deepStrictEqual(j(y.cevaplar[0].sorular[1].o), { t: 'benzer', y: 80 }, '"Tanrı tektir" ≈ "Tanrı evrende tektir"');
+  // Gönderdim → Forma Gönderildi
+  i = o.istek({ action: 'sinavCevapIsle', token: o.yt, id: y.cevaplar[0].id, islem: 'gonderildi' });
+  assert.strictEqual(o.sayfa('Sınav Cevapları').veri[2][8], 'Forma Gönderildi');
+  assert.strictEqual(yeniGiris(o).veri.sinavlar[0].durum, 'gonderildi');
+  assert.strictEqual(o.istek({ action: 'sinavCevapIsle', token: o.yt, id: 'yok', islem: 'geri' }).hata, 'yok');
+  assert.strictEqual(o.istek({ action: 'sinavCevapIsle', token: o.kt, id: cv.id, islem: 'geri' }).hata, 'yetki');
+});
+
+test('sınav: önceden doldurulmuş form bağlantısı (ilk 4 soru kişiden, boşluklar "1. … 2. …"); sayı tutmazsa açılmaz', () => {
+  const o = hazir();
+  sinavHazir(o);
+  o.sayfa('Sınav Kişileri').veri[1].splice(1, 4, 'Ayşe Nur', 'Yılmaz', 'Batı', 'Mavi');
+  o.istek({ action: 'sinavGonder', token: o.kt, sinav: 'Deneme Sınavı', soruSayisi: 2, cevaplar: [
+    { sira: 1, bosluklar: ['Gökten', ''] }, { sira: 2, yazi: 'Tanrı bir & tanedir' }
+  ] });
+  let y = o.istek({ action: 'sinavYonetim', token: o.yt, sinav: 'Deneme Sınavı' });
+  const f = y.cevaplar[0].form;
+  assert.strictEqual(f.hata, undefined, JSON.stringify(f));
+  const e = JSON.parse(o.sayfa('Sınavlar').veri[1][4]).alanlar.map(a => a.e);
+  assert.strictEqual(f.url, 'https://docs.google.com/forms/d/e/' + FORM_ID + '/viewform?usp=pp_url' +
+    '&entry.' + e[0] + '=Ay%C5%9Fe+Nur&entry.' + e[1] + '=Y%C4%B1lmaz&entry.' + e[2] + '=Bat%C4%B1&entry.' + e[3] + '=Mavi' +
+    '&entry.' + e[4] + '=1.+G%C3%B6kten+2.+___&entry.' + e[5] + '=Tanr%C4%B1+bir+%26+tanedir');
+  assert.deepStrictEqual(j(f.alanlar.map(a => a.d)), ['Ayşe Nur', 'Yılmaz', 'Batı', 'Mavi', '1. Gökten 2. ___', 'Tanrı bir & tanedir']);
+  assert.strictEqual(f.uyarilar.length, 1, 'Bölge açılır listede yok');
+  assert.ok(/seçeneklerde yok/.test(f.uyarilar[0]), f.uyarilar[0]);
+  // Sınava soru eklendi ama formda yok: yeni cevabın bağlantısı açılmaz
+  o.istek({ action: 'sinavSoruKaydet', token: o.yt, sinav: 'Deneme Sınavı', tur: 'soru', soru: 'Ek?', kabul: ['x'] });
+  o.istek({ action: 'sinavCevapIsle', token: o.yt, id: y.cevaplar[0].id, islem: 'geri' });
+  o.istek({ action: 'sinavGonder', token: o.kt, sinav: 'Deneme Sınavı', soruSayisi: 3, cevaplar: [{ sira: 3, yazi: 'x' }] });
+  y = o.istek({ action: 'sinavYonetim', token: o.yt, sinav: 'Deneme Sınavı' });
+  assert.strictEqual(y.cevaplar[0].form.url, undefined);
+  assert.ok(/Formda 6 soru var, 7 olmalı/.test(y.cevaplar[0].form.hata), y.cevaplar[0].form.hata);
+  assert.strictEqual(y.cevaplar[1].form.url.length > 100, true, 'eski cevap kendi 2 sorusuyla hâlâ açılır');
+  // Çok uzun bağlantı uyarısı
+  o.istek({ action: 'sinavCevapIsle', token: o.yt, id: y.cevaplar[0].id, islem: 'geri' });
+  o.istek({ action: 'sinavGonder', token: o.kt, sinav: 'Deneme Sınavı', soruSayisi: 3, cevaplar: [{ sira: 2, yazi: 'ğ'.repeat(2999) }] });
+  y = o.istek({ action: 'sinavYonetim', token: o.yt, sinav: 'Deneme Sınavı' });
+  assert.ok(y.cevaplar[0].form.hata, 'sayı yine tutmuyor');
+  const uzun = o.b.formBaglantisi_({ id: 'x', alanlar: [1, 2, 3, 4, 5].map(n => ({ e: String(n), b: 'S' + n })) },
+    [{ s: 1, t: 'soru', c: 'ğ'.repeat(1500) }], { isim: 'A', soyad: 'B', bolge: 'C', takim: 'D' });
+  assert.ok(uzun.url && /çok uzun/.test(uzun.uyarilar.join(' ')), JSON.stringify(uzun.uyarilar));
 });
 
 test('aralık yazısı', () => {

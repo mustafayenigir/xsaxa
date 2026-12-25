@@ -35,6 +35,16 @@
  *                   I: ⭐ ezberden yazılan | J: 🔥 seri (gün) | K: en uzun seri | L: Son çalışma
  *                   M ve sonrası: ayet ayet ilerleme (otomatik)
  *
+ * SINAV (isteğe bağlı; yalnızca seçtiğiniz kişiler görür) — ayrıntı: KURULUM.md "Sınav"
+ *  7. "Sınavlar"        A: Sınav adı | B: Google Form bağlantısı (…/viewform ya da forms.gle) | C: Durum (Açık / Kapalı)
+ *                       D: Açıklama | E: Form bilgisi (site yazar) | F: Oluşturma
+ *  8. "Sınav Soruları"  A: Sınav | B: Sıra | C: Tür (Boşluk / Soru) | D: Cevaplama (Seçerek / Yazarak) | E: Bölüm | F: Ayet
+ *                       G: Soru | H: Metin | I: Kabul edilen cevaplar ( | ile) | J: Çeldiriciler | K: Boşluklar | L: Konumlar
+ *  9. "Sınav Kişileri"  A: Kullanıcı adı | B: İsim | C: Soyad | D: Bölge | E: Takım | F ve sonrası: her sınava bir ☑ sütunu
+ * 10. "Sınav Cevapları" site yazar: Tarih | Sınav | Kullanıcı | İsim | Soyad | Bölge | Takım | Doğru | Durum | … | Veri
+ *   - Formun ilk 4 sorusu her zaman İsim, Soyad, Bölge, Takım'dır; 5. sorusu sınavın 1. sorusudur.
+ *   - Sınavı yalnızca Durum "Açık" ve kendi satırında ☑ olan kişi görür; diğerlerine sınav bilgisi hiç gitmez.
+ *
  * TEKRAR SİSTEMİ (Leitner kutuları): her katılımcının her ayeti bir kutudadır.
  *   ⚪ yeni · 🔴 1. kutu (her gün) · 🟠 2. kutu (3 günde bir) · 🟡 3. kutu (haftada bir) · 🟢 4. kutu (ayda bir)
  *   - İlk kez çalışılan ayet 🔴 olur. Tekrar günü gelmiş ayet %90+ yapılırsa bir üst kutuya çıkar.
@@ -46,7 +56,7 @@
  */
 
 // ======================= AYARLAR (isterseniz değiştirin) =======================
-const SURUM = '2.0.0';
+const SURUM = '2.1.0';
 
 // Betik E-Tablonun içinden (Uzantılar ▸ Apps Script) açıldıysa boş bırakın.
 // Ayrı bir betikse E-Tablonun adresindeki /d/ ile /edit arasındaki kimliği yazın.
@@ -105,9 +115,30 @@ const TANIMLAR = {
     takma: ['ilerleme', 'ilerlemeler'],
     basliklar: ['Kullanıcı', 'Ad', 'Çalışma Sayısı', 'Çalışılan Ayet', '🔴 Kırmızı', '🟠 Turuncu', '🟡 Sarı', '🟢 Yeşil',
       '⭐ Ezberden Yazdı', '🔥 Seri (gün)', 'En Uzun Seri', 'Son Çalışma', 'İlerleme (otomatik)']
+  },
+  sinav: {
+    ad: 'Sınavlar', metinSutunlari: ['A:B', 'D:E'],
+    takma: ['sinavlar', 'sinav'],
+    basliklar: ['Sınav Adı', 'Form Bağlantısı', 'Durum (Açık / Kapalı)', 'Açıklama (katılımcı görür)', 'Form Bilgisi (otomatik)', 'Oluşturma']
+  },
+  sinavSoru: {
+    ad: 'Sınav Soruları', metinSutunlari: ['G:L'],
+    takma: ['sinav sorulari', 'sinav soru'],
+    basliklar: ['Sınav', 'Sıra', 'Tür (Boşluk / Soru)', 'Cevaplama (Seçerek / Yazarak)', 'Bölüm', 'Ayet', 'Soru (yönerge)',
+      'Metin (boşsa ayetin metni)', 'Kabul Edilen Cevaplar ( | ile)', 'Çeldiriciler ( | ile, isteğe bağlı)', 'Boşluklar (yönetici seçer)', 'Konumlar (otomatik)']
+  },
+  sinavKisi: {
+    ad: 'Sınav Kişileri', metinSutunlari: ['A:E'],
+    takma: ['sinav kisileri', 'sinav kisi', 'sinav katilimcilari'],
+    basliklar: ['Kullanıcı Adı', 'İsim', 'Soyad', 'Bölge', 'Takım']
+  },
+  sinavCevap: {
+    ad: 'Sınav Cevapları',
+    takma: ['sinav cevaplari', 'sinav cevap', 'sinav sonuclari'],
+    basliklar: ['Tarih', 'Sınav', 'Kullanıcı', 'İsim', 'Soyad', 'Bölge', 'Takım', 'Doğru (öneri)', 'Durum', 'Durum Tarihi', 'Cevaplar', 'Veri (otomatik)']
   }
 };
-const SAYFA_SIRASI = ['ayar', 'icerik', 'kullanici', 'yonetici', 'calisma', 'ilerleme'];
+const SAYFA_SIRASI = ['ayar', 'icerik', 'kullanici', 'yonetici', 'calisma', 'ilerleme', 'sinav', 'sinavSoru', 'sinavKisi', 'sinavCevap'];
 
 const AYAR_SATIRLARI = [
   ['Üst Başlık', '', 'Ana sayfada en üstte büyük yazılır. Boşsa görünmez.'],
@@ -177,7 +208,7 @@ function kurulum() {
   return adlar;
 }
 
-const SADECE_OKUMA = { giris: 1, baslangic: 1, calismalarim: 1, yonetimVeri: 1, kisiVerisi: 1 };
+const SADECE_OKUMA = { giris: 1, baslangic: 1, calismalarim: 1, yonetimVeri: 1, kisiVerisi: 1, sinavGetir: 1, sinavYonetim: 1 };
 
 function doPost(e) {
   let b;
@@ -213,6 +244,16 @@ function yonlendir_(islem, b) {
     case 'yonetimVeri': return yonetimVeri_(b);
     case 'kisiVerisi': return kisiVerisi_(b);
     case 'bosluklariKaydet': return bosluklariKaydet_(b);
+    case 'sinavGetir': return sinavGetir_(b);
+    case 'sinavGonder': return sinavGonder_(b);
+    case 'sinavYonetim': return sinavYonetim_(b);
+    case 'sinavKaydet': return sinavKaydet_(b);
+    case 'sinavFormOku': return sinavFormOku_(b);
+    case 'sinavSoruKaydet': return sinavSoruKaydet_(b);
+    case 'sinavSoruSil': return sinavSoruSil_(b);
+    case 'sinavSoruTasi': return sinavSoruTasi_(b);
+    case 'sinavKisiAyarla': return sinavKisiAyarla_(b);
+    case 'sinavCevapIsle': return sinavCevapIsle_(b);
     default: return hata_('gecersiz', 'Bilinmeyen işlem: ' + islem);
   }
 }
@@ -501,7 +542,11 @@ function baslangicVerisi_(o) {
     ilerleme: {},
     seri: seriGoster_(null, tk.bugun)
   };
-  if (o.rol === 'katilimci') Object.assign(v, kisiIlerlemesi_(o.kullanici, ay, tk));
+  if (o.rol === 'katilimci') {
+    Object.assign(v, kisiIlerlemesi_(o.kullanici, ay, tk));
+    const sl = sinavListesi_(o.kullanici); // atanmamış kişiye "sinavlar" alanı hiç gitmez
+    if (sl.length) v.sinavlar = sl;
+  }
   return Object.assign(v, takvimBilgisi_(tk));
 }
 
@@ -650,8 +695,11 @@ function kisiVerisi_(b) {
   const ay = ayarlarOku_(), tk = takvim_();
   const kullanici = kisi ? kisi.kullanici : hucre_(t.satirlar[i][0]);
   const ad = kisi ? (kisi.ad || kisi.kullanici) : (hucre_(t.satirlar[i][1]) || kullanici);
-  return Object.assign({ ok: true, kisi: { kullanici: kullanici, ad: ad } }, kisiIlerlemesi_(kullanici, ay, tk),
+  const v = Object.assign({ ok: true, kisi: { kullanici: kullanici, ad: ad } }, kisiIlerlemesi_(kullanici, ay, tk),
     { liste: calismaListesi_(sade_(kullanici)) }, takvimBilgisi_(tk));
+  const sl = sinavListesi_(kullanici); // yönetici, kişinin gördüğü sınavları aynen görür
+  if (sl.length) v.sinavlar = sl;
+  return v;
 }
 
 /** Yönetici bir ayette boşluk olacak yerleri seçer: D'ye boşluklar, E'ye konumlar yazılır. Boş liste = otomatik. */
@@ -673,6 +721,840 @@ function bosluklariKaydet_(b) {
     konumlar.length ? yazi_(JSON.stringify(konumlar)) : ''
   ]]);
   return { ok: true, konumlar: konumlar };
+}
+
+// ------------------------------------------------------------------ sınav
+//
+// Görünürlük kuralı: bir katılımcı bir sınavı YALNIZCA şu üçü birden doğruysa görür:
+//   1) "Sınavlar" sayfasında Durum "Açık",  2) "Sınav Kişileri"nde o sınavın sütununda ☑,
+//   3) sınavda en az bir soru var. Biri eksikse sunucu o kişiye sınavla ilgili HİÇBİR bilgi göndermez.
+// Cevaplar sitede toplanır; yönetici onaylayınca Google Form doldurulmuş olarak açılır, Gönder'e yönetici basar.
+
+const SINAV_DURUM = { bekliyor: 'Onay Bekliyor', gonderildi: 'Forma Gönderildi', geri: 'Geri Çevrildi' };
+const SINAV_SABIT = ['İsim', 'Soyad', 'Bölge', 'Takım']; // formun ilk 4 sorusu ("Sınav Kişileri" B–E)
+const SINAV_KISI_SUTUN = 6;          // "Sınav Kişileri": F'den itibaren her sınava bir ☑ sütunu
+const SINAV_EN_COK_SORU = 200;
+const SINAV_CEVAP_EN_UZUN = 3000;    // bir cevap en çok kaç karakter
+const FORM_BAGLANTI_SINIRI = 7000;   // bundan uzun önceden doldurulmuş bağlantıda uyarı
+const FORM_TURLERI = { 0: 'Kısa yanıt', 1: 'Paragraf', 2: 'Çoktan seçmeli', 3: 'Açılır liste', 4: 'Onay kutuları', 5: 'Doğrusal ölçek', 7: 'Tablo', 9: 'Tarih', 10: 'Saat', 13: 'Dosya' };
+
+/** ☑, TRUE, evet, x, 1… işaretli sayılır. */
+function evetMi_(v) {
+  if (v === true) return true;
+  if (v === false || v === null || v === undefined) return false;
+  const s = sade_(hucre_(v));
+  return ['true', 'dogru', 'evet', 'e', 'yes', 'y', 'x', '1', 'var', 'tik', 'tikli', 'secili', '✓', '✔', '☑', '✅'].indexOf(s) >= 0;
+}
+
+/** Durum "Açık" (ya da evet/aktif) değilse kapalıdır: boş hücre = kapalı. */
+function acikMi_(v) {
+  if (v === true) return true;
+  const s = sade_(hucre_(v));
+  return s.indexOf('acik') === 0 || ['evet', 'aktif', 'true', 'yes', 'open', '1'].indexOf(s) >= 0;
+}
+
+function cokSatir_(v) { return String(v === null || v === undefined ? '' : v).replace(/\r\n?/g, '\n').trim(); }
+function satirsiz_(s) { return String(s || '').split(/\s*[\/\n]\s*/).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(); }
+function bolumAdi_(ad) { return /^\d+$/.test(ad) ? ad + '. Bölüm' : ad; }
+function ayetAdi_(no) { return /^\d+$/.test(no) ? no + '. ayet' : no; }
+function liste_(v, enCok) {
+  return (Array.isArray(v) ? v : String(v === null || v === undefined ? '' : v).split('|'))
+    .map(function (x) { return cokSatir_(x).replace(/\|/g, ' '); }).filter(Boolean).slice(0, enCok || 50);
+}
+
+/** "Sınavlar" sayfası: [{ ad, anahtar, baglanti, acik, aciklama, form, olusturma, satir }] */
+function sinavlarOku_() {
+  const sh = sayfaBul_('sinav');
+  if (!sh) return [];
+  const son = sh.getLastRow();
+  if (son < 2) return [];
+  const liste = [], var_ = {};
+  sh.getRange(2, 1, son - 1, 6).getValues().forEach(function (r, i) {
+    const ad = tekSatir_(hucre_(r[0])).slice(0, 80);
+    const k = sade_(ad);
+    if (!ad || var_[k]) return;
+    var_[k] = true;
+    let form = null;
+    try { form = JSON.parse(hucre_(r[4]) || 'null'); } catch (err) { form = null; }
+    liste.push({
+      ad: ad, anahtar: k, baglanti: tekSatir_(hucre_(r[1])), acik: acikMi_(r[2]),
+      aciklama: cokSatir_(hucre_(r[3])).slice(0, 2000), form: form && Array.isArray(form.alanlar) ? form : null,
+      olusturma: hucre_tarihSaat_(r[5]), satir: i + 2
+    });
+  });
+  return liste;
+}
+
+function sinavBul_(ad) {
+  const k = sade_(ad);
+  if (!k) return null;
+  return sinavlarOku_().filter(function (s) { return s.anahtar === k; })[0] || null;
+}
+
+/**
+ * "Sınav Kişileri": { sh, sutunlar: { sınav: sütun }, kisiler: { kullanıcı: { satir, kullanici, isim, soyad, bolge, takim, atama } } }
+ * olustur false ise sayfa yoksa boş döner (okuma isteklerinde sayfa oluşturulmaz).
+ */
+function sinavKisileri_(olustur) {
+  const sh = olustur ? sayfa_('sinavKisi') : sayfaBul_('sinavKisi');
+  const s = { sh: sh, sutunlar: {}, kisiler: {} };
+  if (!sh) return s;
+  const son = sh.getLastRow();
+  if (son < 1) return s;
+  const genis = Math.max(sh.getLastColumn(), 5);
+  const veri = sh.getRange(1, 1, son, genis).getValues();
+  veri[0].forEach(function (b, c) {
+    if (c < SINAV_KISI_SUTUN - 1) return;
+    const k = sade_(tekSatir_(hucre_(b)));
+    if (k && s.sutunlar[k] === undefined) s.sutunlar[k] = c + 1;
+  });
+  for (let i = 1; i < veri.length; i++) {
+    const r = veri[i];
+    const ku = tekSatir_(hucre_(r[0]));
+    const k = sade_(ku);
+    if (!k || s.kisiler[k]) continue;
+    const atama = {};
+    Object.keys(s.sutunlar).forEach(function (sa) { if (evetMi_(r[s.sutunlar[sa] - 1])) atama[sa] = true; });
+    s.kisiler[k] = {
+      satir: i + 1, kullanici: ku, isim: tekSatir_(hucre_(r[1])), soyad: tekSatir_(hucre_(r[2])),
+      bolge: tekSatir_(hucre_(r[3])), takim: tekSatir_(hucre_(r[4])), atama: atama
+    };
+  }
+  return s;
+}
+
+/** Sınavın ☑ sütunu; yoksa açılır (var olan kişilerin satırlarına boş ☐ konur). */
+function sinavSutunu_(sk, sinav) {
+  if (sk.sutunlar[sinav.anahtar] !== undefined) return sk.sutunlar[sinav.anahtar];
+  const sh = sk.sh;
+  let sutun = SINAV_KISI_SUTUN;
+  Object.keys(sk.sutunlar).forEach(function (k) { sutun = Math.max(sutun, sk.sutunlar[k] + 1); });
+  sutun = Math.max(sutun, sh.getLastColumn() + 1);
+  sh.getRange(1, sutun).setValue(yazi_(sinav.ad)).setFontWeight('bold');
+  const son = sh.getLastRow();
+  if (son >= 2) sh.getRange(2, sutun, son - 1, 1).insertCheckboxes();
+  sk.sutunlar[sinav.anahtar] = sutun;
+  return sutun;
+}
+
+function sinavErisim_(kullanici, sinav) {
+  if (!sinav || !sinav.acik) return false;
+  const kisi = sinavKisileri_(false).kisiler[sade_(kullanici)];
+  return !!(kisi && kisi.atama[sinav.anahtar]);
+}
+
+/** Bir sınavın soruları, Sıra'ya göre. sira: 1, 2, 3… (formda 5., 6., 7.… soru) */
+function sinavSorulari_(sinavAnahtari, ic) {
+  const sh = sayfaBul_('sinavSoru');
+  if (!sh) return [];
+  const son = sh.getLastRow();
+  if (son < 2) return [];
+  const liste = [];
+  sh.getRange(2, 1, son - 1, 12).getValues().forEach(function (r, i) {
+    if (sade_(tekSatir_(hucre_(r[0]))) !== sinavAnahtari) return;
+    if (!ic) ic = icerikOku_();
+    liste.push(soruCoz_(r, i + 2, ic));
+  });
+  liste.sort(function (a, b) { return (a.siraHam - b.siraHam) || (a.satir - b.satir); });
+  liste.forEach(function (s, i) { s.sira = i + 1; });
+  return liste;
+}
+
+function soruSayilari_() {
+  const sh = sayfaBul_('sinavSoru');
+  const say = {};
+  if (!sh || sh.getLastRow() < 2) return say;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) {
+    const k = sade_(tekSatir_(hucre_(r[0])));
+    if (k) say[k] = (say[k] || 0) + 1;
+  });
+  return say;
+}
+
+function soruCoz_(r, satir, ic) {
+  const tur = sade_(hucre_(r[2])).indexOf('bos') === 0 ? 'bosluk' : 'soru';
+  const bolumAd = tekSatir_(hucre_(r[4])), ayetNo = tekSatir_(hucre_(r[5]));
+  const bolum = bolumAd ? ic.bolumler.filter(function (b) { return b.anahtar === sade_(bolumAd); })[0] || null : null;
+  const ayet = bolum && ayetNo ? bolum.ayetler.filter(function (a) { return sade_(a.no) === sade_(ayetNo); })[0] || null : null;
+  const siraHam = Number(String(hucre_(r[1])).replace(',', '.'));
+  const s = {
+    satir: satir, siraHam: isFinite(siraHam) && String(hucre_(r[1])).trim() !== '' ? siraHam : 1e9,
+    tur: tur, bolum: bolum ? bolum.ad : bolumAd, bolumAnahtar: bolum ? bolum.anahtar : '', ayet: ayet ? ayet.no : ayetNo,
+    soru: cokSatir_(hucre_(r[6])).slice(0, 2000), uyarilar: []
+  };
+  s.baslik = bolumAd ? bolumAdi_(s.bolum) + (s.ayet ? ' · ' + ayetAdi_(s.ayet) : '') : '';
+  if (bolumAd && !ayet) s.uyarilar.push('Ayet "İçerik" sayfasında bulunamadı: ' + bolumAd + (ayetNo ? ' / ' + ayetNo : '') + '.');
+  if (tur === 'bosluk') {
+    s.cevaplama = sade_(hucre_(r[3])).indexOf('yaz') === 0 ? 'yazarak' : 'secerek';
+    const ozel = cokSatir_(hucre_(r[7]));
+    s.metin = ozel || (ayet ? ayet.metin : '');
+    s.ozelMetin = !!ozel;
+    s.celdirici = liste_(hucre_(r[9]), 30).map(satirsiz_);
+    s.konumlar = [];
+    const parcalar = String(hucre_(r[10])).split('|').map(tekSatir_).filter(Boolean);
+    if (s.metin && parcalar.length) {
+      const bul = konumlariBul_(s.metin, parcalar, hucre_(r[11]));
+      s.konumlar = bul.konumlar;
+      if (bul.bulunamayan.length) s.uyarilar.push('Boşluk metinde bulunamadı: ' + bul.bulunamayan.join(', ') + '.');
+    }
+    if (!s.metin) s.uyarilar.push('Metin yok: bir ayet seçin ya da "Metin" sütununa yazın.');
+    else if (!s.konumlar.length) s.uyarilar.push('Boşluk seçilmedi.');
+  } else {
+    s.kabul = liste_(hucre_(r[8]), 20);
+    s.ayetKabul = !s.kabul.length && !!ayet;
+    if (s.ayetKabul) s.kabul = [ayet.metin];
+    s.ozelSoru = !!s.soru;
+    if (!s.soru && ayet) s.soru = bolumAdi_(bolum.ad) + ' ' + ayetAdi_(ayet.no) + 'i ezberden yazın.';
+    if (!s.soru) s.uyarilar.push('Soru metni yok.');
+    if (!s.kabul.length) s.uyarilar.push('Kabul edilen cevap yok (öneri yapılamaz).');
+  }
+  return s;
+}
+
+/** Katılımcıya gidecek soru: cevaplar YOK. Boşluk metni parçalara bölünür (null = boşluk). */
+function istemciSorusu_(s) {
+  const x = { sira: s.sira, tur: s.tur, baslik: s.baslik, soru: s.soru };
+  if (s.tur === 'bosluk') {
+    x.cevaplama = s.cevaplama;
+    x.parcalar = [];
+    let bas = 0;
+    s.konumlar.forEach(function (k) {
+      if (k[0] > bas) x.parcalar.push(s.metin.slice(bas, k[0]));
+      x.parcalar.push(null);
+      bas = k[1];
+    });
+    if (bas < s.metin.length) x.parcalar.push(s.metin.slice(bas));
+    x.bosluk = s.konumlar.length;
+    if (s.cevaplama === 'secerek') x.havuz = havuzYap_(s);
+  }
+  return x;
+}
+
+/** Seçerek boşluk: cevaplar + çeldiriciler, karışık. Çeldirici yazılmamışsa metnin diğer kelimelerinden. */
+function havuzYap_(s) {
+  const cevaplar = s.konumlar.map(function (k) { return satirsiz_(s.metin.slice(k[0], k[1])); });
+  const yasak = {};
+  cevaplar.forEach(function (c) { yasak[kelimeSade_(c)] = true; });
+  let celdirici = s.celdirici.filter(function (c) { const k = kelimeSade_(c); if (!k || yasak[k]) return false; yasak[k] = true; return true; });
+  if (!celdirici.length) {
+    const adaylar = [];
+    (s.metin.match(/[\p{L}\p{M}\p{N}]+/gu) || []).forEach(function (w) {
+      const k = kelimeSade_(w);
+      if (w.replace(/\p{M}/gu, '').length >= 3 && k && !yasak[k]) { yasak[k] = true; adaylar.push(w); }
+    });
+    celdirici = karistir_(adaylar).slice(0, Math.min(4, Math.max(2, Math.ceil(cevaplar.length / 2))));
+  }
+  return karistir_(cevaplar.concat(celdirici));
+}
+
+function karistir_(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+
+/** Kişinin her sınav için en son cevap satırı: { sınav: { durum: 'bekliyor'|'gonderildi'|'geri', tarih } } */
+function sonCevaplar_(kullanici) {
+  const sh = sayfaBul_('sinavCevap');
+  const s = {};
+  if (!sh || sh.getLastRow() < 2) return s;
+  const aranan = sade_(kullanici);
+  sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().forEach(function (r) {
+    if (sade_(hucre_(r[2])) !== aranan) return;
+    const k = sade_(tekSatir_(hucre_(r[1])));
+    if (k) s[k] = { durum: durumKodu_(r[8]), tarih: hucre_tarihSaat_(r[0]) };
+  });
+  return s;
+}
+
+function durumKodu_(v) {
+  const s = sade_(hucre_(v));
+  if (s.indexOf('forma') === 0 || s.indexOf('gonderildi') === 0 || s.indexOf('tamam') === 0) return 'gonderildi';
+  if (s.indexOf('geri') === 0 || s.indexOf('iade') === 0) return 'geri';
+  return 'bekliyor';
+}
+
+/** Katılımcının göreceği sınavlar (soru yok). Atanmamışsa ya da sınav kapalıysa boş liste. */
+function sinavListesi_(kullanici) {
+  const kisi = sinavKisileri_(false).kisiler[sade_(kullanici)];
+  if (!kisi || !Object.keys(kisi.atama).length) return [];
+  const sinavlar = sinavlarOku_().filter(function (s) { return s.acik && kisi.atama[s.anahtar]; });
+  if (!sinavlar.length) return [];
+  const say = soruSayilari_();
+  const son = sonCevaplar_(kullanici);
+  return sinavlar.filter(function (s) { return say[s.anahtar] > 0; }).map(function (s) {
+    const c = son[s.anahtar];
+    return {
+      ad: s.ad, aciklama: s.aciklama, soruSayisi: say[s.anahtar],
+      durum: c && c.durum !== 'geri' ? c.durum : 'yeni', yeniden: !!(c && c.durum === 'geri'), tarih: c ? c.tarih : ''
+    };
+  });
+}
+
+/** Katılımcı: sınavı çözmek için açar. Yönetici: önizleme (atama gerekmez, gönderemez). */
+function sinavGetir_(b) {
+  const o = oturum_(b);
+  const sinav = sinavBul_(b.sinav);
+  const yok = hata_('yok', 'Bu sınav bulunamadı.');
+  if (!sinav) return yok;
+  if (o.rol !== 'yonetici') {
+    if (!sinavErisim_(o.kullanici, sinav)) return yok;
+    const c = sonCevaplar_(o.kullanici)[sinav.anahtar];
+    if (c && c.durum !== 'geri') return { ok: true, durum: c.durum, tarih: c.tarih, sinav: { ad: sinav.ad, aciklama: sinav.aciklama } };
+  }
+  const sorular = sinavSorulari_(sinav.anahtar);
+  if (!sorular.length && o.rol !== 'yonetici') return yok;
+  return {
+    ok: true, durum: 'yeni', onizleme: o.rol === 'yonetici',
+    sinav: { ad: sinav.ad, aciklama: sinav.aciklama, sorular: sorular.map(istemciSorusu_) }
+  };
+}
+
+/**
+ * Katılımcı cevaplarını gönderir: b.cevaplar = [{ sira, bosluklar: ['..'] } | { sira, yazi: '..' }]
+ * Bir sınav bir kez gönderilir; yönetici "Geri çevir" derse yeniden çözülebilir.
+ */
+function sinavGonder_(b) {
+  const o = oturum_(b);
+  if (o.rol === 'yonetici') return hata_('yetki', 'Önizlemede sınav gönderilmez.');
+  const sinav = sinavBul_(b.sinav);
+  if (!sinav || !sinavErisim_(o.kullanici, sinav)) return hata_('yok', 'Bu sınav bulunamadı.');
+  const once = sonCevaplar_(o.kullanici)[sinav.anahtar];
+  if (once && once.durum !== 'geri') return hata_('gonderildi', 'Bu sınavı zaten gönderdiniz.');
+  const sorular = sinavSorulari_(sinav.anahtar);
+  if (!sorular.length) return hata_('yok', 'Bu sınav bulunamadı.');
+  const gelen = {};
+  (Array.isArray(b.cevaplar) ? b.cevaplar : []).slice(0, 1000).forEach(function (c) { if (c && c.sira) gelen[Number(c.sira)] = c; });
+  // Sınav çözülürken yönetici soruları değiştirdiyse cevaplar karışmasın
+  const degisti = Number(b.soruSayisi) !== sorular.length || sorular.some(function (s) {
+    const c = gelen[s.sira];
+    return s.tur === 'bosluk' && c && Array.isArray(c.bosluklar) && c.bosluklar.length !== s.konumlar.length;
+  });
+  if (degisti) return hata_('degisti', 'Siz çözerken sınav değişti. Sayfayı yenileyin; yazdıklarınız saklı kalır.');
+
+  const q = sorular.map(function (s) { return degerlendir_(s, gelen[s.sira]); });
+  const id = Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+  const kisi = sinavKisileri_(false).kisiler[sade_(o.kullanici)] || {};
+  const zaman = Utilities.formatDate(simdi_(), SAAT_DILIMI, 'dd.MM.yyyy HH:mm');
+  const d = dogruSay_(q, {});
+  sayfa_('sinavCevap').appendRow([
+    zaman, yazi_(sinav.ad), yazi_(o.kullanici), yazi_(kisi.isim || ''), yazi_(kisi.soyad || ''), yazi_(kisi.bolge || ''), yazi_(kisi.takim || ''),
+    yazi_(d.dogru + ' / ' + d.toplam), SINAV_DURUM.bekliyor, zaman,
+    yazi_(okunurCevaplar_(q)), yazi_(JSON.stringify({ id: id, q: q, isaret: {} }))
+  ]);
+  return { ok: true, durum: 'bekliyor', tarih: zaman };
+}
+
+/** s: soru, c: gelen cevap → { s: sıra, t: tür, b: başlık, q: soru, c: cevap, d: doğru(lar), o: öneri } */
+function degerlendir_(s, c) {
+  if (s.tur === 'bosluk') {
+    const dogrular = s.konumlar.map(function (k) { return satirsiz_(s.metin.slice(k[0], k[1])); });
+    const yazilan = dogrular.map(function (x, i) {
+      return tekSatir_(c && Array.isArray(c.bosluklar) ? c.bosluklar[i] : '').slice(0, 300);
+    });
+    return {
+      s: s.sira, t: 'bosluk', b: s.baslik, q: s.soru, c: yazilan, d: dogrular,
+      o: yazilan.map(function (y, i) { return y && kelimeSade_(y) === kelimeSade_(dogrular[i]) ? 1 : 0; })
+    };
+  }
+  const yazi = cokSatir_(c && c.yazi).slice(0, SINAV_CEVAP_EN_UZUN);
+  return { s: s.sira, t: 'soru', b: s.baslik, q: s.soru, c: yazi, d: s.kabul, o: soruOnerisi_(yazi, s.kabul) };
+}
+
+/** Serbest soru için yalnızca öneri: tam (✓), benzer (≈ %), yanlış (✗), boş. Kararı yönetici verir. */
+function soruOnerisi_(yazi, kabul) {
+  if (!kelimeSade_(yazi)) return { t: 'bos', y: 0 };
+  let en = 0;
+  for (let i = 0; i < kabul.length; i++) {
+    if (kelimeSade_(yazi) === kelimeSade_(kabul[i])) return { t: 'tam', y: 100 };
+    en = Math.max(en, benzerlik_(yazi, kabul[i]));
+  }
+  return { t: en >= 70 ? 'benzer' : 'yanlis', y: en };
+}
+
+/** Kelime kelime benzerlik (en uzun ortak dizi), yüzde. */
+function benzerlik_(a, b) {
+  const x = kelimeSade_(a).split(' ').filter(Boolean).slice(0, 400);
+  const y = kelimeSade_(b).split(' ').filter(Boolean).slice(0, 400);
+  if (!x.length || !y.length) return 0;
+  let onceki = [];
+  for (let j = 0; j <= y.length; j++) onceki.push(0);
+  for (let i = 1; i <= x.length; i++) {
+    const simdiki = [0];
+    for (let j = 1; j <= y.length; j++) simdiki.push(x[i - 1] === y[j - 1] ? onceki[j - 1] + 1 : Math.max(onceki[j], simdiki[j - 1]));
+    onceki = simdiki;
+  }
+  return Math.round(200 * onceki[y.length] / (x.length + y.length));
+}
+
+/** Yöneticinin işaretleri öneriyi geçersiz kılar. isaret: { '3': 1, '1.2': 0 } (soru / boşluk) */
+function dogruSay_(q, isaret) {
+  let dogru = 0, toplam = 0;
+  q.forEach(function (x) {
+    if (x.t === 'bosluk') {
+      x.o.forEach(function (o, i) {
+        const k = x.s + '.' + (i + 1);
+        toplam++;
+        if (isaret[k] !== undefined ? isaret[k] : o) dogru++;
+      });
+    } else {
+      toplam++;
+      if (isaret[String(x.s)] !== undefined ? isaret[String(x.s)] : x.o.t === 'tam') dogru++;
+    }
+  });
+  return { dogru: dogru, toplam: toplam };
+}
+
+/** Forma yazılacak cevap: boşlukta "1. Gökten 2. belalara" (boş boşluk "___"), soruda yazılanın aynısı. */
+function formCevabi_(x) {
+  if (x.t === 'bosluk') return x.c.map(function (y, i) { return (i + 1) + '. ' + (y || '___'); }).join(' ');
+  return x.c;
+}
+
+function okunurCevaplar_(q) {
+  return q.map(function (x) { return x.s + ') ' + formCevabi_(x); }).join('\n').slice(0, 45000);
+}
+
+// ---------- form
+
+/** Formun soru listesini okur: { id, baslik, alanlar: [{ e: entry, b: başlık, t: tür, s: seçenekler, z: zorunlu }], okundu } */
+function formOku_(baglanti) {
+  const adres = tekSatir_(baglanti);
+  if (!/^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)/i.test(adres)) {
+    dur_('gecersiz', 'Form bağlantısı "https://docs.google.com/forms/…" ya da "https://forms.gle/…" ile başlamalı.');
+  }
+  if (/\/forms\/d\/(?!e\/)[^\/]+\/(edit|prefill)/i.test(adres)) {
+    dur_('gecersiz', 'Bu, formun DÜZENLEME bağlantısı. Formda "Gönder" ▸ 🔗 ile alınan bağlantıyı (…/viewform ya da forms.gle/…) yazın.');
+  }
+  let html = '', kod = 0;
+  try {
+    const y = UrlFetchApp.fetch(adres, { muteHttpExceptions: true, followRedirects: true });
+    kod = y.getResponseCode();
+    html = y.getContentText();
+  } catch (err) {
+    html = '';
+  }
+  const linkId = (adres.match(/\/forms\/d\/e\/([A-Za-z0-9_-]+)/) || [])[1] || '';
+  const okundu = Utilities.formatDate(simdi_(), SAAT_DILIMI, 'dd.MM.yyyy HH:mm');
+  const m = html.match(/FB_PUBLIC_LOAD_DATA_\s*=\s*([\s\S]*?);\s*<\/script>/);
+  if (m) {
+    let d = null;
+    try { d = JSON.parse(m[1]); } catch (err) { d = null; }
+    const id = (html.match(/\/forms\/d\/e\/([A-Za-z0-9_-]{10,})\//) || [])[1] || linkId;
+    if (d && Array.isArray(d[1]) && id) {
+      const alanlar = [];
+      (d[1][1] || []).forEach(function (q) {
+        if (!Array.isArray(q) || !Array.isArray(q[4]) || !q[4].length || !Array.isArray(q[4][0])) return;
+        const g = q[4][0];
+        const ilk = String(q[1] || '').split('\n').map(tekSatir_).filter(Boolean)[0] || '';
+        const a = { e: String(g[0]), b: ilk.slice(0, 120) || '(başlıksız soru)', t: Number(q[3]) };
+        if (Array.isArray(g[1]) && g[1].length) {
+          a.s = g[1].map(function (x) { return Array.isArray(x) ? String(x[0] === null || x[0] === undefined ? '' : x[0]) : ''; }).filter(Boolean).slice(0, 100);
+          if (!a.s.length) delete a.s;
+        }
+        if (g[2]) a.z = 1;
+        if (q[4].length > 1) a.c = q[4].length;
+        alanlar.push(a);
+      });
+      const baslik = tekSatir_(String(d[1][8] || d[3] || '')).slice(0, 150);
+      return { id: id, baslik: baslik, alanlar: alanlar, okundu: okundu, kaynak: 'form' };
+    }
+  }
+  // Yedek yol: "⋮ ▸ Önceden doldurulmuş bağlantı al" ile alınan bağlantıdaki entry.… numaraları (sırasıyla)
+  const onceden = [];
+  (adres.split('?')[1] || '').split('&').forEach(function (p) {
+    const x = p.match(/^entry\.(\d+)=/);
+    if (x && onceden.indexOf(x[1]) < 0) onceden.push(x[1]);
+  });
+  if (onceden.length && linkId) {
+    return {
+      id: linkId, baslik: '', okundu: okundu, kaynak: 'baglanti',
+      alanlar: onceden.map(function (e, i) { return { e: e, b: (i < SINAV_SABIT.length ? SINAV_SABIT[i] : (i - SINAV_SABIT.length + 1) + '. sınav sorusu') + ' (bağlantıdan)', t: -1 }; })
+    };
+  }
+  if (/accounts\.google\.com|ServiceLogin/i.test(html) || kod === 401 || kod === 403) {
+    dur_('form_giris', 'Form açılırken Google hesabıyla giriş istiyor; site formu okuyamadı. Formun Ayarlar ▸ Yanıtlar bölümünde ' +
+      '"Oturum açmayı gerektir / 1 yanıtla sınırla" kapalıysa okunur. Açık kalması gerekiyorsa formda ⋮ ▸ ' +
+      '"Önceden doldurulmuş bağlantı al" ile her soruya bir şey yazıp aldığınız bağlantıyı buraya yapıştırın.');
+  }
+  dur_('form_okunamadi', 'Form okunamadı' + (kod ? ' (' + kod + ')' : '') + '. Bağlantının formun "Gönder" bağlantısı olduğundan ve formun yanıt kabul ettiğinden emin olun.');
+}
+
+/** Önceden doldurulmuş form bağlantısı: ilk 4 soru "Sınav Kişileri"nden, sonra cevaplar sırayla. */
+function formBaglantisi_(form, q, kisi) {
+  if (!form || !form.id || !form.alanlar) return { hata: 'Form henüz okunmadı: sınavın "Ayarlar" bölümünde "🔄 Formu oku"ya basın.' };
+  const gereken = SINAV_SABIT.length + q.length;
+  if (form.alanlar.length !== gereken) {
+    return {
+      hata: 'Formda ' + form.alanlar.length + ' soru var, ' + gereken + ' olmalı (' + SINAV_SABIT.length + ' sabit soru + ' + q.length +
+        ' sınav sorusu). Formu ya da sınav sorularını düzeltip "🔄 Formu oku"ya basın.'
+    };
+  }
+  const degerler = [kisi.isim, kisi.soyad, kisi.bolge, kisi.takim].map(function (x) { return x || ''; }).concat(q.map(formCevabi_));
+  const uyarilar = [];
+  SINAV_SABIT.forEach(function (ad, i) { if (!degerler[i]) uyarilar.push(ad + ' boş: "Sınav Kişileri" sayfasına yazın.'); });
+  form.alanlar.forEach(function (a, i) {
+    if (a.s && degerler[i] && a.s.indexOf(degerler[i]) < 0) {
+      uyarilar.push('Formun ' + (i + 1) + '. sorusu ("' + a.b + '") yalnızca seçeneklerinden birini kabul eder; "' + kisalt_(degerler[i], 40) + '" seçeneklerde yok.');
+    }
+  });
+  const parca = ['usp=pp_url'];
+  form.alanlar.forEach(function (a, i) {
+    if (degerler[i] !== '') parca.push('entry.' + a.e + '=' + encodeURIComponent(degerler[i]).replace(/%20/g, '+'));
+  });
+  const url = 'https://docs.google.com/forms/d/e/' + form.id + '/viewform?' + parca.join('&');
+  if (url.length > FORM_BAGLANTI_SINIRI) {
+    uyarilar.push('Bağlantı çok uzun (' + url.length + ' karakter); Google açamayabilir. Açılmazsa cevapları formda elle yapıştırın.');
+  }
+  return {
+    url: url, uzunluk: url.length, uyarilar: uyarilar,
+    alanlar: form.alanlar.map(function (a, i) { return { b: a.b, d: degerler[i] }; })
+  };
+}
+
+function kisalt_(s, n) { s = tekSatir_(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+// ---------- yönetici: sınav listesi ve ayrıntısı
+
+function cevaplarOku_(sinavAnahtari) {
+  const sh = sayfaBul_('sinavCevap');
+  if (!sh || sh.getLastRow() < 2) return [];
+  const liste = [];
+  sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues().forEach(function (r, i) {
+    const k = sade_(tekSatir_(hucre_(r[1])));
+    if (!k || (sinavAnahtari && k !== sinavAnahtari)) return;
+    liste.push({ satir: i + 2, r: r, sinav: k, durum: durumKodu_(r[8]), kullanici: hucre_(r[2]) });
+  });
+  return liste;
+}
+
+function cevapVerisi_(r) {
+  let v = null;
+  try { v = JSON.parse(hucre_(r[11]) || 'null'); } catch (err) { v = null; }
+  if (!v || !Array.isArray(v.q)) return null;
+  if (!v.isaret || typeof v.isaret !== 'object') v.isaret = {};
+  return v;
+}
+
+/** Yönetici: sınavlar (b.sinav verilirse o sınavın soruları, kişileri ve cevapları da). */
+function sinavYonetim_(b) {
+  oturum_(b, 'yonetici');
+  const sinavlar = sinavlarOku_();
+  const sk = sinavKisileri_(false);
+  const say = soruSayilari_();
+  const cevaplar = cevaplarOku_('');
+  const son = {}; // sınav|kullanıcı → en son satır
+  cevaplar.forEach(function (c) { son[c.sinav + '|' + sade_(c.kullanici)] = c; });
+  const v = {
+    ok: true,
+    sinavlar: sinavlar.map(function (s) {
+      let kisi = 0, bekleyen = 0;
+      Object.keys(sk.kisiler).forEach(function (k) { if (sk.kisiler[k].atama[s.anahtar]) kisi++; });
+      Object.keys(son).forEach(function (k) { if (k.indexOf(s.anahtar + '|') === 0 && son[k].durum === 'bekliyor') bekleyen++; });
+      return {
+        ad: s.ad, baglanti: s.baglanti, acik: s.acik, aciklama: s.aciklama, form: s.form, olusturma: s.olusturma,
+        soruSayisi: say[s.anahtar] || 0, kisiSayisi: kisi, bekleyen: bekleyen, sutun: sk.sutunlar[s.anahtar] !== undefined
+      };
+    })
+  };
+  if (b.sinav === undefined || b.sinav === null || b.sinav === '') return v;
+  const sinav = sinavlar.filter(function (s) { return s.anahtar === sade_(b.sinav); })[0];
+  if (!sinav) return hata_('yok', 'Bu sınav bulunamadı. E-Tablodaki "Sınavlar" sayfasına bakın.');
+  v.sinav = v.sinavlar.filter(function (s) { return sade_(s.ad) === sinav.anahtar; })[0];
+  v.sorular = sinavSorulari_(sinav.anahtar).map(function (s) {
+    const x = Object.assign({}, s);
+    delete x.siraHam;
+    return x;
+  });
+  // Kişiler: "Kullanıcılar"daki hesaplar + "Sınav Kişileri"nde olup hesabı olmayanlar
+  const hesaplar = kisiler_('katilimci');
+  const adlar = {};
+  const kisiler = [];
+  hesaplar.forEach(function (h) {
+    const k = sade_(h.kullanici);
+    adlar[k] = h.ad || h.kullanici;
+    if (h.pasif) return;
+    kisiler.push(kisiSatiri_(sk.kisiler[k], h, sinav, son));
+  });
+  Object.keys(sk.kisiler).forEach(function (k) {
+    if (hesaplar.some(function (h) { return sade_(h.kullanici) === k; })) return;
+    kisiler.push(kisiSatiri_(sk.kisiler[k], null, sinav, son));
+  });
+  v.kisiler = kisiler;
+  v.cevaplar = cevaplar.filter(function (c) { return c.sinav === sinav.anahtar; }).reverse().map(function (c) {
+    const r = c.r, veri = cevapVerisi_(r);
+    const kayitli = sk.kisiler[sade_(c.kullanici)];
+    const kisi = kayitli || { isim: hucre_(r[3]), soyad: hucre_(r[4]), bolge: hucre_(r[5]), takim: hucre_(r[6]) };
+    const x = {
+      id: veri ? veri.id : '', satir: c.satir, tarih: hucre_tarihSaat_(r[0]), kullanici: hucre_(r[2]),
+      ad: adlar[sade_(c.kullanici)] || hucre_(r[2]), isim: kisi.isim, soyad: kisi.soyad, bolge: kisi.bolge, takim: kisi.takim,
+      durum: c.durum, durumTarihi: hucre_tarihSaat_(r[9]), enSon: son[c.sinav + '|' + sade_(c.kullanici)] === c
+    };
+    if (!veri) { x.hata = 'Bu satırın "Veri" sütunu okunamadı.'; return x; }
+    x.sorular = veri.q;
+    x.isaret = veri.isaret;
+    const d = dogruSay_(veri.q, veri.isaret);
+    x.dogru = d.dogru;
+    x.toplam = d.toplam;
+    x.form = formBaglantisi_(sinav.form, veri.q, kisi);
+    return x;
+  });
+  return v;
+}
+
+function kisiSatiri_(sk, hesap, sinav, son) {
+  const k = sade_(hesap ? hesap.kullanici : sk.kullanici);
+  const c = son[sinav.anahtar + '|' + k];
+  return {
+    kullanici: hesap ? hesap.kullanici : sk.kullanici, ad: hesap ? (hesap.ad || hesap.kullanici) : '',
+    hesap: !!hesap, bekliyor: !!(hesap && hesap.bekliyor), kayit: !!sk,
+    isim: sk ? sk.isim : '', soyad: sk ? sk.soyad : '', bolge: sk ? sk.bolge : '', takim: sk ? sk.takim : '',
+    atanmis: !!(sk && sk.atama[sinav.anahtar]), durum: c ? c.durum : ''
+  };
+}
+
+/** Yönetici: sınav oluşturur ya da değiştirir (ad, form bağlantısı, açık/kapalı, açıklama). */
+function sinavKaydet_(b) {
+  oturum_(b, 'yonetici');
+  const ad = tekSatir_(b.ad).slice(0, 80);
+  if (!ad) return hata_('eksik', 'Sınav adı gerekli.');
+  if (/^[=+\-@]/.test(ad)) return hata_('gecersiz', 'Sınav adı bir harf ya da rakamla başlamalı.');
+  const ayrik = ['kullanici adi', 'isim', 'soyad', 'soyisim', 'bolge', 'takim', 'ad', 'ad soyad'];
+  if (ayrik.indexOf(sade_(ad)) >= 0) return hata_('gecersiz', 'Bu ad "Sınav Kişileri" sütun adlarıyla karışır; başka bir ad yazın.');
+  const sinavlar = sinavlarOku_();
+  const eski = b.eskiAd ? sinavlar.filter(function (s) { return s.anahtar === sade_(b.eskiAd); })[0] : null;
+  if (b.eskiAd && !eski) return hata_('yok', 'Bu sınav bulunamadı. Sayfayı yenileyin.');
+  if (sinavlar.some(function (s) { return s.anahtar === sade_(ad) && s !== eski; })) return hata_('alinmis', 'Bu adla bir sınav zaten var.');
+  const baglanti = tekSatir_(b.baglanti).slice(0, 2000);
+  const aciklama = cokSatir_(b.aciklama).slice(0, 2000);
+  let form = eski && eski.baglanti === baglanti ? eski.form : null;
+  let formHata = '';
+  if (baglanti && (!form || b.formuOku)) {
+    try { form = formOku_(baglanti); } catch (err) {
+      if (!err || !err.ezber) throw err;
+      formHata = err.ezber.mesaj;
+      form = null;
+    }
+  }
+  const sh = sayfa_('sinav');
+  const satir = eski ? eski.satir : Math.max(sh.getLastRow(), 1) + 1;
+  sh.getRange(satir, 1, 1, 5).setValues([[yazi_(ad), yazi_(baglanti), b.acik ? 'Açık' : 'Kapalı', yazi_(aciklama), form ? yazi_(JSON.stringify(form)) : '']]);
+  if (!eski) sh.getRange(satir, 6).setValue(Utilities.formatDate(simdi_(), SAAT_DILIMI, 'dd.MM.yyyy HH:mm'));
+  // Ad değiştiyse diğer sayfalardaki adı da değişir
+  if (eski && eski.ad !== ad) {
+    [['sinavSoru', 1], ['sinavCevap', 2]].forEach(function (x) {
+      const s2 = sayfaBul_(x[0]);
+      if (!s2 || s2.getLastRow() < 2) return;
+      const r = s2.getRange(2, x[1], s2.getLastRow() - 1, 1);
+      const v = r.getValues();
+      let degisti = false;
+      v.forEach(function (h) { if (sade_(tekSatir_(hucre_(h[0]))) === eski.anahtar) { h[0] = yazi_(ad); degisti = true; } });
+      if (degisti) r.setValues(v);
+    });
+  }
+  const sk = sinavKisileri_(true);
+  const yeni = { ad: ad, anahtar: sade_(ad) };
+  if (eski && sk.sutunlar[eski.anahtar] !== undefined) {
+    const sutun = sk.sutunlar[eski.anahtar];
+    if (eski.ad !== ad) sk.sh.getRange(1, sutun).setValue(yazi_(ad));
+  } else sinavSutunu_(sk, yeni);
+  return { ok: true, ad: ad, form: form, formHata: formHata };
+}
+
+/** Yönetici: formu yeniden okur (soru eklendi, sıra değişti…). */
+function sinavFormOku_(b) {
+  oturum_(b, 'yonetici');
+  const sinav = sinavBul_(b.sinav);
+  if (!sinav) return hata_('yok', 'Bu sınav bulunamadı.');
+  if (!sinav.baglanti) return hata_('eksik', 'Önce form bağlantısını yazıp kaydedin.');
+  const form = formOku_(sinav.baglanti);
+  sayfa_('sinav').getRange(sinav.satir, 5).setValue(yazi_(JSON.stringify(form)));
+  return { ok: true, form: form };
+}
+
+/**
+ * Yönetici: soru ekler/değiştirir. b: { sinav, satir (değiştirmede), tur, cevaplama, bolum, ayet,
+ *   soru, metin, metinKontrol, kabul: [], celdirici: [], konumlar: [[s,e]] }
+ */
+function sinavSoruKaydet_(b) {
+  oturum_(b, 'yonetici');
+  const sinav = sinavBul_(b.sinav);
+  if (!sinav) return hata_('yok', 'Bu sınav bulunamadı.');
+  const ic = icerikOku_();
+  const sorular = sinavSorulari_(sinav.anahtar, ic);
+  let eski = null;
+  if (b.satir) {
+    eski = sorular.filter(function (s) { return s.satir === Number(b.satir); })[0];
+    if (!eski) return hata_('degisti', 'Bu soru E-Tabloda bulunamadı (satırlar değişmiş olabilir). Sayfayı yenileyin.');
+  } else if (sorular.length >= SINAV_EN_COK_SORU) return hata_('cok', 'Bir sınavda en çok ' + SINAV_EN_COK_SORU + ' soru olabilir.');
+  const tur = b.tur === 'bosluk' ? 'bosluk' : 'soru';
+  let bolum = null, ayet = null;
+  if (tekSatir_(b.bolum)) {
+    bolum = ic.bolumler.filter(function (x) { return x.anahtar === sade_(b.bolum); })[0];
+    ayet = bolum && bolum.ayetler.filter(function (a) { return sade_(a.no) === sade_(b.ayet); })[0];
+    if (!ayet) return hata_('yok', 'Seçilen ayet "İçerik" sayfasında bulunamadı. Sayfayı yenileyin.');
+  }
+  const soru = cokSatir_(b.soru).slice(0, 2000);
+  let metin = '', konumlar = [], kabul = [], celdirici = [];
+  const cevaplama = tur === 'bosluk' ? (b.cevaplama === 'yazarak' ? 'yazarak' : 'secerek') : '';
+  if (tur === 'bosluk') {
+    metin = ayet ? ayet.metin : cokSatir_(b.metin).slice(0, 5000);
+    if (!metin) return hata_('eksik', 'Bir ayet seçin ya da metni yazın.');
+    if (b.metinKontrol !== undefined && cokSatir_(b.metinKontrol) !== metin) {
+      return hata_('degisti', 'Ayetin metni E-Tabloda değişmiş. Sayfayı yenileyip boşlukları yeniden işaretleyin.');
+    }
+    konumlar = konumDuzelt_(b.konumlar, metin);
+    if (!konumlar.length) return hata_('eksik', 'En az bir boşluk işaretleyin.');
+    if (cevaplama === 'secerek') celdirici = liste_(b.celdirici, 20).map(satirsiz_);
+  } else {
+    kabul = liste_(b.kabul, 20).map(function (x) { return x.slice(0, SINAV_CEVAP_EN_UZUN); });
+    if (!soru && !ayet) return hata_('eksik', 'Soru metnini yazın.');
+    if (!kabul.length && !ayet) return hata_('eksik', 'En az bir kabul edilen cevap yazın (ya da bir ayet seçin: cevap ayetin metni olur).');
+  }
+  const sh = sayfa_('sinavSoru');
+  siralariYaz_(sorular); // Sıra 1, 2, 3… olur; yeni soru sona eklenir
+  const satir = eski ? eski.satir : Math.max(sh.getLastRow(), 1) + 1;
+  sh.getRange(satir, 1, 1, 12).setValues([[
+    yazi_(sinav.ad), eski ? eski.sira : sorular.length + 1,
+    tur === 'bosluk' ? 'Boşluk' : 'Soru', tur === 'bosluk' ? (cevaplama === 'yazarak' ? 'Yazarak' : 'Seçerek') : '',
+    bolum ? yazi_(bolum.ad) : '', ayet ? yazi_(ayet.no) : '', yazi_(soru),
+    tur === 'bosluk' && !ayet ? yazi_(metin) : '', yazi_(kabul.join(' | ')), yazi_(celdirici.join(' | ')),
+    yazi_(konumlar.map(function (k) { return tekSatir_(metin.slice(k[0], k[1])); }).join(' | ')),
+    konumlar.length ? yazi_(JSON.stringify(konumlar)) : ''
+  ]]);
+  return { ok: true, satir: satir };
+}
+
+function soruBul_(b) {
+  const sinav = sinavBul_(b.sinav);
+  if (!sinav) dur_('yok', 'Bu sınav bulunamadı.');
+  const sorular = sinavSorulari_(sinav.anahtar);
+  const i = sorular.map(function (s) { return s.satir; }).indexOf(Number(b.satir));
+  if (i < 0) dur_('degisti', 'Bu soru E-Tabloda bulunamadı (satırlar değişmiş olabilir). Sayfayı yenileyin.');
+  return { sinav: sinav, sorular: sorular, i: i };
+}
+
+/** Sıra sütununu 1, 2, 3… diye yeniden yazar. */
+function siralariYaz_(sorular) {
+  const sh = sayfa_('sinavSoru');
+  sorular.forEach(function (s, i) { if (s.siraHam !== i + 1) sh.getRange(s.satir, 2).setValue(i + 1); });
+}
+
+function sinavSoruSil_(b) {
+  oturum_(b, 'yonetici');
+  const x = soruBul_(b);
+  const silinen = x.sorular[x.i];
+  sayfa_('sinavSoru').deleteRow(silinen.satir);
+  const kalan = x.sorular.filter(function (s) { return s !== silinen; }).map(function (s) {
+    return Object.assign({}, s, { satir: s.satir > silinen.satir ? s.satir - 1 : s.satir });
+  });
+  siralariYaz_(kalan);
+  return { ok: true };
+}
+
+function sinavSoruTasi_(b) {
+  oturum_(b, 'yonetici');
+  const x = soruBul_(b);
+  const j = x.i + (Number(b.yon) < 0 ? -1 : 1);
+  if (j < 0 || j >= x.sorular.length) return { ok: true };
+  const l = x.sorular.slice();
+  const t = l[x.i]; l[x.i] = l[j]; l[j] = t;
+  siralariYaz_(l); // siraHam hücredeki değerdir: yalnızca değişen satırlar yazılır
+  return { ok: true };
+}
+
+/**
+ * Yönetici: kişiyi sınava ekler/çıkarır (☑) ve/veya İsim, Soyad, Bölge, Takım bilgisini yazar.
+ * b: { sinav, kullanici | kullanicilar: [], atanmis: true/false, bilgi: { isim, soyad, bolge, takim } }
+ */
+function sinavKisiAyarla_(b) {
+  oturum_(b, 'yonetici');
+  const sinav = b.sinav ? sinavBul_(b.sinav) : null;
+  if (b.sinav && !sinav) return hata_('yok', 'Bu sınav bulunamadı.');
+  const adlar = (Array.isArray(b.kullanicilar) ? b.kullanicilar : [b.kullanici]).map(tekSatir_).filter(Boolean).slice(0, 2000);
+  if (!adlar.length) return hata_('eksik', 'Kişi seçilmedi.');
+  const sk = sinavKisileri_(true);
+  const sh = sk.sh;
+  const sutun = sinav && b.atanmis !== undefined ? sinavSutunu_(sk, sinav) : 0;
+  const sonuc = [];
+  adlar.forEach(function (ad) {
+    let kisi = sk.kisiler[sade_(ad)];
+    const hesap = kisiBul_('katilimci', ad);
+    if (!kisi && !hesap) return;
+    if (!kisi) {
+      const p = tekSatir_(hesap.ad).split(' ').filter(Boolean);
+      const soyad = p.length > 1 ? p.pop() : '';
+      kisi = { satir: Math.max(sh.getLastRow(), 1) + 1, kullanici: hesap.kullanici, isim: p.join(' '), soyad: soyad, bolge: '', takim: '', atama: {} };
+      sh.getRange(kisi.satir, 1, 1, 5).setValues([[yazi_(kisi.kullanici), yazi_(kisi.isim), yazi_(kisi.soyad), '', '']]);
+      let enSag = 0;
+      Object.keys(sk.sutunlar).forEach(function (k) { enSag = Math.max(enSag, sk.sutunlar[k]); });
+      if (enSag >= SINAV_KISI_SUTUN) sh.getRange(kisi.satir, SINAV_KISI_SUTUN, 1, enSag - SINAV_KISI_SUTUN + 1).insertCheckboxes();
+      sk.kisiler[sade_(kisi.kullanici)] = kisi;
+    }
+    if (b.bilgi && typeof b.bilgi === 'object' && adlar.length === 1) {
+      ['isim', 'soyad', 'bolge', 'takim'].forEach(function (k) { kisi[k] = tekSatir_(b.bilgi[k]).slice(0, 100); });
+      sh.getRange(kisi.satir, 2, 1, 4).setValues([[yazi_(kisi.isim), yazi_(kisi.soyad), yazi_(kisi.bolge), yazi_(kisi.takim)]]);
+    }
+    if (sutun) {
+      const h = sh.getRange(kisi.satir, sutun);
+      h.insertCheckboxes();
+      h.setValue(!!b.atanmis);
+      if (b.atanmis) kisi.atama[sinav.anahtar] = true; else delete kisi.atama[sinav.anahtar];
+    }
+    sonuc.push({ kullanici: kisi.kullanici, isim: kisi.isim, soyad: kisi.soyad, bolge: kisi.bolge, takim: kisi.takim, atanmis: !!(sinav && kisi.atama[sinav.anahtar]) });
+  });
+  if (!sonuc.length) return hata_('yok', 'Bu kullanıcı bulunamadı.');
+  return { ok: true, kisiler: sonuc };
+}
+
+/** Yönetici: cevap satırı işlemleri. islem: gonderildi (✓ Gönderdim) | geri (↩️ Geri çevir) | bekliyor | isaret */
+function sinavCevapIsle_(b) {
+  oturum_(b, 'yonetici');
+  const id = String(b.id || '');
+  const sh = sayfaBul_('sinavCevap');
+  const yok = hata_('yok', 'Bu cevap bulunamadı. Sayfayı yenileyin.');
+  if (!sh || !id || sh.getLastRow() < 2) return yok;
+  const r = sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues();
+  let i = -1, veri = null;
+  for (let k = 0; k < r.length; k++) {
+    if (String(r[k][11]).indexOf(id) < 0) continue;
+    const v = cevapVerisi_(r[k]);
+    if (v && v.id === id) { i = k; veri = v; break; }
+  }
+  if (i < 0) return yok;
+  const satir = i + 2;
+  const zaman = Utilities.formatDate(simdi_(), SAAT_DILIMI, 'dd.MM.yyyy HH:mm');
+  if (b.islem === 'isaret') {
+    const isaret = {};
+    const gecerli = {};
+    veri.q.forEach(function (x) {
+      if (x.t === 'bosluk') x.o.forEach(function (o, j) { gecerli[x.s + '.' + (j + 1)] = true; });
+      else gecerli[String(x.s)] = true;
+    });
+    Object.keys(b.isaret && typeof b.isaret === 'object' ? b.isaret : {}).slice(0, 2000).forEach(function (k) {
+      const v = b.isaret[k];
+      if (gecerli[k] && (v === 0 || v === 1)) isaret[k] = v;
+    });
+    veri.isaret = isaret;
+    const d = dogruSay_(veri.q, isaret);
+    sh.getRange(satir, 8).setValue(yazi_(d.dogru + ' / ' + d.toplam));
+    sh.getRange(satir, 12).setValue(yazi_(JSON.stringify(veri)));
+    return { ok: true, dogru: d.dogru, toplam: d.toplam, isaret: isaret };
+  }
+  if (!SINAV_DURUM[b.islem]) return hata_('gecersiz', 'Bilinmeyen işlem.');
+  sh.getRange(satir, 9, 1, 2).setValues([[SINAV_DURUM[b.islem], zaman]]);
+  return { ok: true, durum: b.islem, durumTarihi: zaman };
+}
+
+// Cevap karşılaştırması (sitedeki kelimeSade ile aynı): büyük/küçük harf, noktalama, şapka ve harekeler önemsiz
+const NOKTALAMA_RE_ = /[\u2000-\u206f\u2e00-\u2e7f!-\/:-@\[-`{-~\u00ab\u00bb\u00a1\u00bf\u00b7\u060c\u061b\u061f\u06d4]/g;
+const HAREKE_RE_ = /[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/g;
+function kelimeSade_(s) {
+  return trKucuk_(String(s === null || s === undefined ? '' : s).normalize('NFC'))
+    .replace(/[\/\n]/g, ' ')
+    .replace(HAREKE_RE_, '').replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627').replace(/\u0649/g, '\u064a')
+    .replace(/[âà]/g, 'a').replace(/[îì]/g, 'i').replace(/[ûù]/g, 'u')
+    .replace(NOKTALAMA_RE_, '').replace(/\s+/g, ' ').trim();
 }
 
 // ------------------------------------------------------------------ boşluk konumları
@@ -922,12 +1804,9 @@ function tablo_() {
 function sayfa_(anahtar) {
   const t = TANIMLAR[anahtar];
   const ss = tablo_();
-  let sh = ss.getSheetByName(t.ad);
+  let sh = sayfaBul_(anahtar);
   if (sh) return sh;
   const hepsi = ss.getSheets();
-  for (let i = 0; i < hepsi.length; i++) {
-    if (t.takma.indexOf(sade_(hepsi[i].getName())) >= 0) return hepsi[i];
-  }
   if (anahtar === 'icerik') {
     for (let i = 0; i < hepsi.length; i++) if (icerikBasligiMi_(hepsi[i])) return hepsi[i];
     // Yeni E-Tablodaki boş "Sayfa1" içerik sayfası olur
@@ -944,6 +1823,19 @@ function sayfa_(anahtar) {
   basliklariYaz_(sh, t);
   if (anahtar === 'ayar') sh.getRange(2, 1, AYAR_SATIRLARI.length, 3).setValues(AYAR_SATIRLARI);
   return sh;
+}
+
+/** Sayfayı adıyla ya da benzer adıyla bulur; yoksa null (oluşturmaz). */
+function sayfaBul_(anahtar) {
+  const t = TANIMLAR[anahtar];
+  const ss = tablo_();
+  const sh = ss.getSheetByName(t.ad);
+  if (sh) return sh;
+  const hepsi = ss.getSheets();
+  for (let i = 0; i < hepsi.length; i++) {
+    if (t.takma.indexOf(sade_(hepsi[i].getName())) >= 0) return hepsi[i];
+  }
+  return null;
 }
 
 /** A1'de "kademe" ya da "bölüm", B1 ya da C1'de "ayet"/"kademe"/"içerik" geçiyorsa içerik sayfasıdır. */

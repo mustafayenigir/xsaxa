@@ -19,6 +19,11 @@ gelenler (🔴 → 🟢). Katılımcı **▶ Başla** der: okur → çalışır 
 İsteyen ayeti ezberden yazıp **⭐** kazanır. Her gün çalışanın **🔥 serisi** artar. Ayrıntılar aşağıda
 ([Tekrar sistemi](#tekrar-sistemi-renkler)).
 
+**Sınav (Google Form):** sınavı katılımcı sitede çözer (boşluklar seçerek ya da yazarak, yazılı sorular). Cevap önce
+size gelir; inceleyip **📝 Formu doldurulmuş aç** dersiniz, Google Form yeni sekmede dolu açılır, **Gönder**'e siz
+basarsınız. Sınavı **yalnızca ☑ işaretlediğiniz kişiler** görür; diğerlerinin menüsünde sınav hiç çıkmaz ve
+tarayıcılarına sınavla ilgili hiçbir bilgi gitmez. Ayrıntılar: [Sınav](#sınav-google-form).
+
 Sitenin adı **blogunuzun başlığından** gelir (Blogger ▸ Ayarlar ▸ Temel ▸ Başlık). Ana sayfanın en üstündeki büyük
 başlık ise E-Tablodaki **Ayarlar** sayfasındaki **Üst Başlık** satırından gelir.
 
@@ -27,7 +32,7 @@ başlık ise E-Tablodaki **Ayarlar** sayfasındaki **Üst Başlık** satırında
 | `blogger-tema.xml` | Blogger'a yüklenecek tema. Apps Script adresiniz (`…AKfycbwVil…/exec`) içinde yazılı. |
 | `apps_script/Code.gs` | E-Tablonun sunucu kodu |
 | `E-Tablo-Sablonu.xlsx` | E-Tablonun sayfaları, başlıkları ve örnek satırları (Google E-Tablolar'a yüklenebilir) |
-| `onizleme.html` | Google'a bağlanmadan tarayıcıda deneme (demo). Katılımcı: `ogrenci / 1234`, yönetici: `yonetici / 1234` |
+| `onizleme.html` | Google'a bağlanmadan tarayıcıda deneme (demo). Katılımcı: `ogrenci / 1234` (sınavı görür), `elif / 1234` (sınavı görmez), yönetici: `yonetici / 1234`. Demodaki Google Form sahtedir. |
 | `kaynak/`, `araclar/` | Temanın parçaları, derleme ve test dosyaları |
 
 ---
@@ -57,6 +62,11 @@ başlık ise E-Tablodaki **Ayarlar** sayfasındaki **Üst Başlık** satırında
      basın: Ayarlar'a üç yeni satır (Kutu Aralıkları, Günlük Yeni Ayet, Günlük En Çok Tekrar) eklenir, İlerleme
      sayfası yeni düzene (renk sütunları) taşınır. Basmasanız da site ilk çalışmada İlerleme'yi kendisi taşır.
      Eski çalışmalar kaybolmaz: son sonucu %90 ve üstü olan ayetler 🟠, diğerleri 🔴 olarak başlar.
+   - **Sınav özelliği için yeni izin (2.1 sürümü):** site, Google Formunuzun sorularını okumak için "dış hizmete
+     bağlanma" izni ister. Yeni kodu yapıştırdıktan sonra **🧠 Ezber → Kurulumu yap**'a basın; Google yeniden izin
+     sorar (*Devam → hesabınız → Gelişmiş → … sayfasına git → İzin ver*). Listede **"Harici bir hizmete bağlanma"**
+     satırı görünür. İzin vermeden dağıtırsanız **🔄 Formu oku** çalışmaz. Kurulum 4 yeni sayfayı da ekler
+     (Sınavlar, Sınav Soruları, Sınav Kişileri, Sınav Cevapları).
 5. **Dağıtın:** Apps Script'te **Dağıt → Dağıtımları yönet → kalem (Düzenle) → Sürüm: Yeni sürüm → Dağıt.**
    Ayarlar: *Şu kullanıcı olarak yürüt: Ben*, *Erişimi olan: Herkes*. Adres (…/exec) aynı kalır.
    **Kodu her değiştirdiğinizde bu adımı yeniden yapın**; yapmazsanız site eski kodla çalışır.
@@ -79,6 +89,10 @@ başlık ise E-Tablodaki **Ayarlar** sayfasındaki **Üst Başlık** satırında
 | **Yöneticiler** | A: Yönetici kullanıcı adı · B: Şifre · C: Ad Soyad | **Yalnızca siz** |
 | **Çalışmalar** | Tarih · Kullanıcı · Ad · Bölüm · Ayetler · Çalışma · Doğru · Toplam · Başarı % · Süre (sn) · Ayrıntı | Site |
 | **İlerleme** | Kullanıcı · Ad · Çalışma sayısı · Çalışılan ayet · 🔴 · 🟠 · 🟡 · 🟢 · ⭐ Ezberden yazdı · 🔥 Seri · En uzun seri · Son çalışma · (M ve sonrası otomatik) | Site |
+| **Sınavlar** | A: Sınav adı · B: Form bağlantısı · C: Durum (**Açık** / Kapalı) · D: Açıklama · E: Form bilgisi · F: Oluşturma | Siz ya da site (E–F site) |
+| **Sınav Soruları** | Sınav · Sıra · Tür (Boşluk / Soru) · Cevaplama (Seçerek / Yazarak) · Bölüm · Ayet · Soru · Metin · Kabul edilen cevaplar · Çeldiriciler · Boşluklar · Konumlar | Siz ya da site (sitede seçmek kolaydır) |
+| **Sınav Kişileri** | A: Kullanıcı adı · B: İsim · C: Soyad · D: Bölge · E: Takım · **F ve sonrası: her sınava bir ☑ sütunu** (başlık = sınav adı) | Siz ya da site |
+| **Sınav Cevapları** | Tarih · Sınav · Kullanıcı · İsim · Soyad · Bölge · Takım · Doğru (öneri) · Durum · Durum tarihi · Cevaplar · Veri | Site |
 
 ### Ayarlar sayfası
 
@@ -235,6 +249,49 @@ Giriş ekranında **🛡️ Yönetici** sekmesi → Yöneticiler sayfasındaki k
 - Bir hesabı kapatmak için D sütununa `Pasif` yazın.
 - Başında 0 olan şifreleri (`0123`) hücreye `'0123` diye yazın, yoksa E-Tablo sıfırı siler.
 
+### Sınav (Google Form)
+
+**Kim görür?** Bir sınavı yalnızca şu üçü birden doğruysa bir kişi görür: sınavın Durumu **Açık**, kişi
+**Sınav Kişileri**'nde o sınavın sütununda **☑** (ya da `Evet`, `x`), sınavda en az bir soru var. Biri eksikse
+o kişinin menüsünde **📝 Sınav** hiç çıkmaz; adresi yazsa da açılmaz; sunucu ona sınavla ilgili tek bir bilgi
+göndermez. Durum boşsa sınav kapalı sayılır. Aynı anda birden fazla sınav açık olabilir.
+
+**Google Formu hazırlayın**
+1. Formun **ilk 4 sorusu her zaman** İsim, Soyad, Bölge, Takım olsun (Kısa yanıt). Site bunları **Sınav Kişileri**'nden
+   yazar; katılımcı bunları sitede görmez.
+2. **5. soru = sınavın 1. sorusu**, 6. soru = 2. soru, … Bu soruları **Kısa yanıt** ya da **Paragraf** yapın
+   (çoktan seçmeli ya da onay kutusu olmaz).
+3. Formda **Gönder → 🔗** ile bağlantıyı alın (`…/viewform` ya da `forms.gle/…`). **Düzenleme** (`/edit`) bağlantısı değil.
+   - Form "Google'da oturum açılmasını" istiyorsa site soruları okuyamaz. O zaman formda **⋮ → Önceden doldurulmuş
+     bağlantı al**, her soruya bir şey yazın, **Bağlantı al** deyin ve o bağlantıyı yapıştırın.
+
+**Sitede (Yönetici → 📝 Sınavlar)**
+1. **➕ Yeni sınav:** ad, form bağlantısı, açıklama. Sınav **kapalı** açılır; hazırlarken kimse görmez.
+2. **⚙️ Form ve ayarlar → 🔄 Formu oku:** formun soruları okunur ve **Form ↔ sınav eşleşmesi** tablosu çıkar
+   (Form 5. soru ↔ Site 1. soru …). Sayılar tutmazsa kırmızı uyarı çıkar ve cevaplarda form açma düğmesi kapanır.
+   Formda soru ekleyip çıkarırsanız **🔄 Formu oku**'ya yeniden basın.
+3. **❓ Sorular → ➕ 🧩 Boşluk sorusu:** bölüm ve ayeti seçin (ya da **✏️ Kendi metnim**), boşlukları işaretleyin
+   (Boşluklar ekranındaki gibi harf harf), **👆 Seçerek** (kelimeler karışık verilir; isterseniz çeldirici yazın)
+   ya da **⌨️ Yazarak**. Forma `1. Gökten 2. belalara` diye yazılır; boş bırakılan boşluk `___` olur.
+4. **➕ ✍️ Yazılı soru:** soruyu ve kabul edilen cevapları yazın (her satıra bir cevap; E-Tabloda ` | ` ile).
+   **Ayeti ezberden yazdırmak** için bölüm ve ayeti seçip soruyu boş bırakın: soru "X. Bölüm N. ayeti ezberden yazın."
+   olur, kabul edilen cevap ayetin metnidir. ↑ ↓ ile sıra, 🗑️ ile silme. Sıra formdaki sırayla aynı olmalı.
+5. **👥 Kişiler:** sınavı görecekleri ☑ işaretleyin (arama, **Görünenlerin hepsi**, **Hiçbiri**). ✏️ ile İsim, Soyad,
+   Bölge, Takım düzenlenir; boş olanlar ⚠️ ile gösterilir. E-Tabloda da yapabilirsiniz.
+6. **👁️ Önizle** ile katılımcının göreceği ekranı görün, sonra **🔓 Aç**.
+
+**Katılımcı** ana sayfada ve menüde **📝 Sınav**'ı görür, soruları çözer (yazdıkları cihazda saklanır), **📨 Yöneticiye
+gönder** der. Sınav sırasında doğru/yanlış gösterilmez. Gönderdikten sonra "✅ Yöneticiye gönderildi, onay bekliyor."
+yazar ve sınav bir daha açılmaz (her kişi bir kez gönderir).
+
+**Cevaplar (📨 Cevaplar)**
+- Her cevapta site bir öneri yapar: boşluklarda ✓ / ✗, yazılı sorularda **✓ tam**, **≈ %80 benzer**, **✗ farklı**.
+  Son karar sizin: her cevabın yanındaki **✓** / **✗** ile değiştirin (Doğru sayısı buna göre yenilenir).
+- **📝 Formu doldurulmuş aç:** form yeni sekmede İsim, Soyad, Bölge, Takım ve cevaplarla dolu açılır; kontrol edip
+  **Gönder**'e siz basın. Formu başka bir Google hesabıyla göndermek için **📋 Bağlantıyı kopyala** deyip gizli
+  pencereye yapıştırın. Bağlantı çok uzunsa uyarı çıkar.
+- Gönderdikten sonra **✓ Gönderdim** deyin (Durum: Forma Gönderildi). **↩️ Geri çevir** sınavı o kişi için yeniden açar.
+
 ---
 
 ## 4. Ayarlar (`Code.gs`'nin başında)
@@ -261,6 +318,8 @@ Değiştirdikten sonra **Dağıt → Dağıtımları yönet → Düzenle → Yen
 - Site E-Tabloya yalnızca Apps Script üzerinden erişir; katılımcılar E-Tabloyu göremez.
 - Girişler imzalı bir anahtarla (token) korunur; yönetici işlemleri (boşluk kaydetme, katılımcı listesi) yalnızca
   yönetici girişiyle çalışır. Hatalı giriş denemeleri sınırlanır.
+- Sınav soruları, kabul edilen cevaplar ve form bağlantısı katılımcıya hiç gönderilmez; sınav sorularını yalnızca
+  ☑ işaretli kişiler, sınav açıkken alır (cevapsız olarak). Site formu yalnızca okur; forma kendisi bir şey göndermez.
 - Sitenin E-Tabloya yazdığı metinler formül olarak çalışmaz (hepsi düz metin olarak saklanır).
 
 ---
