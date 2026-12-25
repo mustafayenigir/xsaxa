@@ -251,6 +251,7 @@
   function sekme(ad) { yigin = [{ sayfa: ad }]; ciz(); }
   function git(sayfa, param) { if (yigin.length) yigin[yigin.length - 1].kaydirma = window.scrollY; yigin.push({ sayfa: sayfa, param: param }); ciz(); }
   function geri() {
+    if (znMenuKapat) return znMenuKapat();
     if (UI.ustPencereyiKapat()) return true;
     if (kilitli) { cikisSor(); return true; }
     if (yigin.length > 1) { yigin.pop(); ciz(true); return true; }
@@ -275,6 +276,7 @@
   });
 
   function ciz(geriDonus) {
+    if (znMenuKapat) znMenuKapat();
     if (aktifEditor) { aktifEditor.kapat(); aktifEditor = null; }
     if (aktifOynatici) { try { aktifOynatici.yokEt(); } catch (e) {} aktifOynatici = null; }
     if (aktifGoruntu) { try { aktifGoruntu.yokEt(); } catch (e) {} aktifGoruntu = null; }
@@ -290,7 +292,7 @@
     sag.textContent = '';
     $('ust').classList.toggle('alt-sayfa', yigin.length > 1);
     $('kabuk').classList.toggle('alt-yok', !!t.altYok);
-    kap.classList.toggle('genis', !!(s.param && s.param.medya));
+    kap.classList.toggle('genis', !!(s.param && s.param.medya) || (s.sayfa === 'takvim' && !!znAktif() && !znDikey()));
     var sekmeAdi = yigin[0].sayfa;
     document.querySelectorAll('#alt button').forEach(function (b) { b.classList.toggle('secili', b.getAttribute('data-sayfa') === sekmeAdi); });
     $('u-baslik').textContent = typeof t.baslik === 'function' ? t.baslik(s.param) : t.baslik;
@@ -363,11 +365,18 @@
       title: kayit.title || '', zoom: kayit.zoom || '', desc: kayit.desc || '', dosyalar: kayit.dosyalar || [] } : { id: ad } };
     if (tur === 'y') return { tur: 'y', veri: { tarih: ad, isler: kayit ? (kayit.isler || []).map(function (x) { return { metin: x.metin, bitti: !!x.bitti }; }) : [] } };
     if (tur === 'a' && kayit) return { tur: 'a', veri: { tema: kayit.tema || '', son: kayit.son || '', toplam: kayit.toplam || 0, seri: kayit.seri || 0 } };
+    if (tur === 'z') {
+      if (!kayit) return { tur: 'z', veri: { id: ad } };
+      var zk = znKayit(ad), ozet = '';
+      try { ozet = zk ? znOzet(zk) : ''; } catch (e) {}
+      return { tur: 'z', veri: { id: ad, yil: kayit.yil || '', motto: kayit.motto || '', yilAdi: kayit.yilAdi || '', gorevler: kayit.gorevler || [], kural: kayit.kural || 'hepsi',
+        hedef: kayit.hedef || 4, renk: kayit.renk || '', tikler: kayit.tikler || {}, sayac: kayit.sayac || 0, olusturma: kayit.olusturma || '', ozet: ozet } };
+    }
     return null;
   }
-  var GEREKEN_SURUM = { k: 7, a: 7, y: 9 };   // dosyalar (k) Excel kodu 10 ister; eski kod dosyaları yok sayar, eğitim yine kaydedilir     // bu kayıt türlerini tanıyan en eski Excel kodu
+  var GEREKEN_SURUM = { k: 7, a: 7, y: 9, z: 11 };   // dosyalar (k) Excel kodu 10 ister; eski kod dosyaları yok sayar, eğitim yine kaydedilir     // bu kayıt türlerini tanıyan en eski Excel kodu
   var Esitle = {
-    zaman: 0, gidiyor: false, eskiSunucu: false,
+    zaman: 0, gidiyor: false, eskiSunucu: false, zEski: false, zDene: 0,
     kuyruk: function () { return (hesap && P.al(K('kuyruk'))) || {}; },
     yaz: function (q) { P.yaz(K('kuyruk'), q); },
     // Excel'de olduğu doğrulanmış kayıtlar (başka cihazda silinenleri anlamak için)
@@ -395,7 +404,9 @@
     },
     gonder: function (elle) {
       if (this.gidiyor || !hesap) return;
-      var q = this.kuyruk(), ad = Object.keys(q)[0];
+      var q = this.kuyruk(), self0 = this;
+      if (this.zEski && Date.now() > this.zDene) this.zEski = false;      // arada bir yeniden dene
+      var ad = Object.keys(q).filter(function (a) { return !(self0.zEski && q[a].tur === 'z'); })[0];
       if (!ad) return;
       var x = q[ad], self = this;
       this.gidiyor = true;
@@ -403,6 +414,7 @@
         self.gidiyor = false;
         if (r && r.ok) {
           self.eskiSunucuDegil();
+          if (x.tur === 'z' && self.zEski) { self.zEski = false; yenidenCiz(); }
           var q2 = self.kuyruk();
           if (q2[ad] && q2[ad].surum === x.surum) { delete q2[ad]; self.yaz(q2); }
           var o = self.onayli();
@@ -419,6 +431,11 @@
           api('surum').then(function (s) {
             if (s && s.ok && (s.surum || 0) >= (GEREKEN_SURUM[x.tur] || 0)) {
               var q3 = self.kuyruk(); delete q3[ad]; self.yaz(q3); self.planla(100);  // gerçekten bozuk kayıt
+            } else if (s && (s.ok || s.error === 'bad_request') && x.tur === 'z') {
+              // Excel kodu mottoları henüz tanımıyor: mottolar cihazda kalsın, diğer kayıtlar beklemesin
+              if (!self.zEski) { self.zEski = true; yenidenCiz(); }
+              self.zDene = Date.now() + 15 * 60000;
+              self.planla(100);
             } else if (s && (s.ok || s.error === 'bad_request')) {
               self.eskiSunucuOldu();
               Editor.esitlemeDurumu(ad, 'eski');
@@ -747,11 +764,17 @@
           return { id: eski && eski.metin === x.metin ? eski.id : y.tarih + '-' + i, metin: x.metin, bitti: !!x.bitti };
         }) };
       });
+      (r.zincir || []).forEach(function (z) {
+        if (!z || !z.id) return;
+        var zk = Object.assign({}, z); delete zk.id; delete zk.ozet;
+        sunucu[K('z:' + z.id)] = zk;
+      });
+      if (Array.isArray(r.zincir) && Esitle.zEski) Esitle.zEski = false;
       if (r.grup) P.yaz(K('grup'), r.grup);
       if (r.durumlar && r.durumlar.length) P.yaz(K('durumlar'), r.durumlar);
       var dq = DocEsitle.kuyruk();
       var mesgul = function (a) { return q[a] || dq[a] || a === acikNot || a === Editor.Dikte.hedef; };
-      ['g:', 'e:', 'b:'].concat(Array.isArray(r.kisisel) ? ['k:'] : []).concat(Array.isArray(r.yapilacak) ? ['y:'] : []).forEach(function (on) {
+      ['g:', 'e:', 'b:'].concat(Array.isArray(r.kisisel) ? ['k:'] : []).concat(Array.isArray(r.yapilacak) ? ['y:'] : []).concat(Array.isArray(r.zincir) ? ['z:'] : []).forEach(function (on) {
         var yerel = hepsi(on);
         Object.keys(yerel).forEach(function (a) {
           if (sunucu[a] || mesgul(a)) return;
@@ -932,10 +955,12 @@
     m.appendChild(el('div', 'ust-satir', (n.hedef === 'doc' ? '📄 ' : '') + (n.baslik || 'Not')));
     m.appendChild(el('div', 'alt-satir', Editor.duzMetin(n.html, 140) || (n.hedef === 'doc' ? 'Google Doküman' : '')));
     b.appendChild(m);
-    b.addEventListener('click', function () {
-      git('duzenle', { anahtar: n.anahtar, varsayilan: { tur: n.tur, baslik: n.baslik, alt: n.alt, tarih: n.tarih, saat: n.saat, zoom: n.zoom }, baslik: 'Eğitim notu' });
-    });
+    b.addEventListener('click', function () { kayitliNotuAc(n); });
     return b;
+  }
+  /** Kaydedilmiş eğitim notunu düzenleyicide açar (n.anahtar: cihazdaki tam anahtar). */
+  function kayitliNotuAc(n) {
+    git('duzenle', { anahtar: n.anahtar, varsayilan: { tur: n.tur, baslik: n.baslik, alt: n.alt, tarih: n.tarih, saat: n.saat, zoom: n.zoom }, baslik: 'Eğitim notu' });
   }
 
   // ================================================================ EĞİTİM SAYFASI
@@ -1615,9 +1640,13 @@
   var takvimOdak = new Date();
   var SAAT_BAS = 6, SAAT_SON = 24;
   SAYFALAR.takvim = {
-    baslik: 'Takvim',
+    baslik: function () { var z = znAktif(); return z ? znBaslik(z, znYilAl(z)) : 'Takvim'; },
     ciz: function (k, p, sag) {
+      var zn = znAktif();
+      if (ayar.takvimGorunum && !zn) { ayar.takvimGorunum = ''; ayarYaz(); }
+      if (zn) { znCiz(k, zn, sag); znModDugmesi(sag); return; }
       ustDugme(sag, IKON.yenile, 'Yenile', function () { yenile(false); });
+      znModDugmesi(sag);
       var mod = ayar.takvimMod;
       var bas = el('div', 'tk-bas');
       var onceki = el('button', 'ikon-dugme'); onceki.type = 'button'; onceki.setAttribute('aria-label', 'Önceki');
@@ -1776,8 +1805,508 @@
     }, 0);
   }
 
+
+  // ================================================================ ZİNCİR — "Zinciri kırma" yılı (Takvim'in sağ üst menüsü)
+  // Eğitim Yılı sabittir: eğitim notu yazılan her gün kendiliğinden işaretlenir.
+  // Kişinin eklediği mottolarda başta görevler yazılır; her gün görevlere tik atılır.
+  // Kayıt: K('z:<id>') = { yil, motto, yilAdi, gorevler:[{id, emoji, metin}], kural:'hepsi'|'biri', hedef, renk, tikler:{ tarih: [görev id] }, sayac, olusturma }
+  var ZN_RENKLER = ['#E08600', '#1E88E5', '#2E7D32', '#C2185B', '#6A1B9A', '#00897B'];
+  var ZN_EMOJI = ['✅', '🚶', '🏃', '💪', '🧘', '💧', '🍎', '🥗', '😴', '📖', '📚', '✍️', '🙏', '📿', '🧠', '🎯', '💰', '🚭', '📵', '🌅', '🧹', '👪', '❤️', '🎵'];
+  var znYil = null, znMenuKapat = null, znSonDikey = null;
+
+  function znKayit(id) {
+    if (!id || !hesap) return null;
+    if (id === 'egitim') {
+      return Object.assign({ motto: 'Bu yıl benim için eğitim yılıdır', yilAdi: 'Eğitim', hedef: 4, renk: '' }, P.al(K('z:egitim')) || {}, { id: 'egitim', sabit: true });
+    }
+    var z = P.al(K('z:' + id));
+    return z && z.yil ? Object.assign({ gorevler: [], tikler: {}, kural: 'hepsi', hedef: 4 }, z, { id: id }) : null;
+  }
+  function znMottolar() {
+    var h = hepsi('z:'), l = [];
+    Object.keys(h).forEach(function (a) { var id = a.slice(K('z:').length); if (id !== 'egitim') { var z = znKayit(id); if (z) l.push(z); } });
+    l.sort(function (a, b) { return (b.yil - a.yil) || String(a.olusturma || '').localeCompare(String(b.olusturma || '')); });
+    return l;
+  }
+  function znAktif() { return znKayit(ayar.takvimGorunum); }
+  function znBaslik(z, yil) { return (z.yilAdi || 'Benim') + ' Yılı ' + yil; }
+  function znYilAl(z) { return z.sabit ? (znYil || Zincir.isoYil(new Date())) : z.yil; }
+  function znYaz(z) {
+    var kayit = Object.assign({}, z); delete kayit.id; delete kayit.sabit;
+    var a = K('z:' + z.id);
+    P.yaz(a, kayit);
+    Esitle.ekle(a, kayit);
+  }
+  function znDikey() {
+    var y = ayar.zincirYon || 'oto';
+    return y === 'kum' ? true : y === 'sonsuz' ? false : window.innerWidth < 760;
+  }
+  function haftaAraligi(pzt) {
+    var paz = gunEkle(pzt, 6);
+    return pzt.getDate() + (pzt.getMonth() !== paz.getMonth() ? ' ' + AYLAR[pzt.getMonth()] : '') + '–' + paz.getDate() + ' ' + AYLAR[paz.getMonth()];
+  }
+
+  /** İşaretli günler: { 'YYYY-AA-GG': true }. Eğitim Yılı'nda eğitim notu olan günler; mottolarda görevleri biten günler. */
+  function znIsaretli(z) {
+    var m = {};
+    if (z.sabit) { egitimNotlari().forEach(function (n) { if (n.tarih) m[n.tarih] = true; }); return m; }
+    var ids = (z.gorevler || []).map(function (g) { return g.id; });
+    if (!ids.length) return m;
+    Object.keys(z.tikler || {}).forEach(function (t) {
+      var biten = (z.tikler[t] || []).filter(function (x) { return ids.indexOf(x) >= 0; }).length;
+      if (z.kural === 'biri' ? biten > 0 : biten === ids.length) m[t] = true;
+    });
+    return m;
+  }
+  /** Yılın haftaları, her haftada kaç gün işaretli ve özet sayılar. */
+  function znDurum(z, yil) {
+    var pzt = Zincir.haftalar(yil), isaretli = znIsaretli(z), bs = bugun(), hedef = z.hedef || 4;
+    var l = pzt.map(function (p, i) {
+      var gunler = [], say = 0;
+      for (var g = 0; g < 7; g++) { var s = iso(gunEkle(p, g)); gunler.push({ tarih: s, var: !!isaretli[s] }); if (isaretli[s]) say++; }
+      return { no: i + 1, pzt: p, gun: say, gunler: gunler };
+    });
+    var ilk = l[0].gunler[0].tarih, son = l[l.length - 1].gunler[6].tarih;
+    var simdi = bs < ilk ? -1 : bs > son ? l.length : l.filter(function (h) { return h.gunler[0].tarih <= bs; }).length - 1;
+    var kapanan = 0, parlayan = 0, enUzun = 0, seri = 0, toplam = 0;
+    l.forEach(function (h, i) {
+      if (i > simdi) return;
+      toplam += h.gun;
+      if (h.gun >= hedef) { kapanan++; seri++; enUzun = Math.max(enUzun, seri); } else if (i < simdi) seri = 0;
+      if (h.gun > hedef) parlayan++;
+    });
+    return { yil: yil, l: l, simdi: simdi, gelecek: simdi < 0, bitti: simdi >= l.length, kapanan: kapanan, parlayan: parlayan, enUzun: enUzun, toplam: toplam, hedef: hedef };
+  }
+  function znOzet(z) { var d = znDurum(z, znYilAl(z)); return d.kapanan + '/' + d.l.length + ' halka · ' + d.toplam + ' gün'; }
+
+  /** Takvim'in sağ üstündeki açılır menü düğmesi. */
+  function znModDugmesi(sag) {
+    var z = znAktif();
+    var b = el('button', 'zn-mod', (z ? '♾️ ' + (z.yilAdi || (z.sabit ? 'Eğitim' : 'Motto')) : '📅 Takvim') + ' ▾');
+    b.type = 'button'; b.setAttribute('aria-label', 'Görünüm: takvim ya da yıl mottosu');
+    b.addEventListener('click', function () { znMenuAc(); });
+    sag.insertBefore(b, sag.firstChild);
+  }
+  function znMenuAc() {
+    if (znMenuKapat) { znMenuKapat(); return; }
+    var secili = znAktif() ? znAktif().id : '';
+    var perde = el('div', 'zn-menu-perde'), m = el('div', 'zn-menu');
+    m.setAttribute('role', 'menu');
+    function oge(simge, baslik, alt, sec, tik, renk) {
+      var b = el('button', 'zn-menu-oge' + (sec ? ' secili' : '')); b.type = 'button';
+      var s = el('span', 'zn-menu-simge', simge); if (renk) s.style.background = Zincir.karis(renk, '#ffffff', 0.82);
+      b.appendChild(s);
+      var t = el('span', 'zn-menu-yazi'); t.appendChild(el('b', '', baslik)); if (alt) t.appendChild(el('small', '', alt));
+      b.appendChild(t);
+      if (sec) b.appendChild(el('span', 'zn-menu-tik', '✓'));
+      b.addEventListener('click', function () { znMenuKapat(); tik(); });
+      m.appendChild(b);
+    }
+    function sec(id) { ayar.takvimGorunum = id; ayarYaz(); yenidenCiz(); window.scrollTo(0, 0); }
+    oge('📅', 'Takvim', 'Ay / hafta / gün görünümü', !secili, function () { sec(''); });
+    m.appendChild(el('hr'));
+    var eg = znKayit('egitim');
+    oge('♾️', znBaslik(eg, znYilAl(eg)), 'Eğitim notlarından, otomatik · ' + znOzet(eg), secili === 'egitim', function () { sec('egitim'); });
+    znMottolar().forEach(function (z) {
+      oge('♾️', znBaslik(z, z.yil), (z.gorevler || []).length + ' görev · ' + znOzet(z), secili === z.id, function () { sec(z.id); }, z.renk);
+    });
+    m.appendChild(el('hr'));
+    oge('➕', 'Yeni motto ekle', 'Kendi yılınızı ilan edin, görevlerinizi yazın', false, function () { znFormu(null); });
+    perde.appendChild(m);
+    perde.addEventListener('click', function (e) { if (e.target === perde) znMenuKapat(); });
+    $('katman').appendChild(perde);
+    znMenuKapat = function () { perde.remove(); znMenuKapat = null; return true; };
+  }
+
+  /** Lejant: 1-2-3 gün yay, hedefte kapanır, fazlası parlar. */
+  function znLejant(z) {
+    var renk = z.renk || '#E08600', hedef = z.hedef || 4;
+    var dol = z.renk ? Zincir.karis(renk, '#ffffff', 0.35) : '#F0A92E', kny = z.renk ? Zincir.karis(renk, '#000000', 0.45) : '#8A4F00', isn = z.renk || '#E39A00';
+    function halka(g) {
+      var s = '<svg viewBox="-20 -20 40 40" aria-hidden="true">';
+      if (g > hedef) for (var k = 0; k < 10; k++) { var a = k / 10 * 6.283; s += '<line x1="' + (Math.cos(a) * 12.5).toFixed(2) + '" y1="' + (Math.sin(a) * 12.5).toFixed(2) + '" x2="' + (Math.cos(a) * 17).toFixed(2) + '" y2="' + (Math.sin(a) * 17).toFixed(2) + '" stroke="' + isn + '" stroke-width="2.2" stroke-linecap="round"/>'; }
+      s += '<circle r="10" fill="' + (g >= hedef ? dol : 'none') + '" stroke="' + (g >= hedef ? kny : '#B8AC96') + '" stroke-width="1.5"' + (g >= hedef ? '' : ' stroke-dasharray="3 2.5"') + '/>';
+      var dilim = 360 / hedef;
+      for (var y = 0; y < g && g < hedef; y++) {
+        var a1 = (y * dilim + 6 - 90) * Math.PI / 180, a2 = ((y + 1) * dilim - 6 - 90) * Math.PI / 180;
+        s += '<path d="M' + (Math.cos(a1) * 10).toFixed(2) + ' ' + (Math.sin(a1) * 10).toFixed(2) + ' A10 10 0 0 1 ' + (Math.cos(a2) * 10).toFixed(2) + ' ' + (Math.sin(a2) * 10).toFixed(2) + '" fill="none" stroke="#2B2B2B" stroke-width="3" stroke-linecap="round"/>';
+      }
+      return s + '</svg>';
+    }
+    var d = el('div', 'zn-lejant'), h = '';
+    for (var g = 1; g < hedef && g <= 3; g++) h += '<div>' + halka(g) + g + '. gün</div>';
+    h += '<div>' + halka(hedef) + hedef + '. gün: kapanır</div>';
+    if (hedef < 7) h += '<div>' + halka(hedef + 1) + (hedef + 1 < 7 ? (hedef + 1) + '–7' : '7') + ': parlar</div>';
+    d.innerHTML = h;
+    return d;
+  }
+
+  /** Zincir sayfası (Takvim sekmesinde, menüden seçilince). */
+  function znCiz(k, z, sag) {
+    var yil = znYilAl(z);
+    if (z.sabit) znYil = yil;
+    var d = znDurum(z, yil), dikey = znDikey();
+    znSonDikey = dikey;
+    ustDugme(sag, IKON.duzenle, z.sabit ? 'Eğitim Yılı ayarları' : 'Mottoyu düzenle', function () { znFormu(z); });
+
+    var sayfa = el('div', 'zn-sayfa' + (dikey ? '' : ' yatay'));
+    var sol = el('div', 'zn-sol'), yan = el('div', 'zn-yan');
+    sayfa.appendChild(sol); sayfa.appendChild(yan);
+    k.appendChild(sayfa);
+
+    if (z.sabit) {                                                     // yıl seçici
+      var ys = el('div', 'zn-yil');
+      var ge = el('button', 'ikon-dugme'); ge.type = 'button'; ge.setAttribute('aria-label', 'Önceki yıl');
+      ge.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>';
+      var il = el('button', 'ikon-dugme'); il.type = 'button'; il.setAttribute('aria-label', 'Sonraki yıl');
+      il.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>';
+      var buYil = Zincir.isoYil(new Date());
+      il.disabled = yil >= buYil + 1;
+      ge.addEventListener('click', function () { znYil = yil - 1; yenidenCiz(); });
+      il.addEventListener('click', function () { znYil = yil + 1; yenidenCiz(); });
+      ys.appendChild(ge); ys.appendChild(el('b', '', String(yil))); ys.appendChild(il);
+      if (yil !== buYil) ys.appendChild(UI.dugme('Bu yıl', 'kucuk', function () { znYil = buYil; yenidenCiz(); }));
+      sol.appendChild(ys);
+    } else znBugunKarti(sol, z, d);
+    if (Esitle.zEski && !z.sabit) sol.appendChild(el('div', 'afis', '☁️ Mottolarınız şimdilik bu cihazda duruyor; Excel kodu güncellenince diğer cihazınıza da geçer.'));
+
+    var kart = el('div', 'zn-kart');
+    kart.innerHTML = Zincir.svg({
+      yil: yil, haftalar: d.l, bugunHafta: d.bitti ? null : d.simdi, dikey: dikey, motto: z.motto, yilAdi: z.yilAdi, renk: z.renk, hedef: d.hedef,
+      ipucu: function (i) { var h = d.l[i]; return h.no + '. hafta · ' + haftaAraligi(h.pzt) + (i <= d.simdi ? ' · ' + h.gun + ' gün' : ''); },
+    });
+    kart.addEventListener('click', function (e) {
+      var g = e.target && e.target.closest ? e.target.closest('[data-i]') : null;
+      if (g) znHaftaSayfasi(z.id, yil, +g.getAttribute('data-i'));
+    });
+    kart.appendChild(znLejant(z));
+    kart.appendChild(el('div', 'zn-ipucu', z.sabit ? 'Bir haftaya dokunun: o haftanın günleri ve eğitim notları açılır.' : 'Bir haftaya dokunun: günlerin karşısındaki görevlere tik atın.'));
+    sol.appendChild(kart);
+
+    var ist = el('div', 'zn-istat');
+    [[d.kapanan + ' / ' + d.l.length, 'kapanan halka'], ['☀️ ' + d.parlayan, 'parlayan hafta'], ['🔗 ' + d.enUzun, 'en uzun zincir']].forEach(function (x) {
+      var c = el('div'); c.appendChild(el('b', '', x[0])); c.appendChild(el('small', '', x[1])); ist.appendChild(c);
+    });
+    yan.appendChild(ist);
+    if (d.simdi >= 0 && d.simdi < d.l.length) znBuHafta(yan, z, d);
+    else if (d.gelecek) yan.appendChild(el('div', 'kart zn-bilgi', '🗓 ' + yil + ' yılı ' + uzunTarih(iso(d.l[0].pzt)) + ' günü başlıyor. İlk halka o hafta dolmaya başlar.'));
+    else yan.appendChild(el('div', 'kart zn-bilgi', '🏁 ' + yil + ' tamamlandı: ' + d.toplam + ' gün, ' + d.kapanan + ' halka.'));
+
+    var ey = el('div', 'kart zn-eylem');
+    var yb = el('div', 'zn-eylem-satir');
+    if (P.tur === 'android') yb.appendChild(UI.dugme('🖨 Yazdır / PDF', 'cizgi kucuk', function () { znYazdir(z, d, false); }));
+    else { yb.appendChild(UI.dugme('📄 PDF olarak kaydet', 'cizgi kucuk', function () { znYazdir(z, d, true); })); yb.appendChild(UI.dugme('🖨 Yazdır', 'cizgi kucuk', function () { znYazdir(z, d, false); })); }
+    ey.appendChild(yb);
+    var gs = el('div', 'secenek zn-yon');
+    [['oto', 'Otomatik'], ['sonsuz', '♾️ Yatay'], ['kum', '⏳ Dikey']].forEach(function (x) {
+      var b = el('button', (ayar.zincirYon || 'oto') === x[0] ? 'secili' : '', x[1]); b.type = 'button';
+      b.addEventListener('click', function () { ayar.zincirYon = x[0]; ayarYaz(); yenidenCiz(); });
+      gs.appendChild(b);
+    });
+    ey.appendChild(gs);
+    yan.appendChild(ey);
+  }
+
+  /** Eğitim Yılı: bu haftanın günleri (eğitim notu olanlar dolu). */
+  function znBuHafta(kap, z, d) {
+    var h = d.l[d.simdi], kalan = Math.max(0, d.hedef - h.gun);
+    var c = el('div', 'kart zn-buhafta');
+    var b = el('h4', '', 'Bu hafta · ' + h.no + '. hafta ');
+    b.appendChild(el('small', '', '(' + haftaAraligi(h.pzt) + ')'));
+    c.appendChild(b);
+    var ne = z.sabit ? 'eğitim notu yazdınız' : 'görevlerinizi bitirdiniz';
+    var p = el('p');
+    if (!h.gun) p.textContent = z.sabit ? 'Bu hafta henüz eğitim notu yok. İlk notla halkanın ilk parçası çizilir.' : 'Bu hafta henüz tamamlanan gün yok.';
+    else if (kalan) { p.appendChild(document.createTextNode(h.gun + ' gün ' + ne + '. ')); p.appendChild(el('b', 'zn-yesil', kalan + ' gün daha, halka kapansın.')); }
+    else if (h.gun === d.hedef) { p.appendChild(document.createTextNode(h.gun + ' gün ' + ne + '. ')); p.appendChild(el('b', 'zn-yesil', 'Halka kapandı! Her yeni gün onu güneş gibi parlatır.')); }
+    else { p.appendChild(document.createTextNode(h.gun + ' gün ' + ne + '. ')); p.appendChild(el('b', 'zn-yesil', 'Halkanız güneş gibi parlıyor ☀️')); }
+    c.appendChild(p);
+    var gl = el('div', 'zn-gunler');
+    h.gunler.forEach(function (g, i) {
+      var x = el('button', ''); x.type = 'button';
+      var t = tarihten(g.tarih);
+      var top = el('i', g.var ? 'v' : bugunMu(g.tarih) ? 'b' : '', g.var ? '✓' : String(t.getDate()));
+      if (z.renk && g.var) top.style.background = z.renk;
+      x.appendChild(top); x.appendChild(document.createTextNode(GUN_KISA[i]));
+      x.addEventListener('click', function () { znHaftaSayfasi(z.id, d.yil, d.simdi); });
+      gl.appendChild(x);
+    });
+    c.appendChild(gl);
+    kap.appendChild(c);
+  }
+
+  /** Mottolarda: bugünün görevleri, dokununca tik. */
+  function znBugunKarti(kap, z, d) {
+    var c = el('div', 'kart zn-bugun');
+    var bs = bugun();
+    if (d.gelecek) {
+      c.appendChild(el('h4', '', '🗓 Yılınız ' + uzunTarih(iso(d.l[0].pzt)) + ' başlıyor'));
+      c.appendChild(el('p', 'soluk', 'O günden itibaren görevlerinizi buradan işaretleyeceksiniz: ' + (z.gorevler || []).map(function (g) { return g.emoji + ' ' + g.metin; }).join(', ') + '.'));
+      kap.appendChild(c); return;
+    }
+    if (d.bitti) { c.appendChild(el('h4', '', '🏁 ' + z.yil + ' tamamlandı: ' + d.toplam + ' gün, ' + d.kapanan + ' halka')); kap.appendChild(c); return; }
+    var tik = (z.tikler && z.tikler[bs]) || [], gorev = z.gorevler || [];
+    var biten = gorev.filter(function (g) { return tik.indexOf(g.id) >= 0; }).length;
+    var tamam = z.kural === 'biri' ? biten > 0 : gorev.length && biten === gorev.length;
+    c.appendChild(el('h4', '', 'Bugün · ' + uzunTarih(bs).replace(/ \d{4}/, '')));
+    c.appendChild(el('div', 'soluk zn-kucuk', tamam ? '✓ Bugün halkaya işlendi' + (biten < gorev.length ? ' (' + biten + '/' + gorev.length + ' görev)' : '') :
+      biten + '/' + gorev.length + ' görev · ' + (z.kural === 'biri' ? 'bir görev bitince' : (gorev.length - biten) + ' görev kaldı,') + ' bugün halkaya işlensin'));
+    gorev.forEach(function (g) {
+      var v = tik.indexOf(g.id) >= 0;
+      var r = el('button', 'zn-tik-satir' + (v ? ' v' : '')); r.type = 'button';
+      var kt = el('span', 'zn-kt' + (v ? ' v' : ''), '✓'); if (v && z.renk) { kt.style.background = z.renk; kt.style.borderColor = z.renk; }
+      r.appendChild(kt); r.appendChild(el('span', 'zn-em', g.emoji || '✅')); r.appendChild(el('span', 'zn-metin', g.metin));
+      r.addEventListener('click', function () { znTikle(z.id, bs, g.id); yenidenCiz(); });
+      c.appendChild(r);
+    });
+    if (!gorev.length) c.appendChild(UI.dugme('Görev ekle', 'kucuk', function () { znFormu(z); }));
+    kap.appendChild(c);
+  }
+  function znTikle(id, tarih, gid) {
+    var z = znKayit(id);
+    if (!z || tarih > bugun()) return;
+    var t = Object.assign({}, z.tikler || {}), l = (t[tarih] || []).slice(), i = l.indexOf(gid);
+    if (i >= 0) l.splice(i, 1); else l.push(gid);
+    if (l.length) t[tarih] = l; else delete t[tarih];
+    z.tikler = t;
+    znYaz(z);
+  }
+
+  /** Haftaya dokununca: Eğitim Yılı'nda o haftanın eğitim notları (dokununca açılır); mottolarda görev tikleri. */
+  function znHaftaSayfasi(id, yil, i) {
+    var ic = el('div', 'zn-hafta'), kapat = null;
+    function doldur() {
+      var z = znKayit(id);
+      if (!z) { if (kapat) kapat(); return; }
+      var d = znDurum(z, yil), h = d.l[i], hedef = d.hedef;
+      ic.textContent = '';
+      var bas = el('div', 'zn-hafta-bas');
+      bas.appendChild(el('span', 'zn-hafta-simge', h.gun > hedef ? '☀️' : h.gun >= hedef ? '🟠' : h.gun ? '◔' : '○'));
+      var bt = el('div');
+      var b = el('b', '', h.no + '. hafta '); bt.appendChild(b);
+      bt.appendChild(el('span', 'soluk', '· ' + haftaAraligi(h.pzt)));
+      var ozet = i > d.simdi ? 'Bu hafta henüz gelmedi' : h.gun + ' gün' + (z.sabit ? ' eğitim notu' : ' tamam') + ' · ' +
+        (h.gun > hedef ? 'halka kapandı ve parladı' : h.gun >= hedef ? 'halka kapandı' : i === d.simdi ? (hedef - h.gun) + ' gün daha, halka kapansın' : 'yarım kaldı, sıradaki halkadan devam');
+      bt.appendChild(el('div', 'soluk zn-kucuk', ozet));
+      bas.appendChild(bt);
+      ic.appendChild(bas);
+      if (z.sabit) znHaftaNotlari(ic, h, function () { if (kapat) kapat(); });
+      else znHaftaTikleri(ic, z, h, function () { doldur(); yenidenCiz(); });
+    }
+    doldur();
+    kapat = UI.pencere(null, ic, [{ metin: 'Kapat' }]);
+  }
+  function znHaftaNotlari(ic, h, kapat) {
+    var notlar = {};
+    egitimNotlari().forEach(function (n) { if (n.tarih >= h.gunler[0].tarih && n.tarih <= h.gunler[6].tarih) (notlar[n.tarih] = notlar[n.tarih] || []).push(n); });
+    var plan = egitimler(h.gunler[0].tarih, h.gunler[6].tarih);
+    h.gunler.forEach(function (g, gi) {
+      var t = tarihten(g.tarih), satir = el('div', 'zn-gun-satir' + (bugunMu(g.tarih) ? ' bugun' : ''));
+      var gad = el('div', 'zn-gad', GUN_KISA[gi] + ' ' + t.getDate());
+      satir.appendChild(gad);
+      satir.appendChild(el('span', 'zn-dr' + (g.var ? ' v' : ''), g.var ? '✓' : ''));
+      var sag = el('div', 'zn-gun-icerik');
+      var ln = (notlar[g.tarih] || []).slice().sort(function (a, b) { return (a.saat || '').localeCompare(b.saat || ''); });
+      ln.forEach(function (n) {
+        var nb = el('button', 'zn-not'); nb.type = 'button';
+        nb.appendChild(el('b', '', (n.hedef === 'doc' ? '📄 ' : '📝 ') + (n.baslik || 'Eğitim notu')));
+        var on = Editor.duzMetin(n.html, 90) || (docVar(n) ? 'Google Doküman' : '');
+        nb.appendChild(el('small', '', (n.saat ? n.saat + ' · ' : '') + on));
+        nb.appendChild(el('span', 'zn-ac', 'Aç ›'));
+        nb.addEventListener('click', function () { kapat(); kayitliNotuAc(n); });
+        sag.appendChild(nb);
+      });
+      if (!ln.length) {
+        var gunun = plan.filter(function (o) { return o.tarih === g.tarih; });
+        if (gunun.length && g.tarih <= bugun()) gunun.forEach(function (o) {
+          var ab = el('button', 'zn-not bos'); ab.type = 'button';
+          ab.appendChild(el('b', '', o.title));
+          ab.appendChild(el('small', '', (o.start ? o.start + ' · ' : '') + 'Not yok — dokunun, not alın'));
+          ab.appendChild(el('span', 'zn-ac', 'Not al ›'));
+          ab.addEventListener('click', function () { kapat(); egitimNotuAc(o); });
+          sag.appendChild(ab);
+        });
+        else sag.appendChild(el('small', 'soluk', g.tarih > bugun() ? '—' : 'Not yok'));
+      }
+      satir.appendChild(sag);
+      ic.appendChild(satir);
+    });
+    ic.appendChild(el('p', 'soluk zn-kucuk', 'Eğitim notu yazdığınız günler kendiliğinden işaretlenir, tik atmanıza gerek yok. Nota dokununca hemen açılır.'));
+  }
+  function znHaftaTikleri(ic, z, h, degisti) {
+    var gorev = z.gorevler || [];
+    if (!gorev.length) { ic.appendChild(el('p', 'soluk', 'Bu mottoda henüz görev yok. Düzenle\'den görev ekleyin.')); return; }
+    var kap = el('div', 'zn-izgara-kap'), tb = el('table', 'zn-izgara');
+    var ust = el('tr'); ust.appendChild(el('th'));
+    gorev.forEach(function (g) { var th = el('th'); th.appendChild(el('b', '', g.emoji || '✅')); th.appendChild(el('span', '', g.metin)); ust.appendChild(th); });
+    var thg = el('th'); thg.appendChild(el('b', '', '⭕')); thg.appendChild(el('span', '', 'Gün')); ust.appendChild(thg);
+    tb.appendChild(ust);
+    h.gunler.forEach(function (g, gi) {
+      var gelecek = g.tarih > bugun(), tr = el('tr', bugunMu(g.tarih) ? 'bugun' : gelecek ? 'gelecek' : '');
+      var td0 = el('td', 'g', GUN_KISA[gi] + ' ' + tarihten(g.tarih).getDate());
+      if (bugunMu(g.tarih)) td0.appendChild(el('small', '', 'bugün'));
+      tr.appendChild(td0);
+      var tik = (z.tikler && z.tikler[g.tarih]) || [];
+      gorev.forEach(function (gv) {
+        var v = tik.indexOf(gv.id) >= 0, td = el('td');
+        var kb = el('button', 'zn-kt' + (v ? ' v' : ''), '✓'); kb.type = 'button';
+        kb.setAttribute('aria-label', gv.metin + ' — ' + GUN_KISA[gi] + (v ? ' (yapıldı)' : ''));
+        if (v && z.renk) { kb.style.background = z.renk; kb.style.borderColor = z.renk; }
+        kb.disabled = gelecek;
+        kb.addEventListener('click', function () { znTikle(z.id, g.tarih, gv.id); degisti(); });
+        td.appendChild(kb); tr.appendChild(td);
+      });
+      var tdd = el('td'), dr = el('span', 'zn-dr' + (g.var ? ' v' : ''), g.var ? '✓' : '');
+      if (g.var && z.renk) dr.style.background = z.renk;
+      tdd.appendChild(dr); tr.appendChild(tdd);
+      tb.appendChild(tr);
+    });
+    kap.appendChild(tb);
+    ic.appendChild(kap);
+    ic.appendChild(el('p', 'soluk zn-kucuk', 'Görevin karşısındaki kutuya dokunun, tik atılsın. ' +
+      (z.kural === 'biri' ? 'Bir görev bitince o gün halkaya işlenir.' : 'Bir günün bütün görevleri bitince o gün halkaya bir parça olarak işlenir.')));
+  }
+
+  /** Yeni motto / mottoyu düzenle / Eğitim Yılı ayarları. */
+  function znFormu(z) {
+    var yeni = !z, sabit = !!(z && z.sabit);
+    var buYil = Zincir.isoYil(new Date()), aralik = new Date().getMonth() === 11;
+    var v = z ? JSON.parse(JSON.stringify(z)) : { yil: aralik ? buYil + 1 : buYil, motto: '', yilAdi: '', gorevler: [], kural: 'hepsi', hedef: 4, renk: ZN_RENKLER[1], tikler: {}, sayac: 0 };
+    if (yeni) v.gorevler = [{ id: 'g1', emoji: '✅', metin: '' }], v.sayac = 1;
+    var ic = el('div', 'alanlar zn-form');
+    if (!sabit) {
+      var yk = el('div'); yk.appendChild(el('label', '', 'Hangi yıl?'));
+      var ys = el('div', 'secenek');
+      var yillar = [buYil, buYil + 1]; if (yillar.indexOf(v.yil) < 0) yillar.unshift(v.yil);
+      yillar.forEach(function (y) {
+        var b = el('button', v.yil === y ? 'secili' : '', String(y)); b.type = 'button';
+        b.addEventListener('click', function () { v.yil = y; ys.querySelectorAll('button').forEach(function (x) { x.classList.toggle('secili', x === b); }); });
+        ys.appendChild(b);
+      });
+      yk.appendChild(ys); ic.appendChild(yk);
+    }
+    var mi = UI.girdi('text', 'Bu yıl benim için … yılıdır', v.motto); mi.maxLength = 80;
+    ic.appendChild(UI.etiketli('Mottom', mi));
+    var ai = UI.girdi('text', sabit ? 'Eğitim' : 'Ör. Sağlık', v.yilAdi); ai.maxLength = 24;
+    var aiK = UI.etiketli('Bir yıl sonra bu yılı hangi adla anacağım?', ai);
+    var ipucu = el('small', 'soluk');
+    function ipucuYaz() { var a = ai.value.trim(); ipucu.textContent = a ? 'Sonsuzluğun ortasında “' + a.toLocaleUpperCase('tr') + ' YILI” yazar.' : ''; if (!mi.value.trim() || mi.dataset.oto) { if (a) { mi.value = 'Bu yıl benim için ' + a.toLocaleLowerCase('tr') + ' yılıdır'; mi.dataset.oto = '1'; } } }
+    mi.addEventListener('input', function () { delete mi.dataset.oto; });
+    ai.addEventListener('input', ipucuYaz);
+    aiK.appendChild(ipucu); ic.appendChild(aiK);
+    ipucu.textContent = v.yilAdi ? 'Sonsuzluğun ortasında “' + v.yilAdi.toLocaleUpperCase('tr') + ' YILI” yazar.' : '';
+
+    var liste = null;
+    if (!sabit) {
+      var gk = el('div');
+      var gl = el('label', '', 'Görevlerim '); gl.appendChild(el('small', 'soluk', '(her gün tik atacaklarınız)'));
+      gk.appendChild(gl);
+      liste = el('div', 'zn-gorevler');
+      gk.appendChild(liste);
+      var ekle = el('button', 'zn-gorev-ekle', '＋ Görev ekle'); ekle.type = 'button';
+      ekle.addEventListener('click', function () { v.sayac = (v.sayac || v.gorevler.length) + 1; v.gorevler.push({ id: 'g' + v.sayac, emoji: '✅', metin: '' }); gorevCiz(true); });
+      gk.appendChild(ekle);
+      ic.appendChild(gk);
+      var kk = el('div'); kk.appendChild(el('label', '', 'Bir gün ne zaman sayılsın?'));
+      var ks = el('div', 'zn-secim');
+      [['hepsi', 'Tüm görevler bitince', 'Görevlerin hepsi tiklenince o gün halkaya işlenir'], ['biri', 'En az bir görev bitince', '']].forEach(function (x) {
+        var b = el('button', v.kural === x[0] ? 'secili' : ''); b.type = 'button';
+        b.appendChild(el('span', 'zn-yuvar'));
+        var t = el('span'); t.appendChild(el('b', '', x[1])); if (x[2]) t.appendChild(el('small', '', x[2])); b.appendChild(t);
+        b.addEventListener('click', function () { v.kural = x[0]; ks.querySelectorAll('button').forEach(function (y) { y.classList.toggle('secili', y === b); }); });
+        ks.appendChild(b);
+      });
+      kk.appendChild(ks); ic.appendChild(kk);
+    }
+    function gorevCiz(odak) {
+      liste.textContent = '';
+      v.gorevler.forEach(function (g, i) {
+        var r = el('div', 'zn-gorev');
+        var eb = el('button', 'zn-em-sec', g.emoji || '✅'); eb.type = 'button'; eb.setAttribute('aria-label', 'Simge seç');
+        var gi = UI.girdi('text', 'Ör. 30 dk yürüyüş', g.metin); gi.maxLength = 60;
+        gi.addEventListener('input', function () { g.metin = gi.value; });
+        var sb = el('button', 'ikon-dugme', '✕'); sb.type = 'button'; sb.setAttribute('aria-label', 'Görevi kaldır');
+        sb.addEventListener('click', function () { v.gorevler.splice(i, 1); gorevCiz(); });
+        var izg = el('div', 'zn-emoji'); izg.hidden = true;
+        ZN_EMOJI.forEach(function (em) { var x = el('button', '', em); x.type = 'button'; x.addEventListener('click', function () { g.emoji = em; eb.textContent = em; izg.hidden = true; }); izg.appendChild(x); });
+        eb.addEventListener('click', function () { izg.hidden = !izg.hidden; });
+        r.appendChild(eb); r.appendChild(gi); r.appendChild(sb);
+        liste.appendChild(r); liste.appendChild(izg);
+        if (odak && i === v.gorevler.length - 1) setTimeout(function () { try { gi.focus(); } catch (e) {} }, 30);
+      });
+    }
+    if (liste) gorevCiz();
+
+    var hk = el('div'); hk.appendChild(el('label', '', 'Haftada kaç gün olunca halka kapansın?'));
+    var hs = el('div', 'zn-adim'), hb = el('b', '', String(v.hedef || 4));
+    var eksi = el('button', '', '−'), arti = el('button', '', '+'); eksi.type = arti.type = 'button';
+    eksi.addEventListener('click', function () { v.hedef = Math.max(1, (v.hedef || 4) - 1); hb.textContent = v.hedef; });
+    arti.addEventListener('click', function () { v.hedef = Math.min(7, (v.hedef || 4) + 1); hb.textContent = v.hedef; });
+    hs.appendChild(eksi); hs.appendChild(hb); hs.appendChild(arti); hs.appendChild(el('small', 'soluk', 'Fazlası güneş gibi parlar'));
+    hk.appendChild(hs); ic.appendChild(hk);
+
+    var rk = el('div'); rk.appendChild(el('label', '', 'Renk'));
+    var rs = el('div', 'zn-renkler');
+    (sabit ? [''].concat(ZN_RENKLER.slice(1)) : ZN_RENKLER).forEach(function (r) {
+      var b = el('button', (v.renk || '') === r ? 'secili' : ''); b.type = 'button';
+      b.style.background = r || '#E08600'; b.setAttribute('aria-label', r ? 'Renk' : 'Turuncu (varsayılan)');
+      b.addEventListener('click', function () { v.renk = r; rs.querySelectorAll('button').forEach(function (y) { y.classList.toggle('secili', y === b); }); });
+      rs.appendChild(b);
+    });
+    rk.appendChild(rs); ic.appendChild(rk);
+    if (sabit) ic.appendChild(el('div', 'zn-not-kutu', '♾️ Eğitim Yılı sabittir: eğitim notu yazdığınız her gün kendiliğinden işaretlenir, görev yazmanıza gerek yok.'));
+
+    var dugmeler = [];
+    if (z && !sabit) dugmeler.push({ metin: 'Sil', sinif: 'tehlike', tik: function (kapat) {
+      UI.onay('"' + znBaslik(z, z.yil) + '" silinsin mi? Tikleriniz de silinir.', 'Sil', 'Vazgeç', true).then(function (e) {
+        if (!e) return;
+        P.sil(K('z:' + z.id)); Esitle.ekle(K('z:' + z.id), null);
+        if (ayar.takvimGorunum === z.id) { ayar.takvimGorunum = ''; ayarYaz(); }
+        kapat(); tost('Motto silindi'); yenidenCiz();
+      });
+      return false;
+    } });
+    dugmeler.push({ metin: 'Vazgeç' });
+    dugmeler.push({ metin: yeni ? 'Yılımı ilan et' : 'Kaydet', sinif: 'ana', tik: function () {
+      v.yilAdi = ai.value.trim(); v.motto = mi.value.trim();
+      if (!v.yilAdi) { tost('Bu yılı hangi adla anacağınızı yazın (ör. Sağlık).'); ai.focus(); return false; }
+      if (!v.motto) v.motto = 'Bu yıl benim için ' + v.yilAdi.toLocaleLowerCase('tr') + ' yılıdır';
+      if (!sabit) {
+        v.gorevler = v.gorevler.map(function (g) { return { id: g.id, emoji: g.emoji || '✅', metin: String(g.metin || '').trim() }; }).filter(function (g) { return g.metin; });
+        if (!v.gorevler.length) { tost('En az bir görev yazın (ör. 30 dk yürüyüş).'); return false; }
+      }
+      if (yeni) { v.id = yeniKimlik(); v.olusturma = new Date().toISOString(); }
+      if (sabit) { var e2 = P.al(K('z:egitim')) || {}; v = { id: 'egitim', motto: v.motto, yilAdi: v.yilAdi, hedef: v.hedef || 4, renk: v.renk || '', olusturma: e2.olusturma || new Date().toISOString() }; }
+      znYaz(v);
+      ayar.takvimGorunum = v.id; ayarYaz();
+      if (!yigin.length || yigin[0].sayfa !== 'takvim' || yigin.length > 1) sekme('takvim'); else { yenidenCiz(); window.scrollTo(0, 0); }
+      tost(yeni ? '✨ ' + znBaslik(v, v.yil) + ' ilan edildi' : 'Kaydedildi');
+    } });
+    UI.pencere(yeni ? '♾️ Yeni motto' : sabit ? '♾️ Eğitim Yılı' : '✏️ Mottoyu düzenle', ic, dugmeler);
+  }
+
+  /** A4'e yazdır / PDF: dikey (kum saati) görünüm. */
+  function znYazdir(z, d, pdf) {
+    var svg = Zincir.svg({ yil: d.yil, haftalar: d.l, bugunHafta: null, dikey: true, motto: z.motto, yilAdi: z.yilAdi, renk: z.renk, hedef: d.hedef, yazdir: true });
+    var aciklama = '1 gün = halkanın bir parçası · ' + d.hedef + ' gün = halka kapanır' + (d.hedef < 7 ? ' · fazlası = güneş gibi parlar' : '') + ' · Yarım kalan hafta yarım kalsın, sıradaki halkadan devam et.' +
+      (z.sabit ? '' : '<br>Görevler: ' + (z.gorevler || []).map(function (g) { return g.emoji + ' ' + String(g.metin).replace(/</g, '&lt;'); }).join(' · '));
+    Editor.yazdir({
+      baslik: znBaslik(z, d.yil), wordAdi: znBaslik(z, d.yil),
+      alt: d.kapanan + '/' + d.l.length + ' halka kapandı · ☀️ ' + d.parlayan + ' parlayan hafta · 🔗 en uzun zincir ' + d.enUzun + ' · ' + d.toplam + ' gün',
+      html: '<div style="text-align:center">' + svg + '</div><p style="text-align:center;color:#5F7066;font-size:9.5pt;margin-top:6pt">' + aciklama + '</p>',
+    }, pdf);
+  }
+  var znBoyutZaman = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(znBoyutZaman);
+    znBoyutZaman = setTimeout(function () {
+      if (kilitli || !yigin.length || yigin.length > 1 || yigin[0].sayfa !== 'takvim' || !znAktif()) return;
+      if (znDikey() !== znSonDikey) yenidenCiz();
+    }, 250);
+  });
+
   /** Güncellemeden sonra bir kez: neler yeni? */
-  var YENILIK_SURUMU = 'aralik-2026-g';
+  var YENILIK_SURUMU = 'aralik-2026-h';
   function yeniliklerKarti(k) {
     if (!hesap || P.al(K('yenilik')) === YENILIK_SURUMU) return;
     var kart = el('div', 'kart yenilik');
@@ -1786,7 +2315,8 @@
     kart.appendChild(x);
     kart.appendChild(el('b', '', '✨ Yeni neler var?'));
     var ul = el('ul');
-    ['🔘 Dosyalarım\'da yüzen düğme: iki kez dokunun, ekran kararsın, video ve ses sürsün. "Ekran kapanınca ses sürsün" ayarı Profilim\'de.',
+    ['♾️ Zinciri kırma: Takvim\'in sağ üstündeki menüden "Eğitim Yılı"nı açın. Eğitim notu yazdığınız her gün halkaya işlenir; 4 gün halkayı kapatır, fazlası güneş gibi parlatır. Kendi mottonuzu ve görevlerinizi de ekleyebilirsiniz.',
+     '🔘 Dosyalarım\'da yüzen düğme: iki kez dokunun, ekran kararsın, video ve ses sürsün. "Ekran kapanınca ses sürsün" ayarı Profilim\'de.',
      '📄 PDF, Word, Excel ve PowerPoint artık uygulamanın içinde açılıyor; istersen "Uygulamada aç" ya da "Birlikte aç…".',
      '📂 Dosyalarım: klasör seçin; video, ses, PDF, Word, Excel, PowerPoint açın. Videoyu 5x\'e kadar hızlı izlerken not alın, 📸 ekran görüntüsünü nota ekleyin.',
      '🖱 Notlarda farenin orta tuşu: imlecin etrafında hızlı biçim çarkı açılır (vurgu, altını/üstünü çiz, alıntı, kalın…).',

@@ -40,6 +40,8 @@
  *  Kişiler M–P: Akvaryum, Son besleme, Toplam besleme, Besleme serisi (uygulama yazar).
  *  "Kişisel Eğitimler"  kişilerin kendi takvimlerine eklediği eğitimler (uygulama yazar).
  *  "Yapılacaklar"  kişinin günlük yapılacaklar listesi: kişi + gün başına bir satır, her iş ayrı sütunda (✅ yapıldı, ⬜ yapılmadı).
+ *  "Zincir"        "Zinciri kırma" yıl mottoları: kişi + motto başına bir satır (Yıl, Motto, Yıl adı, Görevler, Halka).
+ *                  "Eğitim Yılı" satırı eğitim notlarından sayılır; diğer mottolarda kişi her gün görevlerine tik atar.
  *  Eğitim Notları: kişi Google Drive'ını bağlayıp notu "Google Doküman" olarak kaydederse "Not" sütununa Doküman'ın linki yazılır.
  *  Uzun yazılar satırı büyütmez (hücre kırpılır); tam metni görmek için hücreye tıklayın.
  * Şifreler "Kişiler" D sütununda AÇIK yazar (şifremi unuttum yok; siz söylersiniz).
@@ -63,6 +65,7 @@ const S_AYAR = 'Ayarlar';
 const S_DURUM = 'Balık Durumları';
 const S_KEGT = 'Kişisel Eğitimler';
 const S_YAP = 'Yapılacaklar';
+const S_ZINCIR = 'Zincir';
 const SATIR_YUK = 21;          // uygulamanın yazdığı satırların yüksekliği (uzun yazılar satırı büyütmesin)
 const PARCA = 45000;          // bir hücreye en fazla bu kadar karakter yazılır (Google sınırı 50.000)
 const PARCA_SAYI = 10;        // biçimli metin en fazla 10 hücreye bölünür
@@ -73,7 +76,7 @@ const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6
 const C_BOLGE = 11, C_TAKIM = 12, C_AKV = 13;      // M–P: akvaryum, son besleme, toplam besleme, besleme serisi (uygulama yazar)
 const P_COLS = 16;
 
-const SURUM = 10;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
+const SURUM = 11;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
 const TZ = 'Europe/Istanbul';
 const MAX_SECONDS_PER_CALL = 7200;
 const FAIL_LIMIT = 100;
@@ -459,7 +462,14 @@ function kayitlar_(b) {
     });
     return { tarih: x.v[3], isler: isler };
   }).filter(function (y) { return /^\d{4}-\d{2}-\d{2}$/.test(y.tarih); });
-  return { ok: true, gunluk: gunluk, egitim: egitim, balik: balik, grup: grup_(a), durumlar: durumlar_(), kisisel: kisisel, akvaryum: a.akvaryum, yapilacak: yapilacak };
+  const zincir = satirlar_(S_ZINCIR, a.code, 9 + PARCA_SAYI).map(function (x) {
+    let z = null;
+    try { z = JSON.parse(parcaOku_(x.v, 9) || 'null'); } catch (e) {}
+    if (!z || typeof z !== 'object') return null;
+    z.id = x.v[8];
+    return z;
+  }).filter(function (z) { return z && z.id; });
+  return { ok: true, gunluk: gunluk, egitim: egitim, balik: balik, grup: grup_(a), durumlar: durumlar_(), kisisel: kisisel, akvaryum: a.akvaryum, yapilacak: yapilacak, zincir: zincir };
 }
 
 /** Balık durumları (renkler ve anlamları) — "Balık Durumları" sayfasından. */
@@ -549,6 +559,28 @@ function kayitYaz_(b) {
       if (!sh.getRange(1, c).getValue()) sh.getRange(1, c).setValue(i + 1 + '. iş').setFontWeight('bold').setBackground('#E8F5E9');
     }
     satirSabitle_(sh, r, 1);
+    return { ok: true };
+  }
+  if (b.tur === 'z') {                       // "zinciri kırma" yıl mottosu (ve Eğitim Yılı ayarı)
+    const id = String(v.id || '').slice(0, 40);
+    if (!id) return { ok: false, error: 'bad_request' };
+    const sh = sheet_(S_ZINCIR);
+    const row = bulSatir_(sh, a.code, 9, id);
+    if (b.sil) { if (row) sh.deleteRow(row); return { ok: true }; }
+    const gorevler = (Array.isArray(v.gorevler) ? v.gorevler : []).slice(0, 30).map(function (g) {
+      return { id: String((g && g.id) || '').slice(0, 12), emoji: String((g && g.emoji) || '').slice(0, 8), metin: String((g && g.metin) || '').replace(/[\r\n]+/g, ' ').slice(0, 120) };
+    }).filter(function (g) { return g.id && g.metin; });
+    const tikler = {};
+    if (v.tikler && typeof v.tikler === 'object') Object.keys(v.tikler).forEach(function (t) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(t) && Array.isArray(v.tikler[t])) tikler[t] = v.tikler[t].slice(0, 30).map(function (x) { return String(x).slice(0, 12); });
+    });
+    const z = { yil: Number(v.yil) || '', motto: String(v.motto || '').slice(0, 200), yilAdi: String(v.yilAdi || '').slice(0, 40), gorevler: gorevler,
+      kural: v.kural === 'biri' ? 'biri' : 'hepsi', hedef: Math.max(1, Math.min(7, Number(v.hedef) || 4)), renk: /^#[0-9a-fA-F]{6}$/.test(String(v.renk || '')) ? String(v.renk) : '',
+      tikler: tikler, sayac: Number(v.sayac) || 0, olusturma: String(v.olusturma || '').slice(0, 40) };
+    const yilYazi = id === 'egitim' ? 'Her yıl' : String(z.yil);
+    const gorevYazi = id === 'egitim' ? 'Eğitim notları (otomatik)' : gorevler.map(function (g) { return (g.emoji ? g.emoji + ' ' : '') + g.metin; }).join(' · ');
+    yazSatir_(sh, row, [a.code, a.name, yilYazi, z.motto, (z.yilAdi ? z.yilAdi + ' Yılı' : ''), gorevYazi, String(v.ozet || '').slice(0, 80), simdi, id]
+      .concat(parcala_(JSON.stringify(z))));
     return { ok: true };
   }
   if (b.tur === 'a') {                       // akvaryum: seçilen çeşit ve besleme
@@ -684,6 +716,7 @@ function gorunumDuzenle_() {
     [S_EDU, [[6, 420]], 0, 0],
     [S_KEGT, [[6, 220], [8, 360], [10, 360]], 9, 1],
     [S_YAP, [[3, 150], [5, 220], [6, 220], [7, 220], [8, 220], [9, 220]], 4, 1],
+    [S_ZINCIR, [[4, 260], [5, 140], [6, 320], [7, 170]], 9, 1 + PARCA_SAYI],
   ];
   ayar.forEach(function (x) {
     const sh = findSheet_(x[0]);
@@ -981,6 +1014,7 @@ function ensureSheets_() {
     [S_DURUM, ['Renk', 'Anlamı (raporun altında yazar)'], null, false, durumlariDoldur_],
     [S_KEGT, ['Giriş no', 'Ad Soyad', 'Tarih ya da gün', 'Başlangıç', 'Bitiş', 'Eğitim adı', 'Link', 'Açıklama', 'Kimlik (uygulama)', 'Dosyalar (Google Drive)'], null, true, null],
     [S_YAP, ['Giriş no', 'Ad Soyad', 'Tarih (yapılan/toplam)', 'Gün (uygulama)', '1. iş', '2. iş', '3. iş', '4. iş', '5. iş'], null, true, null],
+    [S_ZINCIR, ['Giriş no', 'Ad Soyad', 'Yıl', 'Motto', 'Yılın adı', 'Görevler', 'Halka (kapanan/toplam · gün)', 'Son değişiklik', 'Kimlik (uygulama)', 'Veri (uygulama) →'], null, true, null],
     [S_AYAR, ['Ayar', 'Değer', 'Açıklama'], null, false, ayarlariDoldur_],
   ];
   defs.forEach(function (d) {

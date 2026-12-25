@@ -34,6 +34,12 @@ Biçimli metin (renk, vurgu) sağdaki "Biçimli metin" sütunlarında durur; o s
 
 Listede olmayanlar bilgisayardaki modeli kullanır (ilk seferde ~800 MB iner).
 
+## Zincir (yıl mottoları)
+- **Zincir** — kişinin "Zinciri kırma" mottoları: Yıl · Motto · Yılın adı · Görevler · Halka (kapanan/toplam).
+  - "Eğitim Yılı" satırı kişinin eğitim notlarından sayılır; diğer mottolarda kişi her gün görevlerine tik atar.
+  - Bu sayfa kod güncellenince kendiliğinden açılır (kurulum'u çalıştırmak iç sütunları gizler). Elle değiştirmeyin.
+  - Kod güncellenmeden önce de uygulama çalışır; mottolar o arada yalnızca kişinin cihazında durur.
+
 ## Balıklar
 - **Balık Durumları** — A: renk (🟠 🟡 🔵 🔴), B: anlamı. Raporun altındaki açıklama buradan gelir; yeni renk için satır ekleyin.
 - **Kişiler C (Grup)** — aynı grubu yazanlar birbirinin balıklarını "Grubum"da görür ve grup raporu alır.
