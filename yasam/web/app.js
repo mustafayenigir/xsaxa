@@ -219,6 +219,7 @@
     kilitli = false;
     $('kilit').hidden = true; $('kabuk').hidden = false;
     veri = P.al(K('ev'));
+    kkSekmeGuncelle();
     sekme('ana');
     yenile(true);
     kayitlariGetir();
@@ -230,6 +231,7 @@
   }
   function kilitle(m) {
     kilitli = true;
+    kkOkumaBitir(); kkBalonKapat();
     if (aktifEditor) { aktifEditor.kapat(); aktifEditor = null; }
     if (aktifOynatici) { try { aktifOynatici.yokEt(); } catch (e) {} aktifOynatici = null; }
     if (yuzen) yuzen.goster(false);
@@ -277,6 +279,7 @@
 
   function ciz(geriDonus) {
     if (znMenuKapat) znMenuKapat();
+    kkOkumaBitir(); kkBalonKapat(); kkSecimBosalt = null;
     if (aktifEditor) { aktifEditor.kapat(); aktifEditor = null; }
     if (aktifOynatici) { try { aktifOynatici.yokEt(); } catch (e) {} aktifOynatici = null; }
     if (aktifGoruntu) { try { aktifGoruntu.yokEt(); } catch (e) {} aktifGoruntu = null; }
@@ -331,6 +334,7 @@
       if (r && r.ok) {
         veri = r; sonYenileme = Date.now();
         P.yaz(K('ev'), r);
+        kkSekmeGuncelle();
         if (r.name && hesap.ad !== r.name) { hesap.ad = r.name; P.yaz('hesap', hesap); }
         if (r.akvaryum) akvaryumSunucudan(r.akvaryum);
         var s = yigin.length && yigin[yigin.length - 1].sayfa;
@@ -365,6 +369,14 @@
       title: kayit.title || '', zoom: kayit.zoom || '', desc: kayit.desc || '', dosyalar: kayit.dosyalar || [] } : { id: ad } };
     if (tur === 'y') return { tur: 'y', veri: { tarih: ad, isler: kayit ? (kayit.isler || []).map(function (x) { return { metin: x.metin, bitti: !!x.bitti }; }) : [] } };
     if (tur === 'a' && kayit) return { tur: 'a', veri: { tema: kayit.tema || '', son: kayit.son || '', toplam: kayit.toplam || 0, seri: kayit.seri || 0 } };
+    if (tur === 'v') {                               // Kutsal Kitaplar: bir bölümün renk / notları
+      var kv = kkAnahtarCoz(ad);
+      return { tur: 'kk', veri: { kitap: kv.kitap, bolum: kv.bolum, ayetler: kayit ? (kayit.ayetler || {}) : {} } };
+    }
+    if (tur === 'o') {                               // Kutsal Kitaplar: okuma süresi
+      var ko = kkAnahtarCoz(ad);
+      return { tur: 'ko', veri: { kitap: ko.kitap, bolum: ko.bolum, saniye: kayit ? kayit.saniye || 0 : 0, son: kayit ? kayit.son || '' : '' } };
+    }
     if (tur === 'z') {
       if (!kayit) return { tur: 'z', veri: { id: ad } };
       var zk = znKayit(ad), ozet = '';
@@ -374,9 +386,9 @@
     }
     return null;
   }
-  var GEREKEN_SURUM = { k: 7, a: 7, y: 9, z: 11 };   // dosyalar (k) Excel kodu 10 ister; eski kod dosyaları yok sayar, eğitim yine kaydedilir     // bu kayıt türlerini tanıyan en eski Excel kodu
+  var GEREKEN_SURUM = { k: 7, a: 7, y: 9, z: 11, kk: 12, ko: 12 };   // dosyalar (k) Excel kodu 10 ister; eski kod dosyaları yok sayar, eğitim yine kaydedilir     // bu kayıt türlerini tanıyan en eski Excel kodu
   var Esitle = {
-    zaman: 0, gidiyor: false, eskiSunucu: false, zEski: false, zDene: 0,
+    zaman: 0, gidiyor: false, eskiSunucu: false, zEski: false, zDene: 0, eskiTur: {},
     kuyruk: function () { return (hesap && P.al(K('kuyruk'))) || {}; },
     yaz: function (q) { P.yaz(K('kuyruk'), q); },
     // Excel'de olduğu doğrulanmış kayıtlar (başka cihazda silinenleri anlamak için)
@@ -406,7 +418,7 @@
       if (this.gidiyor || !hesap) return;
       var q = this.kuyruk(), self0 = this;
       if (this.zEski && Date.now() > this.zDene) this.zEski = false;      // arada bir yeniden dene
-      var ad = Object.keys(q).filter(function (a) { return !(self0.zEski && q[a].tur === 'z'); })[0];
+      var ad = Object.keys(q).filter(function (a) { return !(self0.zEski && q[a].tur === 'z') && !(self0.eskiTur[q[a].tur] > Date.now()); })[0];
       if (!ad) return;
       var x = q[ad], self = this;
       this.gidiyor = true;
@@ -426,11 +438,17 @@
           return;
         }
         if (r && r.error === 'auth') { oturumReddedildi(); return; }
+        if (r && r.error === 'kapali') {                 // izin kaldırılmış: bu kayıt gönderilmez, diğerleri beklemesin
+          var qk = self.kuyruk(); delete qk[ad]; self.yaz(qk); self.planla(100); return;
+        }
         if (r && r.error === 'bad_request') {
           // Ya Excel kodu eski (yeni sürüm dağıtılmamış) ya da kayıt bozuk: sunucuya sor
           api('surum').then(function (s) {
             if (s && s.ok && (s.surum || 0) >= (GEREKEN_SURUM[x.tur] || 0)) {
               var q3 = self.kuyruk(); delete q3[ad]; self.yaz(q3); self.planla(100);  // gerçekten bozuk kayıt
+            } else if (s && (s.ok || s.error === 'bad_request') && (x.tur === 'kk' || x.tur === 'ko')) {
+              self.eskiTur[x.tur] = Date.now() + 15 * 60000;     // Excel kodu henüz güncellenmemiş: sonra yeniden dener
+              self.planla(100);
             } else if (s && (s.ok || s.error === 'bad_request') && x.tur === 'z') {
               // Excel kodu mottoları henüz tanımıyor: mottolar cihazda kalsın, diğer kayıtlar beklemesin
               if (!self.zEski) { self.zEski = true; yenidenCiz(); }
@@ -770,11 +788,13 @@
         sunucu[K('z:' + z.id)] = zk;
       });
       if (Array.isArray(r.zincir) && Esitle.zEski) Esitle.zEski = false;
+      (r.kk || []).forEach(function (x) { if (x && x.kitap && x.bolum) sunucu[K('v:' + kkAnahtar(x.kitap, x.bolum))] = { ayetler: x.ayetler || {} }; });
+      (r.ko || []).forEach(function (x) { if (x && x.kitap && x.bolum) sunucu[K('o:' + kkAnahtar(x.kitap, x.bolum))] = { saniye: x.saniye || 0, son: x.son || '' }; });
       if (r.grup) P.yaz(K('grup'), r.grup);
       if (r.durumlar && r.durumlar.length) P.yaz(K('durumlar'), r.durumlar);
       var dq = DocEsitle.kuyruk();
       var mesgul = function (a) { return q[a] || dq[a] || a === acikNot || a === Editor.Dikte.hedef; };
-      ['g:', 'e:', 'b:'].concat(Array.isArray(r.kisisel) ? ['k:'] : []).concat(Array.isArray(r.yapilacak) ? ['y:'] : []).concat(Array.isArray(r.zincir) ? ['z:'] : []).forEach(function (on) {
+      ['g:', 'e:', 'b:'].concat(Array.isArray(r.kisisel) ? ['k:'] : []).concat(Array.isArray(r.yapilacak) ? ['y:'] : []).concat(Array.isArray(r.zincir) ? ['z:'] : []).concat(Array.isArray(r.kk) ? ['v:', 'o:'] : []).forEach(function (on) {
         var yerel = hepsi(on);
         Object.keys(yerel).forEach(function (a) {
           if (sunucu[a] || mesgul(a)) return;
@@ -2305,9 +2325,691 @@
     }, 250);
   });
 
+
+  // ================================================================ KUTSAL KİTAPLAR (yalnızca Excel'de izin verilen kişiler)
+  // Sekme yalnızca sunucu "kutsalKitap: true" dediğinde görünür. Metinler sunucudan (Kur'an mealleri ayrı Excel'den,
+  // Kutsal Kitap getbible.net'ten) gelir ve cihazda saklanır. Renk / not: K('v:<kitap>|<bölüm>'), okuma: K('o:<kitap>|<bölüm>').
+  var KK_KURAN = "Kur'an-ı Kerim", KK_ESKI_SON = 39;
+  var KK_KITAPLAR = [
+    ['Yaratılış', 50], ["Mısır'dan Çıkış", 40], ['Levililer', 27], ['Çölde Sayım', 36], ["Yasa'nın Tekrarı", 34],
+    ['Yeşu', 24], ['Hakimler', 21], ['Rut', 4], ['1. Samuel', 31], ['2. Samuel', 24], ['1. Krallar', 22], ['2. Krallar', 25],
+    ['1. Tarihler', 29], ['2. Tarihler', 36], ['Ezra', 10], ['Nehemya', 13], ['Ester', 10], ['Eyüp', 42], ['Mezmurlar', 150],
+    ["Süleyman'ın Özdeyişleri", 31], ['Vaiz', 12], ['Ezgiler Ezgisi', 8], ['Yeşaya', 66], ['Yeremya', 52], ['Ağıtlar', 5],
+    ['Hezekiel', 48], ['Daniel', 12], ['Hoşea', 14], ['Yoel', 3], ['Amos', 9], ['Ovadya', 1], ['Yunus', 4], ['Mika', 7],
+    ['Nahum', 3], ['Habakkuk', 3], ['Sefanya', 3], ['Hagay', 2], ['Zekeriya', 14], ['Malaki', 4], ['Matta', 28], ['Markos', 16],
+    ['Luka', 24], ['Yuhanna', 21], ['Elçilerin İşleri', 28], ['Romalılar', 16], ['1. Korintliler', 16], ['2. Korintliler', 13],
+    ['Galatyalılar', 6], ['Efesliler', 6], ['Filipililer', 4], ['Koloseliler', 4], ['1. Selanikliler', 5], ['2. Selanikliler', 3],
+    ['1. Timoteos', 6], ['2. Timoteos', 4], ['Titus', 3], ['Filimon', 1], ['İbraniler', 13], ['Yakup', 5], ['1. Petrus', 5],
+    ['2. Petrus', 3], ['1. Yuhanna', 5], ['2. Yuhanna', 1], ['3. Yuhanna', 1], ['Yahuda', 1], ['Vahiy', 22]];
+  var KK_SURELER = ['Fâtiha', 'Bakara', 'Âl-i İmrân', 'Nisâ', 'Mâide', "En'âm", "A'râf", 'Enfâl', 'Tevbe', 'Yûnus', 'Hûd', 'Yûsuf', "Ra'd", 'İbrâhîm', 'Hicr', 'Nahl', 'İsrâ', 'Kehf',
+    'Meryem', 'Tâhâ', 'Enbiyâ', 'Hac', "Mü'minûn", 'Nûr', 'Furkân', 'Şuarâ', 'Neml', 'Kasas', 'Ankebût', 'Rûm', 'Lokmân', 'Secde', 'Ahzâb', "Sebe'", 'Fâtır', 'Yâsîn', 'Sâffât',
+    'Sâd', 'Zümer', "Mü'min", 'Fussilet', 'Şûrâ', 'Zuhruf', 'Duhân', 'Câsiye', 'Ahkâf', 'Muhammed', 'Fetih', 'Hucurât', 'Kâf', 'Zâriyât', 'Tûr', 'Necm', 'Kamer', 'Rahmân',
+    'Vâkıa', 'Hadîd', 'Mücâdele', 'Haşr', 'Mümtehine', 'Saff', 'Cuma', 'Münâfikûn', 'Teğâbün', 'Talâk', 'Tahrîm', 'Mülk', 'Kalem', 'Hâkka', 'Meâric', 'Nûh', 'Cin', 'Müzzemmil',
+    'Müddessir', 'Kıyâme', 'İnsan', 'Mürselât', "Nebe'", 'Nâziât', 'Abese', 'Tekvîr', 'İnfitâr', 'Mutaffifîn', 'İnşikâk', 'Bürûc', 'Târık', "A'lâ", 'Gâşiye', 'Fecr', 'Beled',
+    'Şems', 'Leyl', 'Duhâ', 'İnşirâh', 'Tîn', 'Alak', 'Kadir', 'Beyyine', 'Zilzâl', 'Âdiyât', 'Kâria', 'Tekâsür', 'Asr', 'Hümeze', 'Fîl', 'Kureyş', 'Mâûn', 'Kevser', 'Kâfirûn',
+    'Nasr', 'Tebbet', 'İhlâs', 'Felak', 'Nâs'];
+  var KK_AYET = [7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98, 135, 112, 78, 118, 64, 77, 227, 93, 88, 69, 60,
+    34, 30, 73, 54, 45, 83, 182, 88, 75, 85, 54, 53, 89, 59, 37, 35, 38, 29, 18, 45, 60, 49, 62, 55, 78, 96, 29, 22, 24, 13, 14, 11, 11, 18, 12, 12, 30, 52, 52, 44,
+    28, 28, 20, 56, 40, 31, 50, 40, 46, 42, 29, 19, 36, 25, 22, 17, 19, 26, 30, 20, 15, 21, 11, 8, 8, 19, 5, 8, 8, 11, 11, 8, 3, 9, 5, 4, 7, 3, 6, 3, 5, 4, 5, 6];
+  var KK_VAHIY = [
+    [1, 1, 8, 'Vahiy 1:1~8 - Vahiy Kitabı Genel Olaylarının Özeti ve Sonucu'], [1, 9, 20, 'Vahiy 1:9~20 - Vahiy Olaylarının Başlangıcı ve Yedi Yıldız ve Altın Kandilliğin Sırrı'],
+    [2, 0, 0, 'Vahiy 2 - Yedi Kilisenin Meleğine Gönderilen Mektup'], [3, 0, 0, 'Vahiy 3 - Yedi Kilisenin Meleğine Gönderilen Mektup'],
+    [4, 0, 0, 'Vahiy 4 - Ruhsal Dünyadaki Tanrının Tahtı ve Sistemi'], [5, 0, 0, 'Vahiy 5 - Yedi Mühürle Mühürlenmiş Kitap'],
+    [6, 0, 0, 'Vahiy 6 - İsyan Etmiş İlk Gök Güneş - Ay - Yıldızın Yargılanması'], [7, 0, 0, 'Vahiy 7 - Yeniden Yaratılmış Ruhsal Yeni İsrail ve 12 Oymak'],
+    [8, 0, 0, 'Vahiy 8 - Son Mühür ve Yedi Borazan'], [9, 0, 0, 'Vahiy 9 - Dipsiz Derinliklerdeki Çekirgeler ve İsyan Eden Melek'],
+    [10, 0, 0, 'Vahiy 10 - Gökten Gelen Açık Kitap ve Antlaşma Çobanı'], [11, 0, 0, 'Vahiy 11 - İki Tanık ve Yedinci Borazan'],
+    [12, 0, 0, 'Vahiy 12 - Ejderha ve Tanrının Savaşı'], [13, 0, 0, 'Vahiy 13 - Canavar Tarafından İşaret Alıp İsyan Etmiş Seçilmiş Halk'],
+    [14, 0, 0, 'Vahiy 14 - İlk Olgunlaşmış Meyve Siyon Dağı 144.000'], [15, 0, 0, 'Vahiy 15 - Tüm Ulusların Gelip Tapınacağı Tanıklık Çadır Tapınağı'],
+    [16, 0, 0, 'Vahiy 16 - Öfkenin Yedi Kasesi'], [17, 0, 0, 'Vahiy 17 - Şeytanın Yemeği Fuhşun Şarabı'], [18, 0, 0, 'Vahiy 18 - Ulusları Yıkan Şeytanla Evlilik'],
+    [19, 0, 0, 'Vahiy 19 - Ruhsal-Fiziksel Kuzunun Düğün Şöleni'], [20, 0, 0, 'Vahiy 20 - Kendini Feda Edenlerin Ruhları ve Yaşayanların Birinci Dirilişi'],
+    [21, 0, 0, 'Vahiy 21 - Vaat Verilen Yeni Gök Yeni Yer Shincheonji'], [22, 0, 0, 'Vahiy 22 - Yaşam Ağacının Olduğu Kutsal Kent']];
+  var KK_MEALLER = [
+    ['transliteration', 'Türkçe Transcript'], ['golpinarli', 'Abdulbaki Gölpınarlı Meali'], ['aakgul', 'Abdullah-Ahmet Akgül Meali'], ['aparliyan', 'Abdullah Parlıyan Meali'],
+    ['ahmettekin', 'Ahmet Tekin Meali'], ['ahmetvarol', 'Ahmet Varol Meali'], ['abulac', 'Ali Bulaç Meali'], ['alifikriyavuz', 'Ali Fikri Yavuz Meali'],
+    ['bahaeddinsaglam', 'Bahaeddin Sağlam Meali'], ['bayraktar', 'Bayraktar Bayraklı Meali'], ['besimatalay', 'Besim Atalay Meali (1965)'], ['cemalkulunkoglu', 'Cemal Külünkoğlu Meali'],
+    ['cemilsaid', 'Cemil Said (1924)'], ['diyanetislerieski', 'Diyanet İşleri Meali (Eski)'], ['diyanetisleriyeni', 'Diyanet İşleri Meali (Yeni)'], ['kuranyolu', "Kur'an Yolu (Diyanet İşleri)"],
+    ['diyanetvakfi', 'Diyanet Vakfı Meali'], ['elmalilisade', 'Elmalılı Hamdi Yazır Meali'], ['elmaliliorj', 'Elmalılı Meali (Orijinal)'], ['demiryent', 'Emrah Demiryent Meali'],
+    ['erhanaktas', 'Erhan Aktaş Meali'], ['hbasricantay', 'Hasan Basri Çantay Meali'], ['haydarozturkserkanyilmaz', 'Haydar Öztürk-Serkan Yılmaz Meali'], ['hayrat', 'Hayrat Neşriyat Meali'],
+    ['ihsanaktas', 'İhsan Aktaş Meali'], ['ilyasyorulmaz', 'İlyas Yorulmaz Meali'], ['baltacioglu', 'İsmayıl Hakkı Baltacıoğlu'], ['ismailhakkiizmirli', 'İsmail Hakkı İzmirli'],
+    ['ismailyakit', 'İsmail Yakıt'], ['kadricelik', 'Kadri Çelik Meali'], ['mahmutkisa', 'Mahmut Kısa Meali'], ['mahmutozdemir', 'Mahmut Özdemir Meali'],
+    ['mehmetcakir', 'Mehmet Çakır Meali'], ['mehmetcoban', 'Mehmet Çoban Meali'], ['mehmetokuyan', 'Mehmet Okuyan Meali'], ['mehmetturk', 'Mehmet Türk Meali'],
+    ['muhammedesed', 'Muhammed Esed Meali'], ['mustafacavdar', 'Mustafa Çavdar Meali'], ['islamoglu', 'Mustafa İslamoğlu Meali'], ['orhankuntman', 'Orhan Kuntman Meali'],
+    ['osmanfirat', 'Osman Fırat Meali'], ['omererdogdu', 'Ömer Erdoğdu Meali'], ['omernasuhi', 'Ömer Nasuhi Bilmen Meali'], ['syildirim', 'Suat Yıldırım Meali'],
+    ['sates', 'Süleyman Ateş Meali'], ['suleymantevfik', 'Süleyman Tevfik (1927)'], ['abayindir', 'Süleymaniye Vakfı Meali'], ['spiris', 'Şaban Piriş Meali'],
+    ['simsek', 'Ümit Şimşek Meali'], ['ynuri', 'Yaşar Nuri Öztürk Meali'], ['sardorxonjahongir', 'Sardorxon Jahongir'], ['eskianadoluturkcesi', 'Eski Anadolu Türkçesi'],
+    ['satiralti', 'Satıraltı Meal (1534)'], ['bunyadov', 'Bunyadov-Memmedeliyev'], ['pickthall', 'M. Pickthall (English)'], ['yusufali', 'Yusuf Ali (English)']];
+  var KK_RENKLER = [[1, 'Sarı'], [2, 'Yeşil'], [3, 'Mavi']];
+  var KK_YAZI = [0.95, 1.05, 1.18, 1.32];
+  var kkGrupAcik = '', kkOkuma = null, kkBalon = null, kkSecimBosalt = null;
+
+  function kkIzinli() { return !!(hesap && veri && veri.kutsalKitap); }
+  /** Sekme yalnızca izin verilen kişide görünür; izin kalkarsa sayfalar kapanır. */
+  function kkSekmeGuncelle() {
+    var b = document.querySelector('#alt button[data-sayfa="kitaplar"]');
+    var izin = kkIzinli();
+    if (b) b.hidden = !izin;
+    if (!izin && !kilitli && yigin.length && yigin[0].sayfa === 'kitaplar') sekme('ana');
+  }
+  function kkMeal() {
+    var id = ayar.kkMeal || 'diyanetisleriyeni';
+    return KK_MEALLER.filter(function (m) { return m[0] === id; })[0] || KK_MEALLER[14];
+  }
+  function kkKitapNo(kitap) { for (var i = 0; i < KK_KITAPLAR.length; i++) if (KK_KITAPLAR[i][0] === kitap) return i + 1; return 0; }
+  function kkBolumSayisi(kitap) { if (kitap === KK_KURAN) return 114; var n = kkKitapNo(kitap); return n ? KK_KITAPLAR[n - 1][1] : 0; }
+  function kkBaslik(kitap, bolum, etiket) {
+    if (etiket) return etiket;
+    return kitap === KK_KURAN ? bolum + '. ' + (KK_SURELER[bolum - 1] || '') : kitap + ' ' + bolum;
+  }
+  function kkAnahtar(kitap, bolum) { return kitap + '|' + bolum; }
+  function kkAnahtarCoz(ad) { var i = ad.lastIndexOf('|'); return { kitap: ad.slice(0, i), bolum: Number(ad.slice(i + 1)) || 0 }; }
+
+  // Türkçe harf / büyük-küçük farkını siler (uzunluk korunur) — aramada işaretleme için
+  var KK_KATLA = { 'ç': 'c', 'Ç': 'c', 'ğ': 'g', 'Ğ': 'g', 'ı': 'i', 'İ': 'i', 'I': 'i', 'ö': 'o', 'Ö': 'o', 'ş': 's', 'Ş': 's', 'ü': 'u', 'Ü': 'u',
+    'â': 'a', 'Â': 'a', 'î': 'i', 'Î': 'i', 'û': 'u', 'Û': 'u', '\u2019': "'", '\u2018': "'", '\u02BC': "'", '\u00B4': "'", '`': "'" };
+  function kkKatla(s) {
+    var t = String(s == null ? '' : s), o = '';
+    for (var i = 0; i < t.length; i++) { var c = t.charAt(i), m = KK_KATLA[c]; if (m) { o += m; continue; } var l = c.toLowerCase(); o += l.length === 1 ? l : c; }
+    return o;
+  }
+  function kkSade(s) { return kkKatla(s).replace(/[^a-z0-9]/g, ''); }
+
+  // ---------- metin: sunucudan bir kez, sonra cihazdan ----------
+  var kkIstekler = {};
+  function kkMetinAnahtari(kitap, bolum) { return kitap === KK_KURAN ? 'kkm:k:' + kkMeal()[0] + ':' + bolum : 'kkm:b:' + kkKitapNo(kitap) + ':' + bolum; }
+  function kkOnbellekDokun(a) {
+    var d = P.al('kkm:dizin') || [], i = d.indexOf(a);
+    if (i >= 0) d.splice(i, 1);
+    d.push(a);
+    while (d.length > 250) P.sil(d.shift());
+    P.yaz('kkm:dizin', d);
+  }
+  function kkMetinGetir(kitap, bolum) {
+    var a = kkMetinAnahtari(kitap, bolum), hazir = P.al(a);
+    if (hazir && hazir.l && hazir.l.length) { kkOnbellekDokun(a); return Promise.resolve(hazir.l); }
+    if (kkIstekler[a]) return kkIstekler[a];
+    var b = kitap === KK_KURAN ? { tur: 'kuran', sure: bolum, meal: kkMeal()[0] } : { tur: 'kitap', no: kkKitapNo(kitap), bolum: bolum };
+    var p = api('kkBolum', b).then(function (r) {
+      delete kkIstekler[a];
+      if (!r) throw new Error('internet');
+      if (!r.ok) throw new Error(r.error || 'hata');
+      var l = (r.ayetler || []).filter(function (x) { return x && x[0] > 0 && x[1]; });
+      if (!l.length) throw new Error('bos');
+      P.yaz(a, { l: l, t: Date.now() });
+      kkOnbellekDokun(a);
+      return l;
+    }, function (e) { delete kkIstekler[a]; throw e; });
+    kkIstekler[a] = p;
+    return p;
+  }
+  /** Ardışık ve aynı metinli ayetler tek satır: [ilk, metin, son] (Kur'an'da birleştirilmez). */
+  function kkBirlestir(l, kuran) {
+    var o = [];
+    l.forEach(function (a) {
+      var s = o.length ? o[o.length - 1] : null;
+      if (!kuran && s && s[1] === a[1] && a[0] === s[2] + 1) s[2] = a[0];
+      else o.push([a[0], a[1], a[0]]);
+    });
+    return o;
+  }
+
+  // ---------- renk / not ----------
+  function kkNotlar(kitap, bolum) { var k = P.al(K('v:' + kkAnahtar(kitap, bolum))); return (k && k.ayetler) || {}; }
+  function kkNotlariYaz(kitap, bolum, ayetler) {
+    var a = K('v:' + kkAnahtar(kitap, bolum)), temiz = {};
+    Object.keys(ayetler).forEach(function (n) {
+      var x = ayetler[n];
+      if (x && (x.r || String(x.n || '').trim())) temiz[n] = { r: x.r || 0, n: String(x.n || ''), t: x.t || new Date().toISOString() };
+    });
+    if (Object.keys(temiz).length) { P.yaz(a, { ayetler: temiz }); Esitle.ekle(a, { ayetler: temiz }); }
+    else { P.sil(a); Esitle.ekle(a, null); }
+  }
+
+  // ---------- okuma süresi: yalnızca gerçekten bakılan süre (sayfa açık + son 3 dk içinde hareket) ----------
+  function kkOkumaYaz(zorla) {
+    var o = kkOkuma;
+    if (!o) return;
+    var sn = Math.floor(o.bekleyen);
+    if (sn < 1 || (!zorla && sn < 60)) return;
+    o.bekleyen -= sn;
+    var a = K('o:' + kkAnahtar(o.kitap, o.bolum)), k = P.al(a) || { saniye: 0 };
+    k.saniye = (k.saniye || 0) + sn; k.son = new Date().toISOString();
+    P.yaz(a, k);
+    Esitle.ekle(a, k);
+  }
+  function kkOkumaBitir() { if (kkOkuma) { kkOkumaYaz(true); kkOkuma = null; } }
+  setInterval(function () {
+    var o = kkOkuma;
+    if (!o) return;
+    var s = Date.now(), f = (s - o.sonTik) / 1000;
+    o.sonTik = s;
+    if (document.hidden || kilitli || s - o.sonEtkinlik > 180000) return;
+    o.bekleyen += Math.min(f, 2);
+    if (o.bekleyen >= 60) kkOkumaYaz(false);
+  }, 1000);
+  ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (kkOkuma) kkOkuma.sonEtkinlik = Date.now(); }, { passive: true, capture: true });
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) kkOkumaYaz(true); });
+  /** Okunan bölümler (en az 1 dk) ve notlu bölümler: { 'Matta|5': true } */
+  function kkOkunanlar() { var h = hepsi('o:'), o = {}; Object.keys(h).forEach(function (a) { if ((h[a].saniye || 0) >= 60) o[a.slice(K('o:').length)] = true; }); return o; }
+  function kkNotluBolumler() { var h = hepsi('v:'), o = {}; Object.keys(h).forEach(function (a) { if (h[a] && h[a].ayetler && Object.keys(h[a].ayetler).length) o[a.slice(K('v:').length)] = true; }); return o; }
+
+  function kkMealSecici(degisti) {
+    var s = el('select', 'girdi kk-meal');
+    s.setAttribute('aria-label', 'Meal');
+    KK_MEALLER.forEach(function (m) { var o = el('option', '', m[1]); o.value = m[0]; if (m[0] === kkMeal()[0]) o.selected = true; s.appendChild(o); });
+    s.addEventListener('change', function () { ayar.kkMeal = s.value; ayarYaz(); tost('Meal: ' + kkMeal()[1]); if (degisti) degisti(); });
+    return s;
+  }
+  function kkAc(kitap, bolum, ek) { git('kkOku', Object.assign({ kitap: kitap, bolum: bolum }, ek || {})); }
+
+  // ---------- arama: "Matta 12", "Bakara 255", "1 samuel 3:5" + notlarımda ----------
+  function kkKitapAdiBul(ad) {
+    var s = kkSade(ad), i;
+    if (!s) return [];
+    if (['kuran', 'kurani', 'kuranikerim', 'kurankerim', 'kuranmeali', 'quran'].indexOf(s) >= 0) return [{ kitap: KK_KURAN, sure: 0 }];
+    var tam = [], bas = [], ice = [];
+    KK_KITAPLAR.forEach(function (k) { var x = kkSade(k[0]), r = { kitap: k[0], sure: 0 }; if (x === s) tam.push(r); else if (x.indexOf(s) === 0) bas.push(r); else if (s.length > 2 && x.indexOf(s) >= 0) ice.push(r); });
+    for (i = 0; i < KK_SURELER.length; i++) { var x2 = kkSade(KK_SURELER[i]), r2 = { kitap: KK_KURAN, sure: i + 1 }; if (x2 === s) tam.push(r2); else if (x2.indexOf(s) === 0) bas.push(r2); else if (s.length > 2 && x2.indexOf(s) >= 0) ice.push(r2); }
+    return tam.length ? tam : bas.length ? bas : ice;
+  }
+  function kkReferansCoz(q) {
+    var t = String(q).trim().replace(/\s+/g, ' ');
+    var m = t.match(/^(.*?)\s*([0-9]{1,3})\s*(?:[:.,]\s*([0-9]{1,3}))?$/), ad = [], s1 = 0, s2 = 0;
+    if (m && m[1].replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜâîû]/g, '')) { ad = kkKitapAdiBul(m[1]); s1 = parseInt(m[2], 10); s2 = m[3] ? parseInt(m[3], 10) : 0; }
+    if (!ad.length) { ad = kkKitapAdiBul(t); s1 = 0; s2 = 0; }
+    return ad.map(function (a) {
+      var o = { kitap: a.kitap, bolum: a.sure || s1, ayet: s2 };
+      if (a.sure) o.ayet = s2 || (s1 && s1 <= KK_AYET[a.sure - 1] ? s1 : 0);
+      if (o.bolum > kkBolumSayisi(o.kitap)) { o.bolum = 0; o.ayet = 0; }
+      return o;
+    });
+  }
+  function kkReferansAc(r) {
+    if (r.bolum > 0) kkAc(r.kitap, r.bolum, r.ayet ? { hedef: r.ayet } : null);
+    else git('kkBolumler', { kitap: r.kitap });
+  }
+  function kkAramaSonuclari(q, kap) {
+    kap.textContent = '';
+    var adaylar = kkReferansCoz(q);
+    if (adaylar.length === 1) { kkReferansAc(adaylar[0]); return; }
+    var terim = kkKatla(q).trim(), notlar = [];
+    if (terim.length >= 2) {
+      var h = hepsi('v:');
+      Object.keys(h).forEach(function (a) {
+        var yer = kkAnahtarCoz(a.slice(K('v:').length)), ay = (h[a] && h[a].ayetler) || {};
+        Object.keys(ay).forEach(function (n) { if (ay[n].n && kkKatla(ay[n].n).indexOf(terim) >= 0) notlar.push({ kitap: yer.kitap, bolum: yer.bolum, ayet: Number(n), metin: ay[n].n }); });
+      });
+    }
+    if (!adaylar.length && !notlar.length) { kap.appendChild(el('div', 'bos', 'Sonuç yok. "Matta 12" ya da "Bakara 255" gibi yazın.')); return; }
+    if (adaylar.length) {
+      kap.appendChild(el('div', 'kk-ara-baslik', 'Kitaplar ve bölümler'));
+      adaylar.slice(0, 30).forEach(function (r) {
+        var b = el('button', 'kk-kitap'); b.type = 'button';
+        b.appendChild(el('span', 'kk-sira', '📖'));
+        b.appendChild(el('span', 'kk-ad', r.kitap === KK_KURAN ? (r.bolum ? KK_KURAN + ' · ' + r.bolum + '. ' + KK_SURELER[r.bolum - 1] : KK_KURAN) : r.kitap + (r.bolum ? ' ' + r.bolum : '')));
+        b.appendChild(el('small', '', r.bolum ? 'Aç ›' : 'Bölümler ›'));
+        b.addEventListener('click', function () { kkReferansAc(r); });
+        kap.appendChild(b);
+      });
+    }
+    if (notlar.length) {
+      kap.appendChild(el('div', 'kk-ara-baslik', 'Notlarım (' + notlar.length + ')'));
+      notlar.slice(0, 50).forEach(function (n) {
+        var b = el('button', 'kk-sonuc'); b.type = 'button';
+        b.appendChild(el('b', '', (n.kitap === KK_KURAN ? KK_SURELER[n.bolum - 1] + ' ' : n.kitap + ' ') + n.bolum + ':' + n.ayet));
+        b.appendChild(el('span', '', n.metin.length > 160 ? n.metin.slice(0, 160) + '…' : n.metin));
+        b.addEventListener('click', function () { kkAc(n.kitap, n.bolum, { hedef: n.ayet, notAc: true }); });
+        kap.appendChild(b);
+      });
+    }
+  }
+
+  // ---------- 1) Kitaplar sekmesi ----------
+  SAYFALAR.kitaplar = {
+    baslik: 'Kutsal Kitaplar',
+    ciz: function (k) {
+      if (!kkIzinli()) { setTimeout(function () { sekme('ana'); }, 0); return; }
+      var son = P.al(K('kkson'));
+      if (son && son.kitap && son.bolum) {
+        var dv = el('button', 'kart kk-devam'); dv.type = 'button';
+        dv.appendChild(el('span', 'kk-devam-s', '📖'));
+        var dt = el('span', 'kk-devam-m');
+        dt.appendChild(el('small', '', 'Kaldığınız yer'));
+        dt.appendChild(el('b', '', (son.kitap === KK_KURAN ? KK_KURAN + ' · ' : '') + kkBaslik(son.kitap, son.bolum, son.etiket && son.etiket.length < 40 ? son.etiket : '')));
+        dt.appendChild(el('small', '', (son.kitap === KK_KURAN ? kkMeal()[1] + ' · ' : '') + kisaZaman(son.zaman)));
+        dv.appendChild(dt);
+        dv.appendChild(el('span', 'kk-devam-ok', 'Devam ›'));
+        dv.addEventListener('click', function () { kkAc(son.kitap, son.bolum, { a1: son.a1, a2: son.a2, etiket: son.etiket }); });
+        k.appendChild(dv);
+      }
+      var ak = el('div', 'kk-ara');
+      var gi = UI.girdi('search', 'Bölüm ara: Matta 12, Bakara 255… (notlarımda da arar)');
+      gi.setAttribute('enterkeyhint', 'search');
+      var sonuc = el('div', 'kk-sonuclar');
+      function ara() { var q = gi.value.trim(); if (q.length < 2) { sonuc.textContent = ''; return; } kkAramaSonuclari(q, sonuc); }
+      gi.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ara(); } });
+      ak.appendChild(gi);
+      ak.appendChild(UI.dugme('Ara', 'ana', ara));
+      k.appendChild(ak);
+      k.appendChild(sonuc);
+
+      var okunan = kkOkunanlar(), notlu = kkNotluBolumler();
+      function grup(no, ad, not, doldur) {
+        var acik = kkGrupAcik === no;
+        var b = el('button', 'kk-grup' + (acik ? ' acik' : '')); b.type = 'button';
+        b.setAttribute('aria-expanded', acik ? 'true' : 'false');
+        b.appendChild(el('span', 'kk-grup-no', no));
+        b.appendChild(el('span', 'kk-grup-ad', ad));
+        b.appendChild(el('small', '', not));
+        b.addEventListener('click', function () { kkGrupAcik = acik ? '' : no; yenidenCiz(); if (!acik) setTimeout(function () { var x = document.querySelector('.kk-grup.acik'); if (x) window.scrollTo({ top: x.getBoundingClientRect().top + window.scrollY - ($('ust').offsetHeight || 56) - 8, behavior: 'smooth' }); }, 30); });
+        k.appendChild(b);
+        if (acik) { var ic = el('div', 'kk-grup-ic'); doldur(ic); k.appendChild(ic); }
+      }
+      function kitapDugmesi(kt, sira) {
+        var b = el('button', 'kk-kitap'); b.type = 'button';
+        b.appendChild(el('span', 'kk-sira', String(sira)));
+        b.appendChild(el('span', 'kk-ad', kt[0]));
+        var oku = 0; for (var i = 1; i <= kt[1]; i++) if (okunan[kkAnahtar(kt[0], i)]) oku++;
+        b.appendChild(el('small', '', (oku ? oku + '/' : '') + kt[1] + ' bölüm'));
+        var il = el('span', 'kk-ilerle'), ii = el('i'); ii.style.width = Math.round(oku / kt[1] * 100) + '%'; il.appendChild(ii); b.appendChild(il);
+        b.addEventListener('click', function () { git('kkBolumler', { kitap: kt[0] }); });
+        return b;
+      }
+      grup('1', 'Eski Antlaşma', KK_ESKI_SON + ' kitap', function (ic) { KK_KITAPLAR.slice(0, KK_ESKI_SON).forEach(function (kt, i) { ic.appendChild(kitapDugmesi(kt, i + 1)); }); });
+      grup('2', 'Yeni Antlaşma', (KK_KITAPLAR.length - KK_ESKI_SON) + ' kitap', function (ic) { KK_KITAPLAR.slice(KK_ESKI_SON).forEach(function (kt, i) { ic.appendChild(kitapDugmesi(kt, i + 1)); }); });
+      grup('3', KK_KURAN, '114 sure · ' + KK_MEALLER.length + ' meal', function (ic) {
+        var ms = el('div', 'kk-meal-satir'); ms.appendChild(el('span', 'soluk', 'Meal:')); ms.appendChild(kkMealSecici()); ic.appendChild(ms);
+        KK_SURELER.forEach(function (ad, i) { ic.appendChild(kkSureDugmesi(i + 1, okunan, notlu)); });
+      });
+    },
+  };
+  function kkSureDugmesi(no, okunan, notlu) {
+    var a = kkAnahtar(KK_KURAN, no), b = el('button', 'kk-sure' + (okunan[a] ? ' okundu' : '')); b.type = 'button';
+    b.appendChild(el('span', 'kk-sira', String(no)));
+    b.appendChild(el('span', 'kk-ad', KK_SURELER[no - 1]));
+    if (notlu[a]) b.appendChild(el('i', 'kk-nokta'));
+    b.appendChild(el('small', '', (okunan[a] ? '✓ ' : '') + KK_AYET[no - 1] + ' ayet'));
+    b.addEventListener('click', function () { kkAc(KK_KURAN, no); });
+    return b;
+  }
+
+  // ---------- 2) Bölümler ----------
+  SAYFALAR.kkBolumler = {
+    baslik: function (p) { return p.kitap === KK_KURAN ? KK_KURAN + ' Meali' : p.kitap; },
+    ciz: function (k, p) {
+      if (!kkIzinli()) return;
+      var kitap = p.kitap, n = kkBolumSayisi(kitap), okunan = kkOkunanlar(), notlu = kkNotluBolumler(), son = P.al(K('kkson')) || {};
+      var gi = UI.girdi('search', kitap === KK_KURAN ? 'Sure ara (ör. 12 ya da Bakara)' : 'Bu kitapta bölüm ara (ör. 12)');
+      var ak = el('div', 'kk-ara'); ak.appendChild(gi); k.appendChild(ak);
+      if (kitap === KK_KURAN) {
+        var ms = el('div', 'kk-meal-satir'); ms.appendChild(el('span', 'soluk', 'Meal:')); ms.appendChild(kkMealSecici()); k.insertBefore(ms, ak);
+      }
+      var okSay = 0; for (var i = 1; i <= n; i++) if (okunan[kkAnahtar(kitap, i)]) okSay++;
+      var lj = el('div', 'kk-lejant');
+      lj.innerHTML = '✓ okundu · <b style="color:var(--vurgu)">●</b> notunuz var · <b style="color:var(--vurgu)">▢</b> kaldığınız yer — ' + Number(okSay) + '/' + Number(n) + ' bölüm okundu';
+      k.appendChild(lj);
+      var liste = el('div', kitap === KK_KURAN || kitap === 'Vahiy' ? 'kk-satirlar' : 'kk-izgara');
+      if (kitap === KK_KURAN) KK_SURELER.forEach(function (ad, i) { var b = kkSureDugmesi(i + 1, okunan, notlu); b.dataset.ara = (i + 1) + ' ' + kkSade(ad); b.dataset.no = String(i + 1); liste.appendChild(b); });
+      else if (kitap === 'Vahiy') KK_VAHIY.forEach(function (v) {
+        var a = kkAnahtar(kitap, v[0]), b = el('button', 'kk-sure' + (okunan[a] ? ' okundu' : '')); b.type = 'button';
+        b.appendChild(el('span', 'kk-ad', v[3])); if (notlu[a]) b.appendChild(el('i', 'kk-nokta'));
+        b.dataset.ara = v[0] + ' ' + kkSade(v[3]); b.dataset.no = String(v[0]);
+        b.addEventListener('click', function () { kkAc(kitap, v[0], { a1: v[1], a2: v[2], etiket: v[3] }); });
+        liste.appendChild(b);
+      });
+      else for (var j = 1; j <= n; j++) (function (no) {
+        var a = kkAnahtar(kitap, no);
+        var b = el('button', 'kk-bno' + (okunan[a] ? ' okundu' : '') + (notlu[a] ? ' notlu' : '') + (son.kitap === kitap && son.bolum === no ? ' son' : ''), String(no)); b.type = 'button';
+        b.dataset.ara = String(no); b.dataset.no = String(no);
+        b.addEventListener('click', function () { kkAc(kitap, no); });
+        liste.appendChild(b);
+      })(j);
+      k.appendChild(liste);
+      gi.addEventListener('input', function () {
+        var q = gi.value.trim(), f = kkSade(q), sayi = /^[0-9]{1,3}$/.test(q);
+        Array.prototype.forEach.call(liste.children, function (b) {
+          var uy = !f || (sayi ? b.dataset.no.indexOf(q) === 0 : b.dataset.ara.indexOf(f) >= 0);
+          b.style.display = uy ? '' : 'none';
+        });
+      });
+      gi.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        var g = Array.prototype.filter.call(liste.children, function (b) { return b.style.display !== 'none'; });
+        if (g.length === 1) g[0].click();
+      });
+    },
+  };
+
+  // ---------- 3) Okuyucu ----------
+  function kkBalonKapat() { if (kkBalon) { kkBalon.remove(); kkBalon = null; } }
+  function kkSecimiKapat() { if (kkSecimBosalt) kkSecimBosalt(); else kkBalonKapat(); }
+  document.addEventListener('click', function (e) {
+    if (!kkBalon) return;
+    if (kkBalon.contains(e.target) || (e.target.closest && e.target.closest('.kk-ayet, .kk-not-kutu'))) return;
+    kkSecimiKapat();
+  });
+  window.addEventListener('scroll', function () { if (kkBalon && Math.abs(window.scrollY - (kkBalon.kaydirma || 0)) > 40) kkSecimiKapat(); }, { passive: true });
+
+  SAYFALAR.kkOku = {
+    baslik: function (p) { return p.kitap === KK_KURAN ? KK_KURAN : p.kitap; },
+    ciz: function (k, p, sag) {
+      if (!kkIzinli()) return;
+      var kitap = p.kitap, bolum = Number(p.bolum), kuran = kitap === KK_KURAN, n = kkBolumSayisi(kitap);
+      var a1 = Number(p.a1) || 0, a2 = Number(p.a2) || 0, etiket = p.etiket || '';
+      P.yaz(K('kkson'), { kitap: kitap, bolum: bolum, a1: a1, a2: a2, etiket: etiket, zaman: new Date().toISOString() });
+      var durum = { liste: [], notlar: kkNotlar(kitap, bolum), secili: {}, terimler: null, eslesme: [], eslesmeNo: -1 };
+
+      var aramaKutusu = el('div', 'kk-ara kk-bolum-ara'); aramaKutusu.hidden = true;
+      ustDugme(sag, 'M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+        'Bu bölümde ara', function () { aramaKutusu.hidden = !aramaKutusu.hidden; if (!aramaKutusu.hidden) ag.focus(); });
+
+      var ust = el('div', 'kk-okbas');
+      var once = el('button', 'ikon-dugme kk-gez', '‹'); once.type = 'button'; once.setAttribute('aria-label', 'Önceki bölüm'); once.disabled = bolum <= 1;
+      var sonra = el('button', 'ikon-dugme kk-gez', '›'); sonra.type = 'button'; sonra.setAttribute('aria-label', 'Sonraki bölüm'); sonra.disabled = bolum >= n;
+      once.addEventListener('click', function () { yigin[yigin.length - 1] = { sayfa: 'kkOku', param: { kitap: kitap, bolum: bolum - 1 } }; ciz(); });
+      sonra.addEventListener('click', function () { yigin[yigin.length - 1] = { sayfa: 'kkOku', param: { kitap: kitap, bolum: bolum + 1 } }; ciz(); });
+      var ad = el('div', 'kk-okad');
+      ad.appendChild(el('b', '', kkBaslik(kitap, bolum, etiket)));
+      var alt = el('small', '', kuran ? KK_AYET[bolum - 1] + ' ayet' : '');
+      ad.appendChild(alt);
+      ust.appendChild(once); ust.appendChild(ad); ust.appendChild(sonra);
+      k.appendChild(ust);
+
+      var arac = el('div', 'kk-arac');
+      if (kuran) arac.appendChild(kkMealSecici(function () { yenidenCiz(); }));
+      else arac.appendChild(el('span', 'kk-ipucu', 'Ayete dokunun: renk, not, kopyala. Birden çok ayete sırayla dokunabilirsiniz.'));
+      var yb = el('button', 'kk-cip', 'Aa'); yb.type = 'button'; yb.title = 'Yazı boyutu';
+      yb.addEventListener('click', function () { ayar.kkYazi = ((ayar.kkYazi || 1) + 1) % KK_YAZI.length; ayarYaz(); ayetler.style.setProperty('--kk-yazi', KK_YAZI[ayar.kkYazi] + 'rem'); });
+      arac.appendChild(yb);
+      k.appendChild(arac);
+
+      var ag = UI.girdi('search', 'Bu bölümde (ayetlerde) ara…');
+      var sayac = el('div', 'kk-ara-sayac');
+      aramaKutusu.appendChild(ag);
+      aramaKutusu.appendChild(UI.dugme('Ara', 'ana', bolumAra));
+      k.appendChild(aramaKutusu);
+      k.appendChild(sayac);
+      ag.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); bolumAra(); } });
+
+      var bilgi = el('div', 'bos', 'Bölüm yükleniyor…');
+      k.appendChild(bilgi);
+      var ayetler = el('div', 'kk-ayetler'); ayetler.hidden = true;
+      ayetler.style.setProperty('--kk-yazi', KK_YAZI[ayar.kkYazi == null ? 1 : ayar.kkYazi] + 'rem');
+      k.appendChild(ayetler);
+      var sekmeler = el('div', 'kk-sekmeler');
+      k.appendChild(sekmeler);
+      kkIcerikCiz(sekmeler, kitap, bolum);
+
+      function grupBul(no) { for (var i = 0; i < durum.liste.length; i++) { var g = durum.liste[i]; if (no >= g[0] && no <= g[2]) return g; } return null; }
+      function uyeler(nolar) { var o = []; nolar.forEach(function (x) { var g = grupBul(x); if (!g) o.push(x); else for (var i = g[0]; i <= g[2]; i++) o.push(i); }); return o; }
+      function kayit(no) {
+        var g = grupBul(no), b = g ? g[0] : no, s = g ? g[2] : no, r = 0, nt = '', t = '';
+        for (var i = b; i <= s; i++) { var x = durum.notlar[i]; if (!x) continue; if (!r && x.r) r = x.r; if (!nt && x.n) { nt = x.n; t = x.t; } }
+        return { r: r, n: nt, t: t };
+      }
+      function etiketNo(no) { var g = grupBul(no); return g && g[2] > g[0] ? g[0] + '-' + g[2] : String(no); }
+      function satir(no) { var g = grupBul(no); return ayetler.querySelector('.kk-ayet[data-no="' + (g ? g[0] : no) + '"]'); }
+      function metinYaz(kap, metin) {
+        // [12] gibi dipnot işaretleri küçük; arama varsa eşleşmeler işaretli
+        kap.textContent = '';
+        String(metin).split(/(\[\d{1,3}\])/).forEach(function (parca) {
+          if (!parca) return;
+          if (/^\[\d{1,3}\]$/.test(parca)) { kap.appendChild(el('sup', 'kk-dn', parca)); return; }
+          if (!durum.terimler) { kap.appendChild(document.createTextNode(parca)); return; }
+          var f = kkKatla(parca), ar = [];
+          durum.terimler.forEach(function (t) { var i = f.indexOf(t); while (i >= 0) { ar.push([i, i + t.length]); i = f.indexOf(t, i + t.length); } });
+          ar.sort(function (x, y) { return x[0] - y[0]; });
+          var kon = 0;
+          ar.forEach(function (r) { if (r[0] < kon) return; if (r[0] > kon) kap.appendChild(document.createTextNode(parca.slice(kon, r[0]))); kap.appendChild(el('mark', 'kk-isaret', parca.slice(r[0], r[1]))); kon = r[1]; });
+          if (kon < parca.length) kap.appendChild(document.createTextNode(parca.slice(kon)));
+        });
+      }
+      function ayetGuncelle(no) {
+        var d = satir(no);
+        if (!d) return;
+        var x = kayit(no), g = grupBul(no) || [no, '', no];
+        d.classList.remove('v1', 'v2', 'v3');
+        if (x.r) d.classList.add('v' + x.r);
+        d.classList.toggle('kk-aralik', a1 > 0 && g[2] >= a1 && a2 >= g[0]);
+        var ik = d.querySelector('.kk-not-ikon');
+        if (x.n && !ik) {
+          ik = el('button', 'kk-not-ikon', '✎'); ik.type = 'button'; ik.setAttribute('aria-label', 'Notu göster');
+          ik.addEventListener('click', function (e) { e.stopPropagation(); kkBalonKapat(); var kt = notKutusu(no); if (kt) kt.remove(); else notAc(no, 'goster'); });
+          d.appendChild(ik);
+        } else if (!x.n && ik) ik.remove();
+        var kt = notKutusu(no);
+        if (kt && kt.dataset.mod === 'goster') { if (x.n) notAc(no, 'goster'); else kt.remove(); }
+      }
+      function hepsiniGuncelle() { durum.liste.forEach(function (g) { ayetGuncelle(g[0]); }); }
+      function notKutusu(no) { var g = grupBul(no); return ayetler.querySelector('.kk-not-kutu[data-no="' + (g ? g[0] : no) + '"]'); }
+      function yaz(nolar, f) {
+        var l = Object.assign({}, kkNotlar(kitap, bolum));
+        uyeler(nolar).forEach(function (no) { var x = Object.assign({ r: 0, n: '', t: '' }, l[no] || {}); f(x); x.t = new Date().toISOString(); l[no] = x; });
+        kkNotlariYaz(kitap, bolum, l);
+        durum.notlar = kkNotlar(kitap, bolum);
+        nolar.forEach(ayetGuncelle);
+      }
+      function notAc(no, mod, coklu) {
+        var g = grupBul(no), bas = g ? g[0] : no, d = satir(no);
+        if (!d) return;
+        var eski = ayetler.querySelector('.kk-not-kutu.coklu'); if (eski) eski.remove();
+        var e2 = notKutusu(no); if (e2) e2.remove();
+        var x = kayit(no);
+        if (mod === 'goster' && !x.n) mod = 'duzenle';
+        var kutu = el('div', 'kk-not-kutu' + (coklu ? ' coklu' : ''));
+        kutu.dataset.no = String(bas); kutu.dataset.mod = mod;
+        kutu.addEventListener('click', function (e) { e.stopPropagation(); });
+        if (mod === 'goster') {
+          if (x.t) kutu.appendChild(el('small', '', kisaZaman(x.t)));
+          var m = el('div', 'kk-not-metin', x.n); kutu.appendChild(m);
+          var dm = el('div', 'kk-not-dugmeler');
+          dm.appendChild(UI.dugme('Düzenle', 'kucuk', function () { notAc(no, 'duzenle'); }));
+          dm.appendChild(UI.dugme('Sil', 'kucuk tehlike', function () {
+            UI.onay('Bu not silinsin mi?', 'Sil', 'Vazgeç', true).then(function (ev) { if (ev) { yaz([no], function (y) { y.n = ''; }); kutu.remove(); tost('Not silindi'); } });
+          }));
+          dm.appendChild(UI.dugme('Kapat', 'kucuk', function () { kutu.remove(); }));
+          kutu.appendChild(dm);
+        } else {
+          var hedefler = coklu || [no], tum = uyeler(hedefler);
+          if (coklu) kutu.appendChild(el('b', 'kk-coklu-baslik', tum.length + ' ayet için not: ' + kkAraliklar(tum)));
+          var dolu = coklu ? tum.filter(function (y) { return durum.notlar[y] && durum.notlar[y].n; }) : [];
+          if (dolu.length) kutu.appendChild(el('div', 'kk-uyari', dolu.length + ' ayette notunuz var; kaydedince bu not onların yerine yazılır.'));
+          var ta = el('textarea', 'girdi kk-not-yaz'); ta.maxLength = 5000; ta.placeholder = coklu ? 'Seçili ayetlerin hepsine yazılacak not…' : 'Bu ayet için notunuz…';
+          ta.value = coklu ? '' : x.n;
+          kutu.appendChild(ta);
+          var dm2 = el('div', 'kk-not-dugmeler');
+          dm2.appendChild(UI.dugme(x.n && !coklu ? 'Güncelle' : 'Kaydet', 'ana kucuk', function () {
+            var t = ta.value.trim();
+            if (!t) { tost('Önce notunuzu yazın.'); return; }
+            yaz(hedefler, function (y) { y.n = t; });
+            kutu.remove();
+            secimiBosalt();
+            if (!coklu) notAc(no, 'goster');
+            tost(coklu ? tum.length + ' ayete not kaydedildi' : 'Not kaydedildi');
+          }));
+          dm2.appendChild(UI.dugme('Vazgeç', 'kucuk', function () { kutu.remove(); if (!coklu && x.n) notAc(no, 'goster'); }));
+          kutu.appendChild(dm2);
+          setTimeout(function () { try { ta.focus(); } catch (e) {} }, 30);
+        }
+        var hedef = coklu ? satir(coklu[coklu.length - 1]) : d;
+        hedef.parentNode.insertBefore(kutu, hedef.nextSibling);
+      }
+      function secilenler() { return Object.keys(durum.secili).map(Number).sort(function (p1, q1) { return p1 - q1; }); }
+      function secimiBosalt() { durum.secili = {}; ayetler.querySelectorAll('.kk-sec').forEach(function (x) { x.classList.remove('kk-sec'); }); kkBalonKapat(); }
+      kkSecimBosalt = secimiBosalt;
+      var balonXY = [0, 0];
+      function kopyala(nolar) {
+        var tum = uyeler(nolar), yer = kkAraliklar(tum);
+        var bas = kuran ? KK_KURAN + ', ' + KK_SURELER[bolum - 1] + ' ' + bolum + ':' + yer + ' (' + kkMeal()[1] + ')' : kitap + ' ' + bolum + ':' + yer;
+        var govde = nolar.length === 1 ? (grupBul(nolar[0]) || [0, ''])[1] : nolar.map(function (x) { return etiketNo(x) + '. ' + (grupBul(x) || [0, ''])[1]; }).join('\n');
+        P.kopyala(bas + '\n' + String(govde).replace(/\[\d{1,3}\]/g, ''));
+        tost(tum.length > 1 ? tum.length + ' ayet kopyalandı' : 'Kopyalandı');
+      }
+      function balonAc(x, y) {
+        kkBalonKapat();
+        var nolar = secilenler();
+        if (!nolar.length) return;
+        if (x !== undefined) balonXY = [x, y, arguments[2] || null];
+        var tek = nolar.length === 1 ? nolar[0] : 0, b = el('div', 'kk-balon');
+        b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'Ayet işlemleri');
+        if (!tek) b.appendChild(el('span', 'kk-balon-sayi', uyeler(nolar).length + ' ayet'));
+        function dug(sinif, metin, baslik, tik) { var d = el('button', 'kk-bl ' + sinif, metin); d.type = 'button'; d.title = baslik; d.setAttribute('aria-label', baslik); d.addEventListener('click', function (e) { e.stopPropagation(); tik(); }); b.appendChild(d); return d; }
+        dug('', '⧉', 'Kopyala', function () { kopyala(nolar); secimiBosalt(); });
+        b.appendChild(el('span', 'kk-bl-ayrac'));
+        var hepsiAyni = function (r) { return nolar.every(function (z) { return kayit(z).r === r; }); };
+        KK_RENKLER.forEach(function (r) {
+          var ayni = hepsiAyni(r[0]);
+          dug('r' + r[0] + (ayni ? ' secili' : ''), '', r[1] + ' vurgu', function () { yaz(nolar, function (z) { z.r = ayni ? 0 : r[0]; }); if (tek) secimiBosalt(); else balonAc(); });
+        });
+        if (nolar.some(function (z) { return kayit(z).r; })) dug('', '✕', 'Vurguyu kaldır', function () { yaz(nolar, function (z) { z.r = 0; }); if (tek) secimiBosalt(); else balonAc(); });
+        b.appendChild(el('span', 'kk-bl-ayrac'));
+        dug('', '✎', tek ? (kayit(tek).n ? 'Notu göster' : 'Not al') : 'Seçili ayetlere aynı notu yaz', function () {
+          kkBalonKapat();
+          if (tek) { secimiBosalt(); notAc(tek, kayit(tek).n ? 'goster' : 'duzenle'); } else notAc(nolar[0], 'duzenle', nolar);
+        });
+        document.body.appendChild(b);
+        kkBalon = b; b.kaydirma = window.scrollY;
+        var px = b.offsetWidth, py = b.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+        var sol = Math.min(Math.max(8, balonXY[0] - px / 2), vw - px - 8), us = balonXY[1] - py - 14;
+        var hd = balonXY[2] && balonXY[2].isConnected ? balonXY[2].getBoundingClientRect() : null, ustSinir = ($('ust').offsetHeight || 56) + 8;
+        if (hd) { us = hd.top - py - 6; if (us < ustSinir) us = hd.bottom + 6; }
+        else if (us < ustSinir) us = balonXY[1] + 18;
+        if (us + py > vh - 80) us = Math.max(70, vh - py - 80);
+        b.style.left = sol + 'px'; b.style.top = us + 'px';
+      }
+      ayetler.addEventListener('click', function (e) {
+        var d = e.target.closest ? e.target.closest('.kk-ayet') : null;
+        if (!d || e.target.closest('.kk-not-ikon')) return;
+        var no = Number(d.dataset.no);
+        var eski = ayetler.querySelector('.kk-not-kutu.coklu'); if (eski) eski.remove();
+        if (durum.secili[no]) { delete durum.secili[no]; d.classList.remove('kk-sec'); }
+        else { durum.secili[no] = true; d.classList.add('kk-sec'); }
+        if (!secilenler().length) { kkBalonKapat(); return; }
+        balonAc(e.clientX, e.clientY, d);
+      });
+      function bolumAra() {
+        var q = ag.value.trim();
+        if (!q) { durum.terimler = null; sayac.textContent = ''; ciziAyetler(); return; }
+        if (q.length < 2) { tost('En az 2 harf yazın'); return; }
+        durum.terimler = kkKatla(q).split(/\s+/).filter(String).slice(0, 6);
+        ciziAyetler();
+        durum.eslesme = durum.liste.filter(function (g) { var f = kkKatla(g[1]); return durum.terimler.every(function (t) { return f.indexOf(t) >= 0; }); }).map(function (g) { return g[0]; });
+        durum.eslesmeNo = -1;
+        sayacYaz();
+        if (durum.eslesme.length) eslesmeGoster(0);
+      }
+      function sayacYaz() {
+        sayac.textContent = '';
+        if (!durum.terimler) return;
+        var nn = durum.eslesme.length;
+        sayac.appendChild(el('span', '', nn ? nn + ' ayette eşleşme' + (durum.eslesmeNo >= 0 ? ' (' + (durum.eslesmeNo + 1) + '. gösteriliyor)' : '') : 'Bu bölümde eşleşme yok'));
+        if (nn > 1) sayac.appendChild(UI.dugme('‹ Önceki', 'kucuk', function () { eslesmeGoster(durum.eslesmeNo - 1); }));
+        if (nn > 1) sayac.appendChild(UI.dugme('Sonraki ›', 'kucuk', function () { eslesmeGoster(durum.eslesmeNo + 1); }));
+        sayac.appendChild(UI.dugme('Temizle', 'kucuk', function () { ag.value = ''; bolumAra(); }));
+      }
+      function eslesmeGoster(i) {
+        var nn = durum.eslesme.length; if (!nn) return;
+        durum.eslesmeNo = ((i % nn) + nn) % nn;
+        ayetler.querySelectorAll('.kk-hedef').forEach(function (x) { x.classList.remove('kk-hedef'); });
+        var d = satir(durum.eslesme[durum.eslesmeNo]);
+        if (d) { d.classList.add('kk-hedef'); d.scrollIntoView({ block: 'center' }); }
+        sayacYaz();
+      }
+      function ciziAyetler() {
+        ayetler.textContent = '';
+        var fr = document.createDocumentFragment();
+        durum.liste.forEach(function (g) {
+          var d = el('div', 'kk-ayet'); d.dataset.no = String(g[0]);
+          d.appendChild(el('sup', 'kk-no', etiketNo(g[0])));
+          var m = el('span', 'kk-metin'); metinYaz(m, g[1]); d.appendChild(m);
+          fr.appendChild(d);
+        });
+        ayetler.appendChild(fr);
+        hepsiniGuncelle();
+      }
+      function yukle() {
+        bilgi.hidden = false; bilgi.className = 'bos'; bilgi.textContent = 'Bölüm yükleniyor…';
+        kkMetinGetir(kitap, bolum).then(function (l) {
+          if (!ayetler.isConnected) return;
+          durum.liste = kkBirlestir(l, kuran);
+          bilgi.hidden = true; ayetler.hidden = false;
+          if (!kuran) alt.textContent = durum.liste[durum.liste.length - 1][2] + ' ayet';
+          ciziAyetler();
+          kkOkuma = { kitap: kitap, bolum: bolum, bekleyen: 0, sonEtkinlik: Date.now(), sonTik: Date.now() };
+          var hedef = Number(p.hedef) || 0;
+          if (hedef) {
+            var d = satir(hedef);
+            if (d) { d.classList.add('kk-hedef'); setTimeout(function () { d.scrollIntoView({ block: 'center' }); }, 50); if (p.notAc && kayit(hedef).n) notAc(hedef, 'goster'); }
+          } else if (a1 > 0) { var d1 = satir(a1); if (d1) setTimeout(function () { d1.scrollIntoView({ block: 'start' }); }, 50); }
+          if (bolum < n) setTimeout(function () { kkMetinGetir(kitap, bolum + 1).catch(function () {}); }, 800);   // sonrakini hazırla
+        }).catch(function (err) {
+          if (!ayetler.isConnected) return;
+          var msj = err && err.message === 'internet' ? 'İnternet yok ve bu bölüm daha önce açılmamış.' :
+            kuran ? 'Bu meal şu an gelmedi. Başka bir meal seçebilir ya da tekrar deneyebilirsiniz.' : 'Bölüm metni alınamadı.';
+          bilgi.className = 'bos kk-hata'; bilgi.textContent = msj + ' ';
+          bilgi.appendChild(UI.dugme('Tekrar dene', 'kucuk', yukle));
+        });
+      }
+      yukle();
+    },
+  };
+  /** [1,2,3,7] → "1-3, 7" */
+  function kkAraliklar(l) {
+    if (!l.length) return '';
+    var o = [], b = l[0], s = l[0];
+    for (var i = 1; i <= l.length; i++) { var x = l[i]; if (x === s + 1) { s = x; continue; } o.push(b === s ? String(b) : b + '-' + s); b = x; s = x; }
+    return o.join(', ');
+  }
+  /** Genel Not / Tarihçe sekmeleri ("Kutsal Kitap İçerik"); önce cihazdaki, sonra sunucudaki. */
+  function kkIcerikCiz(kap, kitap, bolum) {
+    var a = 'kki:' + kkAnahtar(kitap, bolum), sec = 'not';
+    function ciz2(ic) {
+      kap.textContent = '';
+      var gn = ic ? ic.genelNot.length : 0, th = ic ? ic.tarihce.length : 0;
+      var s = el('div', 'kk-sekme-bas');
+      [['not', 'Genel Not', gn], ['tarihce', 'Tarihçe', th]].forEach(function (x) {
+        var b = el('button', sec === x[0] ? 'secili' : '', x[1] + (x[2] ? ' (' + x[2] + ')' : '')); b.type = 'button';
+        b.addEventListener('click', function () { sec = x[0]; ciz2(ic); });
+        s.appendChild(b);
+      });
+      kap.appendChild(s);
+      var p = el('div', 'kk-sekme-ic');
+      var l = ic ? (sec === 'not' ? ic.genelNot : ic.tarihce) : null;
+      if (!l) p.appendChild(el('div', 'soluk', 'Yükleniyor…'));
+      else if (!l.length) p.appendChild(el('div', 'soluk', sec === 'not' ? 'Bu bölüm için genel not yok.' : 'Bu bölüm için tarihçe yok.'));
+      else l.forEach(function (x) {
+        var d = el('div', 'kk-icerik');
+        var u = el('div', 'kk-icerik-ust');
+        if (x.aralik) u.appendChild(el('span', 'kk-etiket', (kitap === KK_KURAN ? bolum : kitap + ' ' + bolum) + ':' + x.aralik));
+        if (x.yazan) u.appendChild(el('small', 'soluk', 'Yazan: ' + x.yazan));
+        if (u.firstChild) d.appendChild(u);
+        d.appendChild(el('div', 'kk-icerik-metin', x.metin));
+        p.appendChild(d);
+      });
+      kap.appendChild(p);
+    }
+    var hazir = P.al(a);
+    ciz2(hazir);
+    api('kkIcerik', { kitap: kitap, bolum: bolum }).then(function (r) {
+      if (!r || !r.ok || !kap.isConnected) { if (!hazir && kap.isConnected) ciz2({ genelNot: [], tarihce: [] }); return; }
+      var ic = { genelNot: r.genelNot || [], tarihce: r.tarihce || [] };
+      if (ic.genelNot.length || ic.tarihce.length) P.yaz(a, ic); else P.sil(a);
+      ciz2(ic);
+    });
+  }
+  function kisaZaman(isoT) {
+    if (!isoT) return '';
+    var d = new Date(isoT); if (isNaN(d)) return '';
+    var g = Math.floor((new Date(bugun() + 'T00:00:00') - new Date(iso(d) + 'T00:00:00')) / 864e5);
+    var saat = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    return g <= 0 ? 'bugün ' + saat : g === 1 ? 'dün ' + saat : d.getDate() + ' ' + AYLAR[d.getMonth()] + ' ' + saat;
+  }
+
   /** Güncellemeden sonra bir kez: neler yeni? */
-  var YENILIK_SURUMU = 'aralik-2026-h';
+  var YENILIK_SURUMU_TEMEL = 'aralik-2026-h';
   function yeniliklerKarti(k) {
+    var YENILIK_SURUMU = kkIzinli() ? 'aralik-2026-kk' : YENILIK_SURUMU_TEMEL;
     if (!hesap || P.al(K('yenilik')) === YENILIK_SURUMU) return;
     var kart = el('div', 'kart yenilik');
     var x = el('button', 'ikon-dugme', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Kapat');
@@ -2315,7 +3017,8 @@
     kart.appendChild(x);
     kart.appendChild(el('b', '', '✨ Yeni neler var?'));
     var ul = el('ul');
-    ['♾️ Zinciri kırma: Takvim\'in sağ üstündeki menüden "Eğitim Yılı"nı açın. Eğitim notu yazdığınız her gün halkaya işlenir; 4 gün halkayı kapatır, fazlası güneş gibi parlatır. Kendi mottonuzu ve görevlerinizi de ekleyebilirsiniz.',
+    (kkIzinli() ? ['📖 Kitaplar: alttaki yeni sekmeden Eski Antlaşma, Yeni Antlaşma ve Kur\'an-ı Kerim\'i (56 meal) okuyun; ayetlere renk verin, not alın. Kaldığınız yeri hatırlar.'] : []).concat([
+     '♾️ Zinciri kırma: Takvim\'in sağ üstündeki menüden "Eğitim Yılı"nı açın. Eğitim notu yazdığınız her gün halkaya işlenir; 4 gün halkayı kapatır, fazlası güneş gibi parlatır. Kendi mottonuzu ve görevlerinizi de ekleyebilirsiniz.',
      '🔘 Dosyalarım\'da yüzen düğme: iki kez dokunun, ekran kararsın, video ve ses sürsün. "Ekran kapanınca ses sürsün" ayarı Profilim\'de.',
      '📄 PDF, Word, Excel ve PowerPoint artık uygulamanın içinde açılıyor; istersen "Uygulamada aç" ya da "Birlikte aç…".',
      '📂 Dosyalarım: klasör seçin; video, ses, PDF, Word, Excel, PowerPoint açın. Videoyu 5x\'e kadar hızlı izlerken not alın, 📸 ekran görüntüsünü nota ekleyin.',
@@ -2328,7 +3031,7 @@
      '🖼 Notlara fotoğraf; başlık, yazı tipi, sayfa görünümü, PDF ve yazdırma.',
      '📁 Notu Google Drive\'a kaydet: not sayfasında büyük "Google Drive\'a kaydet" düğmesi; fotoğraflar belgenin içinde gider.',
      '📝 Word düğmesi: Word dosyasını Google Drive\'a kaydedin ya da cihaza indirin.',
-     '📎 Kendinize özel eğitimlere Word, PDF gibi dosyalar ekleyin.'].forEach(function (t) { ul.appendChild(el('li', '', t)); });
+     '📎 Kendinize özel eğitimlere Word, PDF gibi dosyalar ekleyin.']).forEach(function (t) { ul.appendChild(el('li', '', t)); });
     kart.appendChild(ul);
     k.appendChild(kart);
   }
