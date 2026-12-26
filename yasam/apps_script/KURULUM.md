@@ -34,6 +34,14 @@ Biçimli metin (renk, vurgu) sağdaki "Biçimli metin" sütunlarında durur; o s
 
 Listede olmayanlar bilgisayardaki modeli kullanır (ilk seferde ~800 MB iner).
 
+## Kutsal Kitaplar
+- Uygulamada "Kitaplar" sekmesi yalnızca **Ayarlar → "Kutsal Kitaplar kullananlar"** satırında yazan kişilerde görünür
+  (giriş no / ad soyad / grup / bölge, virgülle; "Herkes" = herkes; boş = kimse).
+- **Kutsal Kitap İçerik** — sizin doldurduğunuz Genel Not / Tarihçe: Kitap · Bölüm (Kur'an'da sure no) · Ayet aralığı · Tür · Metin · Yazan.
+- **Kutsal Kitap Notları** ve **Kutsal Kitap Okuma** — uygulama yazar (ayet renkleri / notları, okuma süresi).
+- Kur'an mealleri "Kur'an Mealleri (veri)" dosyasından yalnızca okunur. Kutsal Kitap metni getbible.net'ten gelir.
+- Blogspot sayfasının Excel'iyle hiçbir bağı yoktur.
+
 ## Zincir (yıl mottoları)
 - **Zincir** — kişinin "Zinciri kırma" mottoları: Yıl · Motto · Yılın adı · Görevler · Halka (kapanan/toplam).
   - "Eğitim Yılı" satırı kişinin eğitim notlarından sayılır; diğer mottolarda kişi her gün görevlerine tik atar.

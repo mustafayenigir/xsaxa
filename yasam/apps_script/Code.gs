@@ -40,6 +40,11 @@
  *  Kişiler M–P: Akvaryum, Son besleme, Toplam besleme, Besleme serisi (uygulama yazar).
  *  "Kişisel Eğitimler"  kişilerin kendi takvimlerine eklediği eğitimler (uygulama yazar).
  *  "Yapılacaklar"  kişinin günlük yapılacaklar listesi: kişi + gün başına bir satır, her iş ayrı sütunda (✅ yapıldı, ⬜ yapılmadı).
+ *  "Kutsal Kitap İçerik"  SİZİN doldurduğunuz Genel Not / Tarihçe: Kitap | Bölüm | Ayet aralığı | Tür | Metin | Yazan
+ *  "Kutsal Kitap Notları" kişilerin ayet renkleri ve notları (uygulama yazar)
+ *  "Kutsal Kitap Okuma"   kim hangi bölümü ne kadar okudu (uygulama yazar)
+ *                  Kutsal Kitaplar yalnızca "Ayarlar"daki "Kutsal Kitaplar kullananlar" satırında yazan kişilerde görünür.
+ *                  Kur'an mealleri "Kur'an Mealleri (veri)" dosyasından OKUNUR; o dosyaya hiçbir şey yazılmaz.
  *  "Zincir"        "Zinciri kırma" yıl mottoları: kişi + motto başına bir satır (Yıl, Motto, Yıl adı, Görevler, Halka).
  *                  "Eğitim Yılı" satırı eğitim notlarından sayılır; diğer mottolarda kişi her gün görevlerine tik atar.
  *  Eğitim Notları: kişi Google Drive'ını bağlayıp notu "Google Doküman" olarak kaydederse "Not" sütununa Doküman'ın linki yazılır.
@@ -66,6 +71,9 @@ const S_DURUM = 'Balık Durumları';
 const S_KEGT = 'Kişisel Eğitimler';
 const S_YAP = 'Yapılacaklar';
 const S_ZINCIR = 'Zincir';
+const S_KKICERIK = 'Kutsal Kitap İçerik';
+const S_KKNOT = 'Kutsal Kitap Notları';
+const S_KKOKU = 'Kutsal Kitap Okuma';
 const SATIR_YUK = 21;          // uygulamanın yazdığı satırların yüksekliği (uzun yazılar satırı büyütmesin)
 const PARCA = 45000;          // bir hücreye en fazla bu kadar karakter yazılır (Google sınırı 50.000)
 const PARCA_SAYI = 10;        // biçimli metin en fazla 10 hücreye bölünür
@@ -76,7 +84,7 @@ const C_CODE = 1, C_NAME = 2, C_GROUP = 3, C_PWD = 4, C_STATUS = 5, C_DEVICE = 6
 const C_BOLGE = 11, C_TAKIM = 12, C_AKV = 13;      // M–P: akvaryum, son besleme, toplam besleme, besleme serisi (uygulama yazar)
 const P_COLS = 16;
 
-const SURUM = 11;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
+const SURUM = 12;              // uygulama, Excel kodunun güncel olup olmadığını buna bakarak anlar
 const TZ = 'Europe/Istanbul';
 const MAX_SECONDS_PER_CALL = 7200;
 const FAIL_LIMIT = 100;
@@ -95,7 +103,7 @@ function doGet() {
   }
 }
 
-const READ_ONLY = { home: 1, check: 1, kayitlar: 1, surum: 1, sesYazi: 1 };
+const READ_ONLY = { home: 1, check: 1, kayitlar: 1, surum: 1, sesYazi: 1, kkBolum: 1, kkIcerik: 1 };
 
 function doPost(e) {
   let b;
@@ -131,6 +139,8 @@ function route_(action, b) {
     case 'kayitYaz': return kayitYaz_(b);
     case 'surum': return { ok: true, surum: SURUM };
     case 'sesYazi': return sesYazi_(b);
+    case 'kkBolum': return kkBolum_(b);
+    case 'kkIcerik': return kkIcerik_(b);
     default: return { ok: false, error: 'bad_request' };
   }
 }
@@ -317,6 +327,7 @@ function home_(b) {
     ok: true, name: a.name, code: a.code,
     today: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'),
     bulutDikte: geminiIzinli_(keys),
+    kutsalKitap: kkIzinli_(keys),
     akvaryum: a.akvaryum,
     links: links_(keys),
     events: events_(keys, tz),
@@ -469,7 +480,9 @@ function kayitlar_(b) {
     z.id = x.v[8];
     return z;
   }).filter(function (z) { return z && z.id; });
-  return { ok: true, gunluk: gunluk, egitim: egitim, balik: balik, grup: grup_(a), durumlar: durumlar_(), kisisel: kisisel, akvaryum: a.akvaryum, yapilacak: yapilacak, zincir: zincir };
+  const cevap = { ok: true, gunluk: gunluk, egitim: egitim, balik: balik, grup: grup_(a), durumlar: durumlar_(), kisisel: kisisel, akvaryum: a.akvaryum, yapilacak: yapilacak, zincir: zincir };
+  if (kkIzinli_(kisiAnahtarlari_(a))) { cevap.kk = kkNotlari_(a.code); cevap.ko = kkOkumalari_(a.code); }
+  return cevap;
 }
 
 /** Balık durumları (renkler ve anlamları) — "Balık Durumları" sayfasından. */
@@ -560,6 +573,10 @@ function kayitYaz_(b) {
     }
     satirSabitle_(sh, r, 1);
     return { ok: true };
+  }
+  if (b.tur === 'kk' || b.tur === 'ko') {     // Kutsal Kitaplar: ayet renkleri / notları, okuma süresi
+    if (!kkIzinli_(kisiAnahtarlari_(a))) return { ok: false, error: 'kapali' };
+    return b.tur === 'kk' ? kkNotYaz_(a, v, !!b.sil, simdi) : kkOkumaYaz_(a, v, !!b.sil, simdi);
   }
   if (b.tur === 'z') {                       // "zinciri kırma" yıl mottosu (ve Eğitim Yılı ayarı)
     const id = String(v.id || '').slice(0, 40);
@@ -717,6 +734,9 @@ function gorunumDuzenle_() {
     [S_KEGT, [[6, 220], [8, 360], [10, 360]], 9, 1],
     [S_YAP, [[3, 150], [5, 220], [6, 220], [7, 220], [8, 220], [9, 220]], 4, 1],
     [S_ZINCIR, [[4, 260], [5, 140], [6, 320], [7, 170]], 9, 1 + PARCA_SAYI],
+    [S_KKICERIK, [[1, 170], [3, 160], [4, 140], [5, 480], [6, 140]], 0, 0],
+    [S_KKNOT, [[3, 140], [7, 420], [8, 150]], 0, 0],
+    [S_KKOKU, [[3, 140], [5, 130], [6, 150]], 7, 1],
   ];
   ayar.forEach(function (x) {
     const sh = findSheet_(x[0]);
@@ -768,13 +788,25 @@ function durumlariDoldur_(sh) {
 }
 
 function ayarlariDoldur_(sh) {
-  setTexts_(sh.getRange(2, 1, 3, 3), [
+  setTexts_(sh.getRange(2, 1, 4, 3), [
     [AYAR_ANAHTAR, '', 'aistudio.google.com/apikey → "Create API key" → anahtarı B hücresine yapıştırın. Kimseyle paylaşmayın.'],
     [AYAR_KIMLER, '', 'Gemini ile yazıya çevirme kimlerde çalışsın: giriş no / ad soyad, virgülle. Boş = kimse. Diğerleri bilgisayardaki modeli kullanır.'],
     [AYAR_MODEL, '', 'Boş bırakın: en uygun hızlı (Flash) model kendiliğinden seçilir.'],
+    [AYAR_KK, '', AYAR_KK_ACIKLAMA],
   ]);
   try { sh.setColumnWidth(1, 230); sh.setColumnWidth(2, 320); sh.setColumnWidth(3, 520); } catch (e) {}
-  return 3;
+  return 4;
+}
+
+/** Ayarlar'da satır yoksa ekler (açıklamasıyla); değerini döner. */
+function ayarSatiri_(etiket, aciklama) {
+  const sh = sheet_(S_AYAR);
+  const last = sh.getLastRow();
+  const v = last >= 2 ? sh.getRange(2, 1, last - 1, 2).getDisplayValues() : [];
+  const k = key_(etiket);
+  for (let i = 0; i < v.length; i++) if (key_(v[i][0]) === k) return String(v[i][1]).trim();
+  setTexts_(sh.getRange(Math.max(last, 1) + 1, 1, 1, 3), [[etiket, '', aciklama]]);
+  return '';
 }
 
 function ayar_(etiket) {
@@ -870,6 +902,220 @@ function sesYazi_(b) {
 }
 
 // ------------------------------------------------------------------ yardımcılar
+
+// ------------------------------------------------------------------ Kutsal Kitaplar (yalnızca izin verilen kişiler)
+// Blogspot sayfasının Excel'inden AYRI çalışır. Kur'an mealleri "Kur'an Mealleri (veri)" dosyasından yalnızca OKUNUR.
+
+const AYAR_KK = 'Kutsal Kitaplar kullananlar';
+const AYAR_KK_ACIKLAMA = 'Uygulamada "Kitaplar" sekmesini kimler görsün: giriş no / ad soyad / grup / bölge, virgülle. "Herkes" = herkes. Boş = kimse (sekme hiç görünmez).';
+const AYAR_KK_MEAL = 'Kur\'an mealleri dosyası (isteğe bağlı)';
+const KK_MEAL_DOSYA = '1ipkoXhUIjETsc4Dmh2UgeaCnfg-tcWMj4VUrqe7jXQU';   // "Kur'an Mealleri (veri)" — yalnızca sahibine açık
+const KK_KURAN = "Kur'an-ı Kerim";
+const KK_AYET = [7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98, 135, 112, 78, 118, 64, 77, 227, 93, 88, 69, 60,
+  34, 30, 73, 54, 45, 83, 182, 88, 75, 85, 54, 53, 89, 59, 37, 35, 38, 29, 18, 45, 60, 49, 62, 55, 78, 96, 29, 22, 24, 13, 14, 11, 11, 18, 12, 12, 30, 52, 52, 44,
+  28, 28, 20, 56, 40, 31, 50, 40, 46, 42, 29, 19, 36, 25, 22, 17, 19, 26, 30, 20, 15, 21, 11, 8, 8, 19, 5, 8, 8, 11, 11, 8, 3, 9, 5, 4, 7, 3, 6, 3, 5, 4, 5, 6];
+const KK_RENK = { 1: 'Sarı', 2: 'Yeşil', 3: 'Mavi' };
+
+function kkIzinli_(keys) {
+  const kimler = ayarSatiri_(AYAR_KK, AYAR_KK_ACIKLAMA);
+  if (!kimler) return false;                       // boş = kimse
+  return targets_(kimler, keys);
+}
+
+/** "Kur'an", "kuran-ı kerim", "Kur’an" … hepsi aynı; Türkçe harf / büyük-küçük farkı yok. */
+function kkSade_(s) {
+  return String(s || '').toLocaleLowerCase('tr').replace(/[çÇ]/g, 'c').replace(/[ğĞ]/g, 'g').replace(/[ıİI]/g, 'i').replace(/[öÖ]/g, 'o')
+    .replace(/[şŞ]/g, 's').replace(/[üÜ]/g, 'u').replace(/[âÂ]/g, 'a').replace(/[îÎ]/g, 'i').replace(/[ûÛ]/g, 'u').replace(/[^a-z0-9]/g, '');
+}
+function kkKitapAdi_(s) {
+  const t = String(s || '').trim().slice(0, 60);
+  return /^kuran/.test(kkSade_(t)) ? KK_KURAN : t;
+}
+
+/** Büyük metinler önbellekte parça parça durur (Google'da bir değer en fazla 100 KB). */
+function onbellekYaz_(c, k, s) {
+  const P = 30000, n = Math.max(1, Math.ceil(s.length / P)), o = {};
+  for (let i = 0; i < n; i++) o[k + ':' + i] = s.slice(i * P, (i + 1) * P);
+  o[k] = String(n);
+  try { c.putAll(o, 21600); } catch (e) {}
+}
+function onbellekAl_(c, k) {
+  const n = Number(c.get(k) || 0);
+  if (!n) return null;
+  const ks = [];
+  for (let i = 0; i < n; i++) ks.push(k + ':' + i);
+  const v = c.getAll(ks);
+  let s = '';
+  for (let i = 0; i < n; i++) { if (v[ks[i]] === undefined || v[ks[i]] === null) return null; s += v[ks[i]]; }
+  return s;
+}
+
+function kkMealDosyasi_() {
+  let d = '';
+  try { d = ayarSatiri_(AYAR_KK_MEAL, 'Boş bırakın: "Kur\'an Mealleri (veri)" kullanılır. Başka bir dosya için linkini yapıştırın (sütunlar: Sure | Ayet | meal kimlikleri).'); } catch (e) {}
+  const m = /\/d\/([a-zA-Z0-9_-]{20,})/.exec(d) || /^([a-zA-Z0-9_-]{20,})$/.exec(d);
+  return m ? m[1] : KK_MEAL_DOSYA;
+}
+
+/** Bir surenin seçilen mealdeki ayetleri: [[ayet no, metin], …]. Altı saat önbellekte durur. */
+function kkMealOku_(sure, meal) {
+  const c = CacheService.getScriptCache(), ck = 'kkm:' + meal + ':' + sure;
+  const hazir = onbellekAl_(c, ck);
+  if (hazir) return JSON.parse(hazir);
+  const ss = SpreadsheetApp.openById(kkMealDosyasi_());
+  const sh = ss.getSheetByName('mealler') || ss.getSheets().filter(function (x) { return x.getLastColumn() > 2; })[0];
+  if (!sh) return null;
+  let bas = null;
+  try { bas = JSON.parse(c.get('kkm:bas:' + ss.getId()) || 'null'); } catch (e) {}
+  if (!bas) {
+    bas = {};
+    sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0].forEach(function (x, i) { if (String(x).trim()) bas[String(x).trim()] = i + 1; });
+    c.put('kkm:bas:' + ss.getId(), JSON.stringify(bas), 21600);
+  }
+  const col = bas[meal];
+  if (!col || col < 3) return null;
+  let ilk = 2, n = KK_AYET[sure - 1];
+  for (let i = 0; i < sure - 1; i++) ilk += KK_AYET[i];
+  let ab = sh.getRange(ilk, 1, n, 2).getDisplayValues();
+  if (Number(ab[0][0]) !== sure || Number(ab[0][1]) !== 1) {   // sıra farklıysa A sütunundan bul
+    const a = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 1).getDisplayValues();
+    ilk = 0; n = 0;
+    for (let i = 0; i < a.length; i++) if (Number(a[i][0]) === sure) { if (!ilk) ilk = i + 2; n++; }
+    if (!ilk) return [];
+    ab = sh.getRange(ilk, 1, n, 2).getDisplayValues();
+  }
+  const m = sh.getRange(ilk, col, n, 1).getDisplayValues();
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (Number(ab[i][0]) !== sure) continue;
+    const t = String(m[i][0]).replace(/\s+/g, ' ').trim();
+    if (t) out.push([Number(ab[i][1]), t]);
+  }
+  onbellekYaz_(c, ck, JSON.stringify(out));
+  return out;
+}
+
+/** Kutsal Kitap bölümü (getbible.net, Türkçe): [[ayet no, metin], …]. */
+function kkKitapOku_(no, bolum) {
+  const c = CacheService.getScriptCache(), ck = 'kkb:' + no + ':' + bolum;
+  const hazir = onbellekAl_(c, ck);
+  if (hazir) return JSON.parse(hazir);
+  const r = UrlFetchApp.fetch('https://api.getbible.net/v2/turkish/' + no + '/' + bolum + '.json', { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return null;
+  const d = JSON.parse(r.getContentText());
+  const out = (d.verses || []).map(function (x) { return [Number(x.verse), String(x.text || '').replace(/\s+/g, ' ').trim()]; })
+    .filter(function (x) { return x[0] > 0 && x[1]; }).sort(function (p, q) { return p[0] - q[0]; });
+  if (out.length) onbellekYaz_(c, ck, JSON.stringify(out));
+  return out;
+}
+
+/** { tur:'kuran', sure, meal } ya da { tur:'kitap', no (1–66), bolum } → ayetler */
+function kkBolum_(b) {
+  const a = auth_(b);
+  if (!a) return { ok: false, error: 'auth' };
+  if (!kkIzinli_(kisiAnahtarlari_(a))) return { ok: false, error: 'kapali' };
+  if (b.tur === 'kuran') {
+    const sure = Math.floor(Number(b.sure));
+    const meal = String(b.meal || '');
+    if (!(sure >= 1 && sure <= 114) || !/^[a-z0-9]{2,40}$/.test(meal)) return { ok: false, error: 'bad_request' };
+    const l = kkMealOku_(sure, meal);
+    if (l === null) return { ok: false, error: 'meal_yok' };
+    return { ok: true, ayetler: l };
+  }
+  const no = Math.floor(Number(b.no)), bolum = Math.floor(Number(b.bolum));
+  if (!(no >= 1 && no <= 66) || !(bolum >= 1 && bolum <= 150)) return { ok: false, error: 'bad_request' };
+  const l = kkKitapOku_(no, bolum);
+  if (!l || !l.length) return { ok: false, error: 'metin_yok' };
+  return { ok: true, ayetler: l };
+}
+
+/** "Kutsal Kitap İçerik": bir bölümün Genel Not ve Tarihçe yazıları. */
+function kkIcerik_(b) {
+  const a = auth_(b);
+  if (!a) return { ok: false, error: 'auth' };
+  if (!kkIzinli_(kisiAnahtarlari_(a))) return { ok: false, error: 'kapali' };
+  const kitap = kkSade_(kkKitapAdi_(b.kitap)), bolum = Math.floor(Number(b.bolum));
+  const c = CacheService.getScriptCache();
+  let satir = null;
+  try { satir = JSON.parse(c.get('kki:hepsi') || 'null'); } catch (e) {}
+  if (!satir) {
+    const sh = sheet_(S_KKICERIK), last = sh.getLastRow();
+    satir = last < 2 ? [] : sh.getRange(2, 1, last - 1, 6).getDisplayValues().filter(function (r) { return String(r[0]).trim() && String(r[4]).trim(); });
+    const js = JSON.stringify(satir);
+    if (js.length < 90000) c.put('kki:hepsi', js, 300);
+  }
+  const out = { ok: true, genelNot: [], tarihce: [] };
+  satir.forEach(function (r) {
+    if (kkSade_(kkKitapAdi_(r[0])) !== kitap || Math.floor(Number(String(r[1]).replace(/[^0-9]/g, ''))) !== bolum) return;
+    const ar = String(r[2]).trim(), m = /^(\d+)\s*(?:[-–~:]\s*(\d+))?$/.exec(ar);
+    const x = { aralik: ar, a1: m ? Number(m[1]) : 0, a2: m ? Number(m[2] || m[1]) : 0, metin: String(r[4]), yazan: String(r[5]).trim() };
+    (/tarih/i.test(kkSade_(r[3])) ? out.tarihce : out.genelNot).push(x);
+  });
+  return out;
+}
+
+/** Kişinin bütün renk ve notları, bölüm bölüm: [{ kitap, bolum, ayetler: { no: { r, n, t } } }] */
+function kkNotlari_(code) {
+  const ters = { 'sari': 1, 'yesil': 2, 'mavi': 3 }, g = {};
+  satirlar_(S_KKNOT, code, 8).forEach(function (x) {
+    const kitap = kkKitapAdi_(x.v[2]), bolum = Number(x.v[3]), ayet = Number(x.v[4]);
+    if (!kitap || !bolum || !ayet) return;
+    const k = kitap + '|' + bolum;
+    g[k] = g[k] || { kitap: kitap, bolum: bolum, ayetler: {} };
+    g[k].ayetler[ayet] = { r: ters[kkSade_(x.v[5])] || 0, n: String(x.v[6] || ''), t: isoSaat_(x.v[7]) };
+  });
+  return Object.keys(g).map(function (k) { return g[k]; });
+}
+function kkOkumalari_(code) {
+  return satirlar_(S_KKOKU, code, 7).map(function (x) {
+    return { kitap: kkKitapAdi_(x.v[2]), bolum: Number(x.v[3]), saniye: Number(x.v[6]) || Math.round(Number(String(x.v[4]).replace(',', '.')) * 60) || 0, son: isoSaat_(x.v[5]) };
+  }).filter(function (x) { return x.kitap && x.bolum; });
+}
+
+/** Bir bölümün renk/not kaydı: kişinin o bölümdeki satırları istenen duruma getirilir (eksikler eklenir, fazlalar silinir). */
+function kkNotYaz_(a, v, sil, simdi) {
+  const kitap = kkKitapAdi_(v.kitap), bolum = Math.floor(Number(v.bolum));
+  if (!kitap || !(bolum >= 1 && bolum <= 150)) return { ok: false, error: 'bad_request' };
+  const sh = sheet_(S_KKNOT);
+  const istenen = {};
+  const ayetler = sil ? {} : (v.ayetler && typeof v.ayetler === 'object' ? v.ayetler : {});
+  Object.keys(ayetler).slice(0, 400).forEach(function (no) {
+    const x = ayetler[no] || {}, n = Math.floor(Number(no)), r = Number(x.r) || 0, metin = String(x.n || '').slice(0, 5000);
+    if (n >= 1 && n <= 300 && (KK_RENK[r] || metin.trim())) istenen[n] = { r: KK_RENK[r] ? r : 0, n: metin, t: x.t || '' };
+  });
+  const mevcut = {}, silinecek = [];
+  satirlar_(S_KKNOT, a.code, 5).forEach(function (x) {
+    if (kkKitapAdi_(x.v[2]) !== kitap || Number(x.v[3]) !== bolum) return;
+    const n = Number(x.v[4]);
+    if (istenen[n] && !mevcut[n]) mevcut[n] = x.row; else silinecek.push(x.row);
+  });
+  function satir(n) {
+    const x = istenen[n];
+    return [a.code, a.name, kitap, String(bolum), String(n), KK_RENK[x.r] || '', x.n, x.t ? yerelSaat_(x.t) : simdi];
+  }
+  Object.keys(mevcut).forEach(function (n) { setTexts_(sh.getRange(mevcut[n], 1, 1, 8), [satir(n)]); });
+  silinecek.sort(function (p, q) { return q - p; }).forEach(function (r) { sh.deleteRow(r); });
+  const yeni = Object.keys(istenen).filter(function (n) { return !mevcut[n]; }).sort(function (p, q) { return p - q; }).map(satir);
+  if (yeni.length) {
+    const ilk = Math.max(sh.getLastRow(), 1) + 1;
+    setTexts_(sh.getRange(ilk, 1, yeni.length, 8), yeni);
+    satirSabitle_(sh, ilk, yeni.length);
+  }
+  return { ok: true };
+}
+
+/** Okuma süresi: kişi + kitap + bölüm başına bir satır (toplam süre uygulamadan gelir). */
+function kkOkumaYaz_(a, v, sil, simdi) {
+  const kitap = kkKitapAdi_(v.kitap), bolum = Math.floor(Number(v.bolum));
+  if (!kitap || !(bolum >= 1 && bolum <= 150)) return { ok: false, error: 'bad_request' };
+  const sh = sheet_(S_KKOKU);
+  const var0 = satirlar_(S_KKOKU, a.code, 4).filter(function (x) { return kkKitapAdi_(x.v[2]) === kitap && Number(x.v[3]) === bolum; });
+  const row = var0.length ? var0[0].row : 0;
+  if (sil) { if (row) sh.deleteRow(row); return { ok: true }; }
+  const sn = Math.max(0, Math.min(Math.floor(Number(v.saniye) || 0), 1e7));
+  yazSatir_(sh, row, [a.code, a.name, kitap, String(bolum), (Math.round(sn / 6) / 10).toLocaleString('tr-TR'), v.son ? yerelSaat_(v.son) : simdi, String(sn)]);
+  return { ok: true };
+}
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -1015,6 +1261,9 @@ function ensureSheets_() {
     [S_KEGT, ['Giriş no', 'Ad Soyad', 'Tarih ya da gün', 'Başlangıç', 'Bitiş', 'Eğitim adı', 'Link', 'Açıklama', 'Kimlik (uygulama)', 'Dosyalar (Google Drive)'], null, true, null],
     [S_YAP, ['Giriş no', 'Ad Soyad', 'Tarih (yapılan/toplam)', 'Gün (uygulama)', '1. iş', '2. iş', '3. iş', '4. iş', '5. iş'], null, true, null],
     [S_ZINCIR, ['Giriş no', 'Ad Soyad', 'Yıl', 'Motto', 'Yılın adı', 'Görevler', 'Halka (kapanan/toplam · gün)', 'Son değişiklik', 'Kimlik (uygulama)', 'Veri (uygulama) →'], null, true, null],
+    [S_KKICERIK, ['Kitap (ör. Matta / Kur\'an-ı Kerim)', 'Bölüm (Kur\'an\'da sure no)', 'Ayet aralığı (ör. 1-5; boş = tüm bölüm)', 'Tür (Genel Not / Tarihçe)', 'Metin', 'Yazan (isteğe bağlı)'], null, false, null],
+    [S_KKNOT, ['Giriş no', 'Ad Soyad', 'Kitap', 'Bölüm', 'Ayet', 'Renk', 'Not', 'Tarih'], null, true, null],
+    [S_KKOKU, ['Giriş no', 'Ad Soyad', 'Kitap', 'Bölüm', 'Okuma süresi (dk)', 'Son okuma', 'Saniye (uygulama)'], null, true, null],
     [S_AYAR, ['Ayar', 'Değer', 'Açıklama'], null, false, ayarlariDoldur_],
   ];
   defs.forEach(function (d) {
@@ -1035,6 +1284,7 @@ function ensureSheets_() {
     const moved = d[4] ? d[4](sh) : 0;
     if (!moved && d[2]) setTexts_(sh.getRange(2, 1, 1, d[2].length), [d[2]]);
   });
+  try { ayarSatiri_(AYAR_KK, AYAR_KK_ACIKLAMA); } catch (e) {}
   ss.getSheets().forEach(function (s) {
     if (/^(sayfa|sheet)1$/i.test(s.getName()) && s.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s);
   });
